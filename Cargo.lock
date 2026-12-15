@@ -1178,6 +1178,7 @@ dependencies = [
  "mcp-auth",
  "mcp-core",
  "mcp-diff",
+ "mcp-docs",
  "mcp-exchange",
  "mcp-schema-form",
  "mcp-store",
@@ -1202,6 +1203,7 @@ dependencies = [
  "mcp-auth",
  "mcp-core",
  "mcp-diff",
+ "mcp-docs",
  "mcp-exchange",
  "mcp-gateway",
  "mcp-mockserver",
@@ -4616,6 +4618,20 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
+name = "mcp-docs"
+version = "0.7.0"
+dependencies = [
+ "markdown",
+ "mcp-core",
+ "mcp-exchange",
+ "mcp-mockserver",
+ "serde",
+ "serde_json",
+ "time",
  "tokio",
 ]
 

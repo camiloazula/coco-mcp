@@ -258,8 +258,14 @@ impl Render for Settings {
 
 /// The sheet over the window, below its title bar, on the dimmed backdrop.
 pub fn overlay(settings: &Entity<Settings>) -> AnyElement {
+    overlay_of("settings-overlay", settings.clone())
+}
+
+/// A sheet over the window, below its title bar, on the dimmed backdrop:
+/// Settings, or another sheet drawn the same way.
+pub fn overlay_of(id: &'static str, sheet: impl IntoElement) -> AnyElement {
     div()
-        .id("settings-overlay")
+        .id(id)
         .occlude()
         .absolute()
         .top(px(TITLE_BAR))
@@ -271,7 +277,7 @@ pub fn overlay(settings: &Entity<Settings>) -> AnyElement {
         .justify_center()
         .p(px(MARGIN))
         .bg(hsla(0., 0., 0., 0.5))
-        .child(settings.clone())
+        .child(sheet)
         .test_support()
         .into_any_element()
 }

@@ -52,6 +52,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
                 .child(text)
                 .test_support(),
         )
+        .children(written_links(cx))
         .child(div().flex_1())
         // Stays up next to a copy confirmation: losing changes outranks it.
         .children(unsaved.map(|note| {
@@ -77,4 +78,43 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
                 .test_support(),
         )
         .into_any_element()
+}
+
+/// What the file manager is called here, for the link that opens a folder.
+const SHOW_FOLDER: &str = if cfg!(target_os = "macos") {
+    "Show in Finder"
+} else if cfg!(target_os = "windows") {
+    "Show in Explorer"
+} else {
+    "Show folder"
+};
+
+/// "Open" and "Show in Finder" after a note that files were written.
+fn written_links(cx: &mut Context<Workspace>) -> Vec<AnyElement> {
+    let t = *tokens(cx);
+    let Some((folder, page)) = crate::clip::written(cx) else {
+        return Vec::new();
+    };
+    let link = |id: &'static str, label: &'static str, path: std::path::PathBuf| {
+        div()
+            .id(id)
+            .flex_none()
+            .text_color(t.accent)
+            .cursor_pointer()
+            .hover(|s| s.underline())
+            .on_click(move |_, _, cx| {
+                if let Err(e) = open::that_detached(&path) {
+                    crate::clip::announce_nothing(format!("Cannot open it: {e}"), cx);
+                }
+            })
+            .child(label)
+            .test_support()
+            .into_any_element()
+    };
+    let mut links = Vec::new();
+    if let Some(page) = page {
+        links.push(link("written-open", "Open", page));
+    }
+    links.push(link("written-folder", SHOW_FOLDER, folder));
+    links
 }

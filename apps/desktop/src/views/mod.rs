@@ -10,6 +10,7 @@ mod content;
 pub mod copy;
 mod copy_menu;
 mod detail;
+pub mod export_docs;
 pub mod form;
 pub mod history;
 mod item_list;
