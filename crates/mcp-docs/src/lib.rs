@@ -26,9 +26,11 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod anchors;
+mod caps;
 mod html;
 mod icons;
 mod readiness;
+mod readme;
 mod schema;
 mod text;
 mod tidy;
@@ -46,6 +48,8 @@ pub use schema::{Param, example_value, params};
 pub const HTML_FILE: &str = "index.html";
 /// The spec's file name.
 pub const SPEC_FILE: &str = "spec.json";
+/// The Markdown file: named so a folder committed to a repository shows it.
+pub const MARKDOWN_FILE: &str = "README.md";
 
 /// What the page documents. Every part is on unless turned off; a list the
 /// server has nothing in is left out whatever its switch says.
@@ -85,6 +89,8 @@ impl Default for Sections {
 pub struct Formats {
     /// `index.html`.
     pub html: bool,
+    /// `README.md`.
+    pub markdown: bool,
     /// `spec.json`.
     pub spec: bool,
 }
@@ -93,6 +99,7 @@ impl Default for Formats {
     fn default() -> Self {
         Self {
             html: true,
+            markdown: true,
             spec: true,
         }
     }
@@ -105,6 +112,9 @@ impl Formats {
         let mut names = Vec::new();
         if self.html {
             names.push(HTML_FILE);
+        }
+        if self.markdown {
+            names.push(MARKDOWN_FILE);
         }
         if self.spec {
             names.push(SPEC_FILE);
@@ -139,6 +149,12 @@ pub fn render(snapshot: &Snapshot, options: &Options) -> Vec<DocFile> {
         files.push(DocFile {
             name: HTML_FILE,
             contents: html::page(snapshot, &options.sections, options.formats.spec),
+        });
+    }
+    if options.formats.markdown {
+        files.push(DocFile {
+            name: MARKDOWN_FILE,
+            contents: readme::document(snapshot, &options.sections, options.formats.spec),
         });
     }
     if options.formats.spec {

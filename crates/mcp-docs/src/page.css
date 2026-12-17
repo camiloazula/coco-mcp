@@ -88,9 +88,8 @@ main:focus { outline: none; }
 }
 .nav-group li a:hover, .nav-title:hover { background: var(--hover); text-decoration: none; }
 nav a.current { background: var(--sel); box-shadow: inset 2px 0 0 var(--accent); }
-.side-foot { display: flex; justify-content: flex-end; }
 #theme {
-  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px;
+  margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px;
   border: 1px solid var(--hair); background: transparent; color: var(--muted); border-radius: 3px; cursor: pointer;
 }
 #theme:hover { color: var(--fg); }
@@ -171,8 +170,7 @@ main { padding: 40px 56px 64px; max-width: 980px; width: 100%; }
 /* Parameter tables */
 .table { overflow-x: auto; border: 1px solid var(--hair); border-radius: 3px; }
 table.params { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
-.params th:nth-child(1) { width: 32%; }
-.params th:nth-child(2) { width: 24%; }
+.params th:nth-child(1) { width: 38%; }
 .params th {
   text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; background: var(--sunk);
   padding: 6px 12px; border-bottom: 1px solid var(--hair);
@@ -181,17 +179,26 @@ table.params { width: 100%; border-collapse: collapse; font-size: 13px; table-la
 .params tr:first-child td { border-top: 0; }
 .params td p { margin: 0 0 4px; }
 .params td p:last-child { margin-bottom: 0; }
-.params .name code { background: none; padding: 0; color: var(--fg); }
+.params .name .ident { background: none; padding: 0; color: var(--fg); font-weight: 500; }
 .params .parent { color: var(--muted); }
-.params .type code { background: none; padding: 0; color: var(--str); }
 .params .d1 { padding-left: 28px; } .params .d2 { padding-left: 44px; } .params .d3 { padding-left: 60px; }
 .params .d4 { padding-left: 76px; } .params .d5 { padding-left: 92px; } .params .d6 { padding-left: 108px; }
 .params .d7 { padding-left: 124px; } .params .d8 { padding-left: 140px; }
 .params tr.variant td { background: var(--sunk); padding-top: 5px; padding-bottom: 5px; font-size: 12.5px; }
 .params .one-of { color: var(--muted); }
 .params .variant .aside { color: var(--muted); }
-.req { font-size: 10px; color: var(--err); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
-.choices, .default, .limits { color: var(--muted); font-size: 12.5px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; }
+.params td p.tags { margin: 6px 0 0; }
+.tag {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0 7px;
+  border: 1px solid var(--hair); border-radius: 10px; font-size: 11.5px; line-height: 19px;
+  color: var(--muted); background: var(--field); white-space: nowrap;
+}
+.tag.type { font-family: var(--mono); color: var(--str); }
+.tag.req { color: var(--err); border-color: var(--err); text-transform: uppercase; font-size: 10px; letter-spacing: .05em; font-weight: 500; }
+.tag.fact { white-space: normal; flex-wrap: wrap; }
+.tag.fact code { background: none; padding: 0; color: var(--fg); font-size: 11.5px; overflow-wrap: anywhere; }
+.tag.fact code + code::before { content: "· "; color: var(--muted); }
 
 /* Examples */
 .example { margin-top: 14px; }
@@ -229,16 +236,14 @@ details[open] > summary .i-chevron { transform: rotate(90deg); }
   }
   .toc > summary::-webkit-details-marker { display: none; }
   .toc nav { padding-top: 6px; }
-  .side-foot { position: absolute; top: 16px; right: 14px; }
-  .brand { padding-right: 40px; }
   main { padding: 28px 20px 48px; }
   .item:target::before { left: -12px; }
   .params thead { display: none; }
-  .params tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; border-top: 1px solid var(--hair); }
+  .params tr { display: block; border-top: 1px solid var(--hair); }
+  .params td { display: block; }
   .params tbody tr:first-child { border-top: 0; }
   .params td { border-top: 0; padding: 8px 12px 0; }
-  .params td.type { padding-left: 0; }
-  .params td.desc, .params tr.variant td { grid-column: 1 / -1; padding-bottom: 8px; }
+  .params td.desc, .params tr.variant td { padding-bottom: 8px; }
   .params td.desc { padding-top: 4px; }
   .params td.desc:empty { display: none; }
   .params .d1 { padding-left: 24px; } .params .d2 { padding-left: 36px; } .params .d3,

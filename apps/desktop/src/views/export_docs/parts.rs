@@ -11,7 +11,7 @@ impl ExportDocs {
         let export_tip = if self.busy {
             "Exporting…"
         } else if nothing {
-            "Choose a file to write under Files"
+            "Choose a format to write under Formats"
         } else {
             "Export  ⌘⏎"
         };
@@ -27,7 +27,7 @@ impl ExportDocs {
         let preview_tip = if html {
             "Write the page to a temporary folder and open it"
         } else {
-            "The preview is the page: turn on index.html under Files"
+            "The preview is the page: turn on HTML page under Formats"
         };
         let preview = secondary_button(cx, "export-docs-preview", "Preview in browser")
             .when(!html, |el| el.opacity(0.5))

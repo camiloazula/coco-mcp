@@ -352,6 +352,7 @@ mod tests {
                 "docs-tools",
                 "docs-capabilities",
                 "docs-html",
+                "docs-markdown",
                 "docs-spec",
                 "docs-folder",
                 "docs-choose-folder",

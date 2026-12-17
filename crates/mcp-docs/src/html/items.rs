@@ -75,7 +75,7 @@ pub(super) fn resources(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
                 facts.push(format!("<code>{}</code>", escape(mime)));
             }
             if let Some(size) = resource.size {
-                facts.push(escape(&size_label(size)));
+                facts.push(escape(&crate::caps::size_label(size)));
             }
             if !facts.is_empty() {
                 let _ = write!(article, "<p class=\"facts\">{}</p>", facts.join(" · "));
@@ -225,44 +225,12 @@ fn search(parts: &[&str]) -> String {
 /// out, whatever the protocol's default for it. `destructiveHint` means
 /// nothing for a read-only tool, so it is not shown there.
 fn hints(annotations: &Value) -> String {
-    let hint = |key: &str| annotations.get(key).and_then(Value::as_bool);
-    let read_only = hint("readOnlyHint");
-    let rows = [
-        ("readOnlyHint", read_only, "read-only", "writes", "good", ""),
-        (
-            "destructiveHint",
-            hint("destructiveHint").filter(|_| read_only != Some(true)),
-            "destructive",
-            "not destructive",
-            "bad",
-            "",
-        ),
-        (
-            "idempotentHint",
-            hint("idempotentHint"),
-            "idempotent",
-            "not idempotent",
-            "",
-            "",
-        ),
-        (
-            "openWorldHint",
-            hint("openWorldHint"),
-            "open world",
-            "closed world",
-            "",
-            "",
-        ),
-    ];
     let mut out = String::new();
-    for (key, value, yes, no, class_yes, class_no) in rows {
-        let Some(value) = value else {
-            continue;
-        };
-        let (text, class) = if value {
-            (yes, class_yes)
-        } else {
-            (no, class_no)
+    for (key, value, text) in crate::caps::hints(annotations) {
+        let class = match (key, value) {
+            ("readOnlyHint", true) => "good",
+            ("destructiveHint", true) => "bad",
+            _ => "",
         };
         let _ = write!(
             out,
@@ -303,14 +271,14 @@ fn param_table(rows: &[Param], empty: &str, anchors: &Anchors) -> String {
     }
     let mut out = String::from(
         "<div class=\"table\"><table class=\"params\"><thead><tr><th scope=\"col\">Name</th>\
-         <th scope=\"col\">Type</th><th scope=\"col\">Description</th></tr></thead><tbody>",
+         <th scope=\"col\">Description</th></tr></thead><tbody>",
     );
     for row in rows {
         let depth = row.depth.min(MAX_INDENT);
         if let Some(label) = &row.variant {
             let _ = write!(
                 out,
-                "<tr class=\"variant\"><td colspan=\"3\" class=\"d{depth}\">\
+                "<tr class=\"variant\"><td colspan=\"2\" class=\"d{depth}\">\
                  <span class=\"one-of\">One of</span> <code>{}</code>",
                 escape(label)
             );
@@ -323,71 +291,73 @@ fn param_table(rows: &[Param], empty: &str, anchors: &Anchors) -> String {
         let parent = row.path.strip_suffix(&row.name).unwrap_or("");
         let _ = write!(
             out,
-            "<tr><td class=\"name d{depth}\" title=\"{}\"><code>",
+            "<tr><td class=\"name d{depth}\" title=\"{}\"><code class=\"ident\">",
             escape(&row.path)
         );
         if !parent.is_empty() {
             let _ = write!(out, "<span class=\"parent\">{}</span>", escape(parent));
         }
-        let _ = write!(out, "{}</code>", escape(&row.name));
-        if row.required {
-            out.push_str(" <span class=\"req\">required</span>");
-        }
         let _ = write!(
             out,
-            "</td><td class=\"type\"><code>{}</code></td><td class=\"desc\">",
+            "{}</code><span class=\"tags\"><span class=\"tag type\">{}</span>",
+            escape(&row.name),
             escape(&row.ty)
         );
+        if row.required {
+            out.push_str("<span class=\"tag req\">required</span>");
+        }
+        out.push_str("</span></td><td class=\"desc\">");
         if let Some(description) = &row.description {
             out.push_str(&markdown(description, anchors));
         }
-        match row.choices.as_slice() {
-            [] => {}
-            [only] => {
-                let _ = write!(
-                    out,
-                    "<p class=\"choices\">Always <code>{}</code></p>",
-                    escape(&only.to_string())
-                );
-            }
-            many => {
-                let shown: Vec<String> = many
-                    .iter()
-                    .map(|c| format!("<code>{}</code>", escape(&c.to_string())))
-                    .collect();
-                let _ = write!(out, "<p class=\"choices\">One of {}</p>", shown.join(" "));
-            }
-        }
-        if !row.limits.is_empty() {
-            let shown: Vec<String> = row
-                .limits
-                .iter()
-                .map(|(label, value)| {
-                    let value = match value {
-                        Value::String(s) => s.clone(),
-                        other => other.to_string(),
-                    };
-                    format!("{label} <code>{}</code>", escape(&value))
-                })
-                .collect();
-            let _ = write!(out, "<p class=\"limits\">{}</p>", shown.join(" · "));
-        }
-        // A null default says nothing a type that admits null has not.
-        let null_default = row.default.as_ref().is_some_and(Value::is_null)
-            && row
-                .ty
-                .split(|c: char| !c.is_ascii_alphanumeric())
-                .any(|t| t == "null");
-        if let Some(default) = row.default.as_ref().filter(|_| !null_default) {
-            let _ = write!(
-                out,
-                "<p class=\"default\">Default <code>{}</code></p>",
-                escape(&default.to_string())
-            );
+        let facts = facts(row);
+        if !facts.is_empty() {
+            let _ = write!(out, "<p class=\"tags facts\">{}</p>", facts.concat());
         }
         out.push_str("</td></tr>");
     }
     out.push_str("</tbody></table></div>");
+    out
+}
+
+/// The badges under a parameter's description: its choices, bounds and
+/// default, each a label and its value.
+fn facts(row: &Param) -> Vec<String> {
+    let tag = |label: &str, values: &[String]| {
+        let values: Vec<String> = values
+            .iter()
+            .map(|v| format!("<code>{}</code>", escape(v)))
+            .collect();
+        format!(
+            "<span class=\"tag fact\"><span class=\"k\">{label}</span>{}</span>",
+            values.concat()
+        )
+    };
+    let mut out = Vec::new();
+    match row.choices.as_slice() {
+        [] => {}
+        [only] => out.push(tag("Always", &[only.to_string()])),
+        many => out.push(tag(
+            "One of",
+            &many.iter().map(Value::to_string).collect::<Vec<_>>(),
+        )),
+    }
+    for (label, value) in &row.limits {
+        let value = match value {
+            Value::String(s) => s.clone(),
+            other => other.to_string(),
+        };
+        out.push(tag(label, &[value]));
+    }
+    // A null default says nothing a type that admits null has not.
+    let null_default = row.default.as_ref().is_some_and(Value::is_null)
+        && row
+            .ty
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|t| t == "null");
+    if let Some(default) = row.default.as_ref().filter(|_| !null_default) {
+        out.push(tag("Default", &[default.to_string()]));
+    }
     out
 }
 
@@ -403,27 +373,15 @@ fn example(label: &str, value: &Value) -> String {
     )
 }
 
-fn size_label(bytes: u64) -> String {
-    const KB: f64 = 1024.0;
-    let b = bytes as f64;
-    if b < KB {
-        format!("{bytes} B")
-    } else if b < KB * KB {
-        format!("{:.1} KB", b / KB)
-    } else {
-        format!("{:.1} MB", b / KB / KB)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn sizes_read_as_a_person_would() {
-        assert_eq!(size_label(12), "12 B");
-        assert_eq!(size_label(2048), "2.0 KB");
-        assert_eq!(size_label(3 * 1024 * 1024), "3.0 MB");
+        assert_eq!(crate::caps::size_label(12), "12 B");
+        assert_eq!(crate::caps::size_label(2048), "2.0 KB");
+        assert_eq!(crate::caps::size_label(3 * 1024 * 1024), "3.0 MB");
     }
 
     #[test]
@@ -449,6 +407,9 @@ mod tests {
         let anchors = Anchors::default();
         assert!(!param_table(&[row("integer | null")], "", &anchors).contains("Default"));
         assert!(!param_table(&[row("integer | null (uint32)")], "", &anchors).contains("Default"));
-        assert!(param_table(&[row("integer")], "", &anchors).contains("Default <code>null</code>"));
+        assert!(
+            param_table(&[row("integer")], "", &anchors)
+                .contains("Default</span><code>null</code>")
+        );
     }
 }

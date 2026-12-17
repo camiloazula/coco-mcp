@@ -1,0 +1,99 @@
+//! The capabilities a server declared, named for a reader: the same words on
+//! the page and in the Markdown.
+
+use mcp_core::Snapshot;
+use serde_json::Value;
+
+/// One declared capability and the flags it turned on.
+pub(crate) struct Capability {
+    pub name: String,
+    pub flags: Vec<String>,
+}
+
+pub(crate) fn capabilities(snapshot: &Snapshot) -> Vec<Capability> {
+    let Some(caps) = snapshot.capabilities.as_object() else {
+        return Vec::new();
+    };
+    caps.iter()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(key, value)| Capability {
+            name: match key.as_str() {
+                "tools" => "Tools",
+                "resources" => "Resources",
+                "prompts" => "Prompts",
+                "logging" => "Logging",
+                "completions" => "Argument completions",
+                "experimental" => "Experimental",
+                other => other,
+            }
+            .to_owned(),
+            flags: value
+                .as_object()
+                .map(|o| {
+                    o.iter()
+                        .filter(|(_, v)| !matches!(v, Value::Bool(false) | Value::Null))
+                        .map(|(flag, _)| match flag.as_str() {
+                            "listChanged" => "list changes".to_owned(),
+                            "subscribe" => "subscriptions".to_owned(),
+                            other => other.to_owned(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// What a flag means, for a tooltip.
+pub(crate) fn flag_meaning(flag: &str) -> &str {
+    match flag {
+        "list changes" => "tells clients when the list changes",
+        "subscriptions" => "clients can subscribe to updates",
+        other => other,
+    }
+}
+
+/// The annotation hints a tool declared, as words: (key, declared value,
+/// word). Only hints the server states are listed, whatever the protocol's
+/// default; `destructiveHint` means nothing for a read-only tool.
+pub(crate) fn hints(annotations: &Value) -> Vec<(&'static str, bool, &'static str)> {
+    let hint = |key: &str| annotations.get(key).and_then(Value::as_bool);
+    let read_only = hint("readOnlyHint");
+    [
+        ("readOnlyHint", read_only, "read-only", "writes"),
+        (
+            "destructiveHint",
+            hint("destructiveHint").filter(|_| read_only != Some(true)),
+            "destructive",
+            "not destructive",
+        ),
+        (
+            "idempotentHint",
+            hint("idempotentHint"),
+            "idempotent",
+            "not idempotent",
+        ),
+        (
+            "openWorldHint",
+            hint("openWorldHint"),
+            "open world",
+            "closed world",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(key, value, yes, no)| value.map(|v| (key, v, if v { yes } else { no })))
+    .collect()
+}
+
+/// A resource size for a reader.
+pub(crate) fn size_label(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let b = bytes as f64;
+    if b < KB {
+        format!("{bytes} B")
+    } else if b < KB * KB {
+        format!("{:.1} KB", b / KB)
+    } else {
+        format!("{:.1} MB", b / KB / KB)
+    }
+}

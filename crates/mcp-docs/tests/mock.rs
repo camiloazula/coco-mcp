@@ -116,10 +116,15 @@ async fn the_spec_is_the_snapshot() {
     let snap = snapshot().await;
     let files = render(&snap, &Options::default());
     let names: Vec<&str> = files.iter().map(|f| f.name).collect();
-    assert_eq!(names, ["index.html", "spec.json"]);
-    let spec: Snapshot = serde_json::from_str(&files[1].contents).unwrap();
+    assert_eq!(names, ["index.html", "README.md", "spec.json"]);
+    let spec: Snapshot = serde_json::from_str(&files[2].contents).unwrap();
     assert_eq!(spec, snap);
-    assert_eq!(files[1].contents, mcp_exchange::snapshot_json(&snap));
+    assert_eq!(files[2].contents, mcp_exchange::snapshot_json(&snap));
+    // The Markdown names every tool under its own heading and links the spec.
+    for tool in &snap.tools {
+        assert!(files[1].contents.contains(&format!("### `{}`", tool.name)));
+    }
+    assert!(files[1].contents.contains("[spec.json](spec.json)"));
     // The page links to the spec written beside it, and only then.
     assert!(files[0].contents.contains("href=\"spec.json\""));
     assert!(!html(&snap, &Sections::default()).contains("href=\"spec.json\""));

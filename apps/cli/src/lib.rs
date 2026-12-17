@@ -148,10 +148,10 @@ enum Command {
         /// written are touched.
         #[arg(long, value_name = "DIR", default_value = "mcp-docs")]
         out: PathBuf,
-        /// The files to write, comma-separated: `html` (index.html) and
-        /// `json` (spec.json).
+        /// The files to write, comma-separated: `html` (index.html), `md`
+        /// (README.md) and `json` (spec.json).
         #[arg(long, value_name = "LIST", value_delimiter = ',',
-              default_value = "html,json", value_parser = ["html", "json"])]
+              default_value = "html,md,json", value_parser = ["html", "md", "json"])]
         format: Vec<String>,
         /// Command and arguments for a `stdio` source (after `--`).
         #[arg(last = true)]
@@ -830,6 +830,7 @@ fn write_docs(
     let options = mcp_docs::Options {
         formats: mcp_docs::Formats {
             html: formats.iter().any(|f| f == "html"),
+            markdown: formats.iter().any(|f| f == "md"),
             spec: formats.iter().any(|f| f == "json"),
         },
         ..mcp_docs::Options::default()

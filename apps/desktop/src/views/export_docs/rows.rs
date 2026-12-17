@@ -52,16 +52,22 @@ const SECTIONS: [Pick; 6] = [
     ),
 ];
 
-const FORMATS: [Pick; 2] = [
+const FORMATS: [Pick; 3] = [
     (
         "docs-html",
-        "index.html",
+        "HTML page",
         |o| o.formats.html,
         |o, on| o.formats.html = on,
     ),
     (
+        "docs-markdown",
+        "Markdown",
+        |o| o.formats.markdown,
+        |o, on| o.formats.markdown = on,
+    ),
+    (
         "docs-spec",
-        "spec.json",
+        "JSON spec",
         |o| o.formats.spec,
         |o, on| o.formats.spec = on,
     ),
@@ -134,13 +140,14 @@ impl ExportDocs {
         )
     }
 
-    /// Which files are written.
+    /// Which formats are written.
     pub(super) fn formats_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let chips: Vec<AnyElement> = FORMATS.iter().map(|p| self.chip(p, cx)).collect();
         self.row(
-            "Files",
-            "index.html is the page, with nothing to fetch, so it opens offline or from \
-             any static host. spec.json is the snapshot, which diff can compare.",
+            "Formats",
+            "The HTML page (index.html) needs nothing fetched, so it opens offline or from \
+             any static host. Markdown (README.md) reads on GitHub and in wikis. The JSON \
+             spec (spec.json) is the snapshot, which diff can compare.",
             h_flex().gap(px(8.)).children(chips).into_any_element(),
             cx,
         )
@@ -152,7 +159,7 @@ impl ExportDocs {
         let t = *tokens(cx);
         let names = self.options.formats.file_names();
         let writes = if names.is_empty() {
-            "Choose a file to write.".to_owned()
+            "Choose a format to write.".to_owned()
         } else {
             let listed: Vec<String> = names
                 .iter()
