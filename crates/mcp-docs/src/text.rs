@@ -3,6 +3,9 @@
 use markdown::{CompileOptions, Options, ParseOptions};
 use serde_json::Value;
 
+use crate::anchors::Anchors;
+use crate::tidy::tidy;
+
 /// `text` with the five characters HTML gives meaning to escaped, safe in
 /// element content and in a quoted attribute alike.
 pub fn escape(text: &str) -> String {
@@ -20,9 +23,10 @@ pub fn escape(text: &str) -> String {
     out
 }
 
-/// GitHub-flavoured Markdown as HTML. Raw HTML in the text is shown as text
-/// and `javascript:` links are dropped: the text is the server's, not ours.
-pub fn markdown(text: &str) -> String {
+/// GitHub-flavoured Markdown as HTML, fitted to the page (see [`tidy`]).
+/// Raw HTML in the text is shown as text and `javascript:` links are
+/// dropped: the text is the server's, not ours.
+pub fn markdown(text: &str, anchors: &Anchors) -> String {
     let options = Options {
         parse: ParseOptions::gfm(),
         compile: CompileOptions {
@@ -31,8 +35,10 @@ pub fn markdown(text: &str) -> String {
             ..CompileOptions::gfm()
         },
     };
-    markdown::to_html_with_options(text, &options)
-        .unwrap_or_else(|_| format!("<p>{}</p>", escape(text)))
+    match markdown::to_html_with_options(text, &options) {
+        Ok(html) => tidy(&html, anchors),
+        Err(_) => format!("<p>{}</p>", escape(text)),
+    }
 }
 
 /// `value` as indented JSON, escaped, with keys, strings, numbers and
@@ -112,7 +118,10 @@ mod tests {
 
     #[test]
     fn markdown_refuses_raw_html_and_script_links() {
-        let html = markdown("**bold** <script>alert(1)</script> [x](javascript:alert(1))");
+        let html = markdown(
+            "**bold** <script>alert(1)</script> [x](javascript:alert(1))",
+            &Anchors::default(),
+        );
         assert!(html.contains("<strong>bold</strong>"));
         assert!(!html.contains("<script>"));
         assert!(!html.contains("javascript:"));
@@ -120,7 +129,7 @@ mod tests {
 
     #[test]
     fn markdown_keeps_tables() {
-        let html = markdown("| a | b |\n| - | - |\n| 1 | 2 |");
+        let html = markdown("| a | b |\n| - | - |\n| 1 | 2 |", &Anchors::default());
         assert!(html.contains("<table>"));
     }
 
