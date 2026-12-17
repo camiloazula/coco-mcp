@@ -128,7 +128,8 @@ use:
   documentation, like Swagger UI for MCP: one self-contained `index.html`
   with every tool, resource, template and prompt, their parameters and an
   example request each, searchable, in light and dark, opening offline or
-  from any static host; and `spec.json`, the snapshot it was rendered from.
+  from any static host; the same as Markdown in `README.md`, for a
+  repository or a wiki; and `spec.json`, the snapshot it was rendered from.
 - **Script it** with `coco-mcp --cli`: snapshot, call, read, prompt, diff
   (exit 1 on a breaking change), write a server's docs, and export the
   saved servers as an `mcpServers` block.
@@ -383,8 +384,9 @@ lists show. The sheet has four parts:
 
 - **Include** picks what the page documents: tools, resources, templates,
   prompts, the server's instructions and its capabilities.
-- **Files** picks what is written: `index.html`, the page, and
-  `spec.json`, the snapshot exactly as Export Snapshot writes it, so a
+- **Formats** picks what is written: the HTML page (`index.html`),
+  Markdown (`README.md`, which GitHub shows for the folder) and the JSON
+  spec (`spec.json`), the snapshot exactly as Export Snapshot writes it, so a
   published spec is also a baseline for `diff` and "Compare with Snapshot
   File…".
 - **Folder** is chosen with the system's folder picker and remembered per
@@ -459,7 +461,7 @@ coco-mcp --cli call stdio:some-server add --args '{"a": 2, "b": 3}'
 coco-mcp --cli read stdio:some-server file:///etc/hosts
 coco-mcp --cli prompt stdio:some-server greet --args '{"name": "Ada"}'
 coco-mcp --cli --db coco.db history --server "some-server" --limit 20
-coco-mcp --cli docs stdio:some-server --out ./docs         # index.html + spec.json
+coco-mcp --cli docs stdio:some-server --out ./docs         # index.html + README.md + spec.json
 coco-mcp --cli diff a.json b.json --text                   # exit 1 when breaking
 coco-mcp --cli --db coco.db diff saved:weather~1 saved:weather
 coco-mcp --cli --db coco.db export-config                  # mcpServers block

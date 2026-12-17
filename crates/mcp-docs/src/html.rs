@@ -118,7 +118,8 @@ pub fn page(snapshot: &Snapshot, sections: &Sections, spec: bool) -> String {
     out
 }
 
-/// The sidebar: the server, the filter, the contents and the theme switch.
+/// The sidebar: the server with the theme switch beside it, the filter and
+/// the contents.
 /// Under 860px wide the contents fold into a "Contents" disclosure, which
 /// needs no script.
 fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
@@ -139,7 +140,13 @@ fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
     if let Some(v) = snapshot.server_version() {
         let _ = write!(out, "<span class=\"brand-version\">{}</span>", escape(v));
     }
-    out.push_str("</div>\n");
+    let _ = writeln!(
+        out,
+        "<button id=\"theme\" type=\"button\" aria-label=\"Switch between light and dark\" \
+         aria-pressed=\"false\">{}{}</button></div>",
+        icons::sun(),
+        icons::moon()
+    );
     out.push_str(
         "<div class=\"search\"><input id=\"filter\" type=\"search\" placeholder=\"Filter\" \
          aria-label=\"Filter the tools, resources and prompts\" aria-keyshortcuts=\"/\" \
@@ -184,14 +191,7 @@ fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
         }
         out.push_str("</ul></div>\n");
     }
-    let _ = write!(
-        out,
-        "</nav>\n</details>\n<div class=\"side-foot\">\
-         <button id=\"theme\" type=\"button\" aria-label=\"Switch between light and dark\" \
-         aria-pressed=\"false\">{}{}</button></div>\n</aside>\n",
-        icons::sun(),
-        icons::moon()
-    );
+    out.push_str("</nav>\n</details>\n</aside>\n");
 }
 
 /// The title, the facts, the server's description, the overview and the
@@ -374,7 +374,7 @@ fn icon(snapshot: &Snapshot) -> Option<&str> {
         .find(|src| src.starts_with("data:image/"))
 }
 
-fn taken(snapshot: &Snapshot) -> String {
+pub(crate) fn taken(snapshot: &Snapshot) -> String {
     let format = format_description!("[year]-[month]-[day] [hour]:[minute] UTC");
     snapshot
         .taken_at

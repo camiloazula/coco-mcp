@@ -51,52 +51,27 @@ pub(super) fn overview(out: &mut String, snapshot: &Snapshot, sections: &Section
 /// What the server declared it can do, as a row of short chips.
 fn capabilities(snapshot: &Snapshot) -> String {
     let mut chips = String::new();
-    if let Some(caps) = snapshot.capabilities.as_object() {
-        for (key, value) in caps {
-            if value.is_null() {
-                continue;
-            }
-            let name = match key.as_str() {
-                "tools" => "Tools",
-                "resources" => "Resources",
-                "prompts" => "Prompts",
-                "logging" => "Logging",
-                "completions" => "Argument completions",
-                "experimental" => "Experimental",
-                other => other,
-            };
-            let flags: Vec<String> = value
-                .as_object()
-                .map(|o| {
-                    o.iter()
-                        .filter(|(_, v)| !matches!(v, Value::Bool(false) | Value::Null))
-                        .map(|(flag, _)| match flag.as_str() {
-                            "listChanged" => "list changes".to_owned(),
-                            "subscribe" => "subscriptions".to_owned(),
-                            other => other.to_owned(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let title = flags
-                .iter()
-                .map(|f| match f.as_str() {
-                    "list changes" => "tells clients when the list changes",
-                    "subscriptions" => "clients can subscribe to updates",
-                    other => other,
-                })
-                .collect::<Vec<_>>()
-                .join("; ");
-            let _ = write!(chips, "<li title=\"{}\">{}", escape(&title), escape(name));
-            if !flags.is_empty() {
-                let _ = write!(
-                    chips,
-                    " <span class=\"flags\">{}</span>",
-                    escape(&flags.join(", "))
-                );
-            }
-            chips.push_str("</li>");
+    for cap in crate::caps::capabilities(snapshot) {
+        let title = cap
+            .flags
+            .iter()
+            .map(|f| crate::caps::flag_meaning(f))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let _ = write!(
+            chips,
+            "<li title=\"{}\">{}",
+            escape(&title),
+            escape(&cap.name)
+        );
+        if !cap.flags.is_empty() {
+            let _ = write!(
+                chips,
+                " <span class=\"flags\">{}</span>",
+                escape(&cap.flags.join(", "))
+            );
         }
+        chips.push_str("</li>");
     }
     if chips.is_empty() {
         chips.push_str("<li class=\"none\">None declared</li>");
