@@ -7,19 +7,34 @@ impl ExportDocs {
     pub(super) fn footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = *tokens(cx);
         let nothing = self.options.formats.file_names().is_empty();
+        // A button that cannot be pressed says why in its tooltip.
+        let export_tip = if self.busy {
+            "Exporting…"
+        } else if nothing {
+            "Choose a file to write under Files"
+        } else {
+            "Export  ⌘⏎"
+        };
         let export = accent_button(cx, if self.busy { "Exporting…" } else { "Export" }, 28.)
             .id("export-docs-export")
             .when(nothing || self.busy, |el| el.opacity(0.5))
             .when(!nothing && !self.busy, |el| {
                 el.on_click(cx.listener(|this, _, _, cx| this.export(cx)))
             })
-            .tooltip(|window, cx| Tooltip::new("Export  ⌘⏎").build(window, cx))
+            .tooltip(move |window, cx| Tooltip::new(export_tip).build(window, cx))
             .test_support();
+        let html = self.options.formats.html;
+        let preview_tip = if html {
+            "Write the page to a temporary folder and open it"
+        } else {
+            "The preview is the page: turn on index.html under Files"
+        };
         let preview = secondary_button(cx, "export-docs-preview", "Preview in browser")
-            .when(!self.options.formats.html, |el| el.opacity(0.5))
-            .when(self.options.formats.html, |el| {
+            .when(!html, |el| el.opacity(0.5))
+            .when(html, |el| {
                 el.on_click(cx.listener(|this, _, _, cx| this.preview(cx)))
             })
+            .tooltip(move |window, cx| Tooltip::new(preview_tip).build(window, cx))
             .test_support();
         h_flex()
             .flex_none()
@@ -46,13 +61,33 @@ impl ExportDocs {
         let t = *tokens(cx);
         let gaps = self.ready.gaps.iter().enumerate().map(|(i, gap)| {
             let failed = matches!(gap, Gap::ListFailed { .. });
+            // A failed list is a warning; a missing description, a note.
+            let mark = if failed {
+                Icon::new(IconName::TriangleAlert)
+                    .with_size(px(12.))
+                    .into_any_element()
+            } else {
+                div()
+                    .size(px(4.))
+                    .rounded_full()
+                    .bg(t.muted)
+                    .into_any_element()
+            };
             h_flex()
                 .id(("docs-gap", i))
                 .items_start()
                 .gap(px(8.))
                 .text_size(px(12.))
                 .text_color(if failed { t.err } else { t.muted })
-                .child(div().flex_none().child("•"))
+                .child(
+                    h_flex()
+                        .flex_none()
+                        .w(px(12.))
+                        .h(px(18.))
+                        .justify_center()
+                        .items_center()
+                        .child(mark),
+                )
                 .child(div().min_w_0().whitespace_normal().child(gap.text()))
                 .test_support()
         });

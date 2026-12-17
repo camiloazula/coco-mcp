@@ -241,7 +241,7 @@ fn docs_writes_the_page_and_its_spec() {
         stderr(&out)
     );
     let page = std::fs::read_to_string(dir.join("index.html")).unwrap();
-    assert!(page.contains("id=\"tool/echo\""));
+    assert!(page.contains("id=\"tool-echo\""));
     // The spec is a snapshot file, so it reads back as a source.
     let again = cli()
         .args(["--compact", "snapshot"])

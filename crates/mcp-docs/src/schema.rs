@@ -15,7 +15,7 @@ const MAX_DEPTH: usize = 6;
 const MAX_VARIANTS: usize = 4;
 
 /// One row of a parameter table.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Param {
     /// Dotted path from the top: `options.recursive`, `items[].id`.
     pub path: String,
@@ -33,6 +33,14 @@ pub struct Param {
     pub default: Option<Value>,
     /// The values it is limited to (`enum`, or a single `const`).
     pub choices: Vec<Value>,
+    /// Its bounds, as the schema states them: `("Minimum", 0)`,
+    /// `("Pattern", "^[a-z]+$")`.
+    pub limits: Vec<(&'static str, Value)>,
+    /// Set on a row that opens one variant of a `oneOf`/`anyOf` of objects:
+    /// the variant's name (its tag's constant, its `title` or its
+    /// definition's name). The rows one level deeper that follow, up to
+    /// the next variant, are its properties, with its own required flags.
+    pub variant: Option<String>,
 }
 
 /// The rows of `schema`'s properties, nested properties under their parent.
@@ -66,19 +74,45 @@ fn resolve<'a>(root: &'a Value, schema: &'a Value) -> (&'a Value, Option<String>
     }
 }
 
-/// The object schemas whose properties count as `schema`'s own: itself and
-/// its `allOf` parts, plus the variants of `oneOf`/`anyOf`, whose
-/// properties are never required since only one variant applies.
-fn object_parts<'a>(root: &'a Value, schema: &'a Value) -> Vec<(&'a Value, bool)> {
-    let mut parts = vec![(schema, true)];
-    for (key, binding) in [("allOf", true), ("oneOf", false), ("anyOf", false)] {
-        if let Some(list) = schema.get(key).and_then(Value::as_array) {
-            for part in list {
-                parts.push((resolve(root, part).0, binding));
-            }
-        }
+/// The object schemas whose properties count as `schema`'s own: itself
+/// and its `allOf` parts. `oneOf`/`anyOf` variants are [`variants`].
+fn object_parts<'a>(root: &'a Value, schema: &'a Value) -> Vec<&'a Value> {
+    let mut parts = vec![schema];
+    if let Some(list) = schema.get("allOf").and_then(Value::as_array) {
+        parts.extend(list.iter().map(|part| resolve(root, part).0));
     }
     parts
+}
+
+/// The variants of `schema`'s `oneOf`/`anyOf` that are objects, each with
+/// the name of the definition it came from.
+fn variants<'a>(root: &'a Value, schema: &'a Value) -> Vec<(&'a Value, Option<String>)> {
+    ["oneOf", "anyOf"]
+        .iter()
+        .filter_map(|key| schema.get(*key).and_then(Value::as_array))
+        .flatten()
+        .map(|variant| resolve(root, variant))
+        .filter(|(variant, _)| {
+            object_parts(root, variant)
+                .iter()
+                .any(|part| part.get("properties").is_some())
+        })
+        .collect()
+}
+
+/// What a variant is called: the constant of its tag property (`circle`),
+/// its `title`, the definition it came from, or its place.
+fn variant_label(root: &Value, variant: &Value, reference: Option<String>, index: usize) -> String {
+    let tag = variant
+        .get("properties")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .find_map(|(_, prop)| resolve(root, prop).0.get("const").and_then(Value::as_str));
+    tag.map(str::to_owned)
+        .or_else(|| text(variant, "title"))
+        .or(reference)
+        .unwrap_or_else(|| format!("variant {}", index + 1))
 }
 
 fn properties(
@@ -96,68 +130,133 @@ fn properties(
     }
     seen.push(here);
     let mut listed: Vec<String> = Vec::new();
-    for (part, binding) in object_parts(root, schema) {
-        let Some(props) = part.get("properties").and_then(Value::as_object) else {
-            continue;
-        };
-        let required: Vec<&str> = part
-            .get("required")
-            .and_then(Value::as_array)
-            .map(|r| r.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default();
-        for (name, prop) in props {
-            if listed.contains(name) {
-                // The same property in another variant: its values join
-                // the row's, so a tag reads "circle" or "rect".
-                let path = if prefix.is_empty() {
-                    name.clone()
-                } else {
-                    format!("{prefix}.{name}")
-                };
-                let more = choices(resolve(root, prop).0);
-                if let Some(row) = rows.iter_mut().find(|r| r.path == path) {
-                    for value in more {
-                        if !row.choices.contains(&value) {
-                            row.choices.push(value);
-                        }
-                    }
-                }
-                continue;
+    for part in object_parts(root, schema) {
+        own_properties(root, part, prefix, depth, seen, rows, &mut listed);
+    }
+    let variants = variants(root, schema);
+    match variants.as_slice() {
+        [] => {}
+        // One object or nothing (`anyOf: [Address, null]`): when it is
+        // given, its own required flags hold.
+        [(only, _)] => {
+            for part in object_parts(root, only) {
+                own_properties(root, part, prefix, depth, seen, rows, &mut listed);
             }
-            listed.push(name.clone());
-            let path = if prefix.is_empty() {
-                name.clone()
-            } else {
-                format!("{prefix}.{name}")
-            };
-            let (resolved, _) = resolve(root, prop);
-            rows.push(Param {
-                path: path.clone(),
-                name: name.clone(),
-                depth,
-                ty: type_label(root, prop, 0),
-                required: binding && required.contains(&name.as_str()),
-                description: text(prop, "description").or_else(|| text(resolved, "description")),
-                default: resolved.get("default").cloned(),
-                choices: choices(resolved),
-            });
-            // An array of objects lists the item's properties as `path[].x`.
-            let items = resolved.get("items").map(|i| resolve(root, i).0);
-            match items {
-                Some(items) if is_object(root, items) => {
-                    properties(root, items, &format!("{path}[]"), depth + 1, seen, rows);
+        }
+        // Several shapes: each under a row of its own, with its own flags.
+        many => {
+            for (index, (variant, reference)) in many.iter().enumerate() {
+                let label = variant_label(root, variant, reference.clone(), index);
+                rows.push(Param {
+                    path: prefix.to_owned(),
+                    name: label.clone(),
+                    depth,
+                    ty: "object".into(),
+                    description: text(variant, "description"),
+                    variant: Some(label),
+                    ..Param::default()
+                });
+                let mut listed = Vec::new();
+                for part in object_parts(root, variant) {
+                    own_properties(root, part, prefix, depth + 1, seen, rows, &mut listed);
                 }
-                _ => properties(root, resolved, &path, depth + 1, seen, rows),
             }
         }
     }
     seen.pop();
 }
 
+/// The rows of the properties `part` itself declares, each followed by its
+/// own properties. `listed` holds the names already given a row at this
+/// level; a name met again adds its values to that row.
+fn own_properties(
+    root: &Value,
+    part: &Value,
+    prefix: &str,
+    depth: usize,
+    seen: &mut Vec<*const Value>,
+    rows: &mut Vec<Param>,
+    listed: &mut Vec<String>,
+) {
+    let Some(props) = part.get("properties").and_then(Value::as_object) else {
+        return;
+    };
+    let required: Vec<&str> = part
+        .get("required")
+        .and_then(Value::as_array)
+        .map(|r| r.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    for (name, prop) in props {
+        let path = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}.{name}")
+        };
+        let (resolved, _) = resolve(root, prop);
+        if listed.contains(name) {
+            let more = choices(resolved);
+            if let Some(row) = rows.iter_mut().rev().find(|r| r.path == path) {
+                for value in more {
+                    if !row.choices.contains(&value) {
+                        row.choices.push(value);
+                    }
+                }
+            }
+            continue;
+        }
+        listed.push(name.clone());
+        rows.push(Param {
+            path: path.clone(),
+            name: name.clone(),
+            depth,
+            ty: type_label(root, prop, 0),
+            required: required.contains(&name.as_str()),
+            description: text(prop, "description").or_else(|| text(resolved, "description")),
+            default: resolved.get("default").cloned(),
+            choices: choices(resolved),
+            limits: limits(resolved),
+            variant: None,
+        });
+        // An array of objects lists the item's properties as `path[].x`.
+        let items = resolved.get("items").map(|i| resolve(root, i).0);
+        match items {
+            Some(items) if is_object(root, items) => {
+                properties(root, items, &format!("{path}[]"), depth + 1, seen, rows);
+            }
+            _ => properties(root, resolved, &path, depth + 1, seen, rows),
+        }
+    }
+}
+
+/// The bounds `schema` states, in the order a person checks them.
+fn limits(schema: &Value) -> Vec<(&'static str, Value)> {
+    [
+        ("minimum", "Minimum"),
+        ("exclusiveMinimum", "Above"),
+        ("maximum", "Maximum"),
+        ("exclusiveMaximum", "Below"),
+        ("multipleOf", "Multiple of"),
+        ("minLength", "Min length"),
+        ("maxLength", "Max length"),
+        ("pattern", "Pattern"),
+        ("minItems", "Min items"),
+        ("maxItems", "Max items"),
+    ]
+    .into_iter()
+    .filter_map(|(key, label)| {
+        schema
+            .get(key)
+            .filter(|v| v.is_number() || v.is_string())
+            .map(|v| (label, v.clone()))
+    })
+    .collect()
+}
+
 fn is_object(root: &Value, schema: &Value) -> bool {
     object_parts(root, schema)
         .iter()
-        .any(|(part, _)| part.get("properties").is_some())
+        .any(|part| part.get("properties").is_some())
+        || !variants(root, schema).is_empty()
 }
 
 fn text(schema: &Value, key: &str) -> Option<String> {
@@ -335,10 +434,7 @@ fn by_type(root: &Value, schema: &Value, depth: usize, seen: &mut Vec<*const Val
             }
             let mut object = Map::new();
             let mut all = Map::new();
-            for (part, binding) in parts {
-                if !binding {
-                    continue;
-                }
+            for part in parts {
                 let Some(props) = part.get("properties").and_then(Value::as_object) else {
                     continue;
                 };
@@ -469,15 +565,87 @@ mod tests {
     fn constants_are_the_choices() {
         let schema = json!({"type": "object", "properties": {
             "role": {"oneOf": [{"const": "admin"}, {"const": "user"}]},
-            "shape": {"oneOf": [
-                {"type": "object", "properties": {"kind": {"const": "circle"}}},
-                {"type": "object", "properties": {"kind": {"const": "rect"}}}
-            ]}
+            "mode": {"type": "string", "enum": ["a", "b"]}
         }});
         let rows = params(&schema);
         assert_eq!(rows[0].choices, vec![json!("admin"), json!("user")]);
-        assert_eq!(rows[2].path, "shape.kind");
-        assert_eq!(rows[2].choices, vec![json!("circle"), json!("rect")]);
+        assert_eq!(rows[1].choices, vec![json!("a"), json!("b")]);
+    }
+
+    #[test]
+    fn each_variant_of_a_union_is_its_own_group() {
+        let schema = json!({"type": "object", "properties": {
+            "shape": {"oneOf": [
+                {"type": "object", "description": "A circle.",
+                 "properties": {"radius": {"type": "number"}, "kind": {"const": "circle"}},
+                 "required": ["kind", "radius"]},
+                {"title": "Rectangle", "type": "object",
+                 "properties": {"width": {"type": "number"}, "height": {"type": "number"}},
+                 "required": ["width"]},
+                {"$ref": "#/$defs/Dot"}
+            ]}
+        }, "$defs": {"Dot": {"type": "object", "properties": {"at": {"type": "integer"}}}}});
+        let rows = params(&schema);
+        let shown: Vec<(String, &str, usize, bool)> = rows
+            .iter()
+            .map(|r| {
+                let name = match &r.variant {
+                    Some(label) => format!("variant {label}"),
+                    None => r.path.clone(),
+                };
+                (name, r.name.as_str(), r.depth, r.required)
+            })
+            .collect();
+        let expected: Vec<(String, &str, usize, bool)> = vec![
+            ("shape".into(), "shape", 0, false),
+            ("variant circle".into(), "circle", 1, false),
+            ("shape.radius".into(), "radius", 2, true),
+            ("shape.kind".into(), "kind", 2, true),
+            ("variant Rectangle".into(), "Rectangle", 1, false),
+            ("shape.width".into(), "width", 2, true),
+            ("shape.height".into(), "height", 2, false),
+            ("variant Dot".into(), "Dot", 1, false),
+            ("shape.at".into(), "at", 2, false),
+        ];
+        assert_eq!(shown, expected);
+        assert_eq!(rows[1].description.as_deref(), Some("A circle."));
+        assert_eq!(rows[3].choices, vec![json!("circle")]);
+    }
+
+    #[test]
+    fn an_object_or_null_keeps_its_required_fields() {
+        let schema = json!({"type": "object", "properties": {
+            "address": {"anyOf": [
+                {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+                {"type": "null"}
+            ]}
+        }});
+        let rows = params(&schema);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|r| r.variant.is_none()));
+        assert_eq!(rows[1].path, "address.city");
+        assert!(rows[1].required);
+    }
+
+    #[test]
+    fn bounds_are_read() {
+        let schema = json!({"type": "object", "properties": {
+            "word": {"type": "string", "minLength": 2, "maxLength": 8, "pattern": "^[a-z]+$"},
+            "n": {"type": "integer", "minimum": 0, "exclusiveMaximum": 10}
+        }});
+        let rows = params(&schema);
+        assert_eq!(
+            rows[0].limits,
+            vec![
+                ("Min length", json!(2)),
+                ("Max length", json!(8)),
+                ("Pattern", json!("^[a-z]+$"))
+            ]
+        );
+        assert_eq!(
+            rows[1].limits,
+            vec![("Minimum", json!(0)), ("Below", json!(10))]
+        );
     }
 
     #[test]

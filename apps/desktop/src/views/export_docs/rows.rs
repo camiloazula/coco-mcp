@@ -3,7 +3,8 @@
 
 use super::*;
 
-/// The sections the page can document, in page order, with how each is
+/// The sections the page can document, in page order (the instructions and
+/// the capabilities sit under the title, then the lists), with how each is
 /// read and changed in [`Options`].
 type Pick = (
     &'static str,
@@ -13,6 +14,18 @@ type Pick = (
 );
 
 const SECTIONS: [Pick; 6] = [
+    (
+        "docs-instructions",
+        "Instructions",
+        |o| o.sections.instructions,
+        |o, on| o.sections.instructions = on,
+    ),
+    (
+        "docs-capabilities",
+        "Capabilities",
+        |o| o.sections.capabilities,
+        |o, on| o.sections.capabilities = on,
+    ),
     (
         "docs-tools",
         "Tools",
@@ -36,18 +49,6 @@ const SECTIONS: [Pick; 6] = [
         "Prompts",
         |o| o.sections.prompts,
         |o, on| o.sections.prompts = on,
-    ),
-    (
-        "docs-instructions",
-        "Instructions",
-        |o| o.sections.instructions,
-        |o, on| o.sections.instructions = on,
-    ),
-    (
-        "docs-capabilities",
-        "Capabilities",
-        |o| o.sections.capabilities,
-        |o, on| o.sections.capabilities = on,
     ),
 ];
 
@@ -109,9 +110,9 @@ impl ExportDocs {
             .text_color(if on { t.accent } else { t.muted })
             .hover(move |s| s.text_color(if on { t.accent } else { t.fg }))
             .cursor_pointer()
-            .when(on, |el| {
-                el.child(Icon::new(IconName::Check).with_size(px(12.)))
-            })
+            // A check when on and a plus when off: the slot is always
+            // filled, so a chip keeps its width when it is toggled.
+            .child(Icon::new(if on { IconName::Check } else { IconName::Plus }).with_size(px(12.)))
             .child(label)
             .on_click(cx.listener(move |this, _, _, cx| this.change(cx, |o| set(o, !on))))
             .test_support()

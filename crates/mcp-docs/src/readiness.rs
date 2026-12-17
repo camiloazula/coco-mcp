@@ -191,11 +191,17 @@ pub fn readiness(snapshot: &Snapshot, sections: &Sections) -> Readiness {
             });
         }
         for tool in &snapshot.tools {
-            let missing: Vec<String> = params(&tool.input_schema)
-                .into_iter()
-                .filter(|p| p.description.is_none())
-                .map(|p| p.path)
-                .collect();
+            // A variant's row is a heading, and a property two variants
+            // share is one parameter.
+            let mut missing: Vec<String> = Vec::new();
+            for param in params(&tool.input_schema) {
+                if param.variant.is_none()
+                    && param.description.is_none()
+                    && !missing.contains(&param.path)
+                {
+                    missing.push(param.path);
+                }
+            }
             if !missing.is_empty() {
                 params_gaps.push(Gap::UndescribedParams {
                     tool: tool.name.clone(),

@@ -4,9 +4,10 @@
 //!
 //! The output is a folder of files that each stand alone:
 //!
-//! - `index.html`, one page with its styles, its small script and the
-//!   server's icon inlined. It fetches nothing (its Content-Security-Policy
-//!   forbids it), so it opens from disk, an e-mail or any static host.
+//! - `index.html`, one page with its styles, its small script, its icons
+//!   and the server's icon inlined. It fetches nothing (its
+//!   Content-Security-Policy forbids it), so it opens from disk, an e-mail
+//!   or any static host.
 //! - `spec.json`, the snapshot exactly as File > Export Snapshot writes it,
 //!   so a published spec is also a baseline `coco-mcp --cli diff` and
 //!   "Compare with Snapshot File…" can read.
@@ -24,10 +25,14 @@
 // unwrap()/expect() are denied in shipped code but fine inside tests.
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+mod anchors;
 mod html;
+mod icons;
 mod readiness;
 mod schema;
 mod text;
+mod tidy;
+mod uri_template;
 
 use std::path::Path;
 
@@ -57,7 +62,7 @@ pub struct Sections {
     pub templates: bool,
     /// Prompts.
     pub prompts: bool,
-    /// The capabilities the server declared, in words.
+    /// The capabilities the server declared, in the overview.
     pub capabilities: bool,
 }
 
@@ -133,7 +138,7 @@ pub fn render(snapshot: &Snapshot, options: &Options) -> Vec<DocFile> {
     if options.formats.html {
         files.push(DocFile {
             name: HTML_FILE,
-            contents: html(snapshot, &options.sections),
+            contents: html::page(snapshot, &options.sections, options.formats.spec),
         });
     }
     if options.formats.spec {
@@ -145,9 +150,10 @@ pub fn render(snapshot: &Snapshot, options: &Options) -> Vec<DocFile> {
     files
 }
 
-/// The documentation page.
+/// The documentation page on its own, with no `spec.json` beside it to
+/// link to.
 pub fn html(snapshot: &Snapshot, sections: &Sections) -> String {
-    html::page(snapshot, sections)
+    html::page(snapshot, sections, false)
 }
 
 /// The spec: the snapshot as File > Export Snapshot writes it.

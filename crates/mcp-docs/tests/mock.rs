@@ -32,17 +32,22 @@ async fn every_item_has_its_anchor() {
     assert!(page.starts_with("<!DOCTYPE html>"));
     for tool in &snap.tools {
         assert!(
-            page.contains(&format!("id=\"tool/{}\"", tool.name)),
+            page.contains(&format!("id=\"tool-{}\"", tool.name)),
             "no article for tool {}",
             tool.name
         );
     }
     for prompt in &snap.prompts {
-        assert!(page.contains(&format!("id=\"prompt/{}\"", prompt.name)));
+        assert!(page.contains(&format!("id=\"prompt-{}\"", prompt.name)));
     }
     for template in &snap.resource_templates {
-        assert!(page.contains(&format!("id=\"template/{}\"", template.name)));
+        assert!(page.contains(&format!("id=\"template-{}\"", template.name)));
     }
+    // A template lists its variables and shows a read of a URI it fills.
+    assert_eq!(
+        page.matches("<h4>Variables</h4>").count(),
+        snap.resource_templates.len()
+    );
     assert_eq!(
         page.matches("<article class=\"item\"").count(),
         snap.tools.len()
@@ -52,10 +57,40 @@ async fn every_item_has_its_anchor() {
     );
 }
 
+/// Every link within the page lands on an element, every id is used once,
+/// and no rustdoc link is left in brackets.
+#[tokio::test]
+async fn every_link_lands() {
+    let snap = snapshot().await;
+    let page = html(&snap, &Sections::default());
+    let ids: Vec<&str> = page
+        .split(" id=\"")
+        .skip(1)
+        .filter_map(|s| s.split('"').next())
+        .collect();
+    let mut unique = ids.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), ids.len(), "an id is used twice");
+    for href in page.split("href=\"#").skip(1) {
+        let target = href.split('"').next().unwrap();
+        assert!(ids.contains(&target), "#{target} lands nowhere");
+    }
+    assert!(
+        !page.contains("[<code>"),
+        "a shortcut link left as brackets"
+    );
+}
+
 #[tokio::test]
 async fn the_page_fetches_nothing() {
     let page = html(&snapshot().await, &Sections::default());
     assert!(page.contains("default-src 'none'"));
+    assert!(!page.contains("unsafe-inline"));
+    assert!(
+        !page.contains(" style=\""),
+        "no inline style the policy would block"
+    );
     // Every script and style is inline: no tag loads one from elsewhere.
     assert!(!page.contains("<script src"));
     assert!(!page.contains("<link"));
@@ -71,9 +106,9 @@ async fn sections_left_out_are_left_out() {
         ..Sections::default()
     };
     let page = html(&snap, &sections);
-    assert!(!page.contains("id=\"tool/"));
+    assert!(!page.contains("id=\"tool-"));
     assert!(!page.contains("id=\"capabilities\""));
-    assert!(page.contains("id=\"prompt/"));
+    assert!(page.contains("id=\"prompt-"));
 }
 
 #[tokio::test]
@@ -85,6 +120,9 @@ async fn the_spec_is_the_snapshot() {
     let spec: Snapshot = serde_json::from_str(&files[1].contents).unwrap();
     assert_eq!(spec, snap);
     assert_eq!(files[1].contents, mcp_exchange::snapshot_json(&snap));
+    // The page links to the spec written beside it, and only then.
+    assert!(files[0].contents.contains("href=\"spec.json\""));
+    assert!(!html(&snap, &Sections::default()).contains("href=\"spec.json\""));
 }
 
 #[tokio::test]

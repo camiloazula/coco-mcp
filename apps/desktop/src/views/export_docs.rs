@@ -92,6 +92,12 @@ pub struct ExportDocs {
     busy: bool,
     /// Why the last export or preview failed.
     error: Option<String>,
+    /// The options or the folder were changed here, so the choices read
+    /// back from last time must not replace them.
+    touched_options: bool,
+    touched_folder: bool,
+    /// Last time's choices were read back (or there is no store to read).
+    recalled: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -149,6 +155,9 @@ impl ExportDocs {
             folder,
             busy: false,
             error: None,
+            touched_options: false,
+            touched_folder: false,
+            recalled: false,
             _subs: Vec::new(),
         };
         sheet.check_folder();
@@ -172,6 +181,7 @@ impl ExportDocs {
     /// Change the choices and keep them.
     pub(super) fn change(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut Options)) {
         edit(&mut self.options);
+        self.touched_options = true;
         self.refresh(cx);
         self.remember(cx);
     }
@@ -417,7 +427,7 @@ mod tests {
         .unwrap();
         cx.run_until_parked();
         let page = std::fs::read_to_string(dir.join(mcp_docs::HTML_FILE)).unwrap();
-        assert!(page.contains("id=\"tool/get_weather\""));
+        assert!(page.contains("id=\"tool-get_weather\""));
         assert!(dir.join(mcp_docs::SPEC_FILE).is_file());
         assert!(sheet(cx, &ws).is_none(), "the sheet closed");
         let written = cx.read(crate::clip::written);
@@ -433,6 +443,57 @@ mod tests {
         })
         .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A chip changed while last time's choices are still being read keeps
+    /// its change; the folder read back fills in, and both are kept.
+    #[gpui_kit::test]
+    fn a_change_made_before_the_choices_are_read_back_stays(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::theme::install(cx).unwrap();
+        });
+        let store = Store::open_in_memory().unwrap();
+        let kept = PathBuf::from("/tmp/kept-docs");
+        let mut options = Options::default();
+        options.sections.prompts = false;
+        store
+            .set_setting(
+                &setting_key("weather"),
+                &Remembered {
+                    folder: Some(kept.clone()),
+                    options,
+                },
+            )
+            .unwrap();
+        let snapshot: Snapshot = serde_json::from_value(json!({
+            "protocolVersion": "2025-11-25",
+            "serverInfo": {"name": "weather"},
+            "capabilities": {},
+            "takenAt": "2026-09-11T12:00:00Z"
+        }))
+        .unwrap();
+        let target = Target {
+            store: Some(store.clone()),
+            server_id: "weather".into(),
+            server_name: "weather".into(),
+            snapshot: Arc::new(snapshot),
+        };
+        let sheet = cx.new(|cx| {
+            let mut sheet = ExportDocs::new(target, cx);
+            sheet.change(cx, |o| o.sections.tools = false);
+            sheet
+        });
+        cx.run_until_parked();
+        cx.read(|cx| {
+            let s = sheet.read(cx);
+            assert!(!s.options.sections.tools, "the change stayed");
+            assert!(s.options.sections.prompts, "not replaced by last time's");
+            assert_eq!(s.folder, kept, "the folder was filled in");
+        });
+        let saved: Remembered = store.get_setting(&setting_key("weather")).unwrap().unwrap();
+        assert!(!saved.options.sections.tools);
+        assert_eq!(saved.folder, Some(kept));
     }
 
     #[gpui_kit::test]

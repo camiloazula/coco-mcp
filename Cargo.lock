@@ -4625,12 +4625,14 @@ dependencies = [
 name = "mcp-docs"
 version = "0.7.0"
 dependencies = [
+ "base64 0.23.1",
  "markdown",
  "mcp-core",
  "mcp-exchange",
  "mcp-mockserver",
  "serde",
  "serde_json",
+ "sha2 0.11.0",
  "time",
  "tokio",
 ]

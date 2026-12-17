@@ -9,7 +9,8 @@ two modes. These rules keep it that way.
 1. **Rust only.** No JavaScript, TypeScript, web view, Node or Electron.
    One exception, outside the app: the page Export Docs writes
    (`crates/mcp-docs/src/page.js`) carries a short script of plain
-   JavaScript for its filter, theme switch and copy buttons. It is a string
+   JavaScript for its filter, theme switch, copy buttons and the
+   sidebar's current-item highlight. It is a string
    in the output, runs only in the reader's browser, uses no library and
    fetches nothing, and the page reads in full without it. Coco itself runs
    none of it.
