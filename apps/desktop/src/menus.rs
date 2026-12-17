@@ -15,10 +15,10 @@ use crate::APP_NAME;
 use crate::actions::{
     About, AddServer, CancelCall, CheckForUpdates, ClearHistory, CommandPalette,
     CompareSnapshotFile, CopyBearerToken, CopyRequest, CopyRequestCurl, CopyResponse,
-    CopyServerConfig, DeleteServer, Disconnect, EditServer, ExportConfig, ExportHistory, ExportLog,
-    ExportSnapshot, FilterLog, ForgetCredentials, ImportConfig, OpenSettings, Quit, Reconnect,
-    ShowHistory, ShowPrompts, ShowResources, ShowServer, ShowTools, ToggleDisplayNames, ToggleLog,
-    ToggleResponse, ToggleTheme, ToggleUpdateChecks, ZoomLog,
+    CopyServerConfig, DeleteServer, Disconnect, EditServer, ExportConfig, ExportDocs,
+    ExportHistory, ExportLog, ExportSnapshot, FilterLog, ForgetCredentials, ImportConfig,
+    OpenSettings, Quit, Reconnect, ShowHistory, ShowPrompts, ShowResources, ShowServer, ShowTools,
+    ToggleDisplayNames, ToggleLog, ToggleResponse, ToggleTheme, ToggleUpdateChecks, ZoomLog,
 };
 use crate::state::{AppState, Status};
 use crate::views::{Workspace, about};
@@ -185,6 +185,7 @@ fn menu_bar(a: Available) -> Vec<Menu> {
                 MenuItem::action("Import Servers…", ImportConfig),
                 MenuItem::separator(),
                 MenuItem::action("Export Snapshot…", ExportSnapshot).disabled(!a.snapshot),
+                MenuItem::action("Export Docs…", ExportDocs).disabled(!a.snapshot),
                 MenuItem::action("Export Log…", ExportLog).disabled(!a.server),
                 MenuItem::action("Export History…", ExportHistory).disabled(!a.server),
                 MenuItem::separator(),

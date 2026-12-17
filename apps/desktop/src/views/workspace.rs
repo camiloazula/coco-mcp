@@ -18,18 +18,18 @@ use gpui_kit::{
 use crate::actions::{
     AddServer, Call, Cancel, CancelCall, ClearHistory, ClearLog, CommandPalette,
     CompareSnapshotFile, CopyBearerToken, CopyRequest, CopyRequestCurl, CopyResponse,
-    CopyServerConfig, DeleteServer, Disconnect, EditServer, ExportConfig, ExportHistory, ExportLog,
-    ExportSnapshot, ForgetCredentials, ImportConfig, OpenSettings, Quit, Reconnect, SelectServer,
-    ShowHistory, ShowPrompts, ShowResources, ShowServer, ShowTools, ToggleDisplayNames, ToggleLog,
-    ToggleResponse, ToggleTheme, WORKSPACE, ZoomLog,
+    CopyServerConfig, DeleteServer, Disconnect, EditServer, ExportConfig, ExportDocs,
+    ExportHistory, ExportLog, ExportSnapshot, ForgetCredentials, ImportConfig, OpenSettings, Quit,
+    Reconnect, SelectServer, ShowHistory, ShowPrompts, ShowResources, ShowServer, ShowTools,
+    ToggleDisplayNames, ToggleLog, ToggleResponse, ToggleTheme, WORKSPACE, ZoomLog,
 };
 use crate::state::{AppState, Changed, Gone, Mode, Screen, Status};
 use crate::theme::{self, tokens};
 use crate::views::copy::Export;
 use crate::views::kept::Decoded;
 use crate::views::{
-    AddServerForm, LogList, RequestUi, banner, confirm_dialog, copy_menu, detail, item_list,
-    log_drawer, palette, request_dialog, settings, sidebar, status_bar, update_notice,
+    AddServerForm, LogList, RequestUi, banner, confirm_dialog, copy_menu, detail, export_docs,
+    item_list, log_drawer, palette, request_dialog, settings, sidebar, status_bar, update_notice,
 };
 
 mod render;
@@ -77,6 +77,8 @@ pub struct Workspace {
     pub(crate) dialog_focus: FocusHandle,
     /// The Settings sheet while it is open, and what closes it.
     pub(crate) settings: Option<(Entity<settings::Settings>, Subscription)>,
+    /// The Export Docs sheet while it is open, and what closes it.
+    pub(crate) export_docs: Option<(Entity<export_docs::ExportDocs>, Subscription)>,
     /// The server and item last scrolled into view, so a selection moved from
     /// anywhere (a key, the palette, a history row) is followed once.
     followed: (Option<usize>, Option<usize>),
@@ -186,6 +188,7 @@ impl Workspace {
             server_scroll: ScrollHandle::new(),
             dialog_focus: cx.focus_handle(),
             settings: None,
+            export_docs: None,
             followed: (None, None),
             log_list: LogList::default(),
             log_search,

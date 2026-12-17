@@ -7,6 +7,13 @@ two modes. These rules keep it that way.
 ## Hard constraints
 
 1. **Rust only.** No JavaScript, TypeScript, web view, Node or Electron.
+   One exception, outside the app: the page Export Docs writes
+   (`crates/mcp-docs/src/page.js`) carries a short script of plain
+   JavaScript for its filter, theme switch, copy buttons and the
+   sidebar's current-item highlight. It is a string
+   in the output, runs only in the reader's browser, uses no library and
+   fetches nothing, and the page reads in full without it. Coco itself runs
+   none of it.
 2. **No web engine.** The UI is GPUI. `wry`, `tao`, `webview2-com` and any
    gpui-kit WebView feature are banned in `deny.toml`.
 3. **Fully open source stack.** Every dependency is MIT, Apache-2.0, BSD,

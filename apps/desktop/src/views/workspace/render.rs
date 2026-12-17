@@ -98,13 +98,25 @@ impl Render for Workspace {
         self.decoded.end_frame();
         let overlay = request_dialog::render(self, window, cx);
         let confirm = confirm_dialog::render(self, window, cx);
-        let sheet = self.settings.as_ref().map(|(s, _)| settings::overlay(s));
+        let sheet = self
+            .settings
+            .as_ref()
+            .map(|(s, _)| settings::overlay(s))
+            .or_else(|| {
+                self.export_docs
+                    .as_ref()
+                    .map(|(s, _)| export_docs::overlay(s))
+            });
         // A dialog takes the keyboard while it is open, over the Settings
         // sheet too, and gives it back to the sheet, or else the list, when
         // it closes. The sheet holds the keyboard the same way while open.
         let dialog_open = overlay.is_some() || confirm.is_some();
         let dialog_focused = self.dialog_focus.contains_focused(window, cx);
-        let sheet_focus = self.settings.as_ref().map(|(s, _)| s.focus_handle(cx));
+        let sheet_focus = self
+            .settings
+            .as_ref()
+            .map(|(s, _)| s.focus_handle(cx))
+            .or_else(|| self.export_docs.as_ref().map(|(s, _)| s.focus_handle(cx)));
         let target = if dialog_open {
             (!dialog_focused).then(|| self.dialog_focus.clone())
         } else if let Some(focus) = sheet_focus {
@@ -255,6 +267,9 @@ impl Render for Workspace {
             )
             .on_action(
                 cx.listener(|this, _: &ExportConfig, _, cx| this.export_file(Export::Config, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ExportDocs, window, cx| this.open_export_docs(window, cx)),
             )
             .on_action(cx.listener(|this, _: &ImportConfig, _, cx| this.import_config_file(cx)))
             .on_action(

@@ -138,6 +138,25 @@ enum Command {
         #[arg(last = true)]
         trailing: Vec<String>,
     },
+    /// Write static documentation of a server into a folder: a self-contained
+    /// `index.html` that opens anywhere offline, and `spec.json`, the snapshot
+    /// it was rendered from. Takes the same sources as `snapshot`.
+    Docs {
+        #[command(flatten)]
+        source: SourceArgs,
+        /// The folder to write into, created when missing. Only the files
+        /// written are touched.
+        #[arg(long, value_name = "DIR", default_value = "mcp-docs")]
+        out: PathBuf,
+        /// The files to write, comma-separated: `html` (index.html), `md`
+        /// (README.md) and `json` (spec.json).
+        #[arg(long, value_name = "LIST", value_delimiter = ',',
+              default_value = "html,md,json", value_parser = ["html", "md", "json"])]
+        format: Vec<String>,
+        /// Command and arguments for a `stdio` source (after `--`).
+        #[arg(last = true)]
+        trailing: Vec<String>,
+    },
     /// Call a tool and print the result as JSON.
     Call {
         #[command(flatten)]
@@ -485,6 +504,17 @@ async fn run(cli: Cli) -> Result<u8, String> {
             emit_snapshot(&ctx, &snapshot, out.as_deref())?;
             Ok(EXIT_OK)
         }
+        Command::Docs {
+            source,
+            out,
+            format,
+            trailing,
+        } => {
+            let snapshot = ctx.load_snapshot(&source, &trailing).await?;
+            warn_list_failures(&snapshot, None);
+            write_docs(&snapshot, &out, &format)?;
+            Ok(EXIT_OK)
+        }
         Command::Diff {
             a,
             b,
@@ -788,6 +818,46 @@ fn finish(
             Err(format!("{} `{name}`: {e}", kind.as_str()))
         }
     }
+}
+
+/// Write the docs of `snapshot` into `dir` in the formats named, and say what
+/// the page holds and what a reader would miss.
+fn write_docs(
+    snapshot: &Snapshot,
+    dir: &std::path::Path,
+    formats: &[String],
+) -> Result<(), String> {
+    let options = mcp_docs::Options {
+        formats: mcp_docs::Formats {
+            html: formats.iter().any(|f| f == "html"),
+            markdown: formats.iter().any(|f| f == "md"),
+            spec: formats.iter().any(|f| f == "json"),
+        },
+        ..mcp_docs::Options::default()
+    };
+    let files = mcp_docs::render(snapshot, &options);
+    if files.is_empty() {
+        return Err("--format names no file to write".into());
+    }
+    mcp_docs::write(dir, &files).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let ready = mcp_docs::readiness(snapshot, &options.sections);
+    let names: Vec<&str> = files.iter().map(|f| f.name).collect();
+    style::status(
+        "Wrote",
+        format!(
+            "{} for {} ({}) to {}",
+            names.join(", "),
+            snapshot.server_name().unwrap_or("server"),
+            ready.summary(),
+            dir.display()
+        ),
+    );
+    for gap in &ready.gaps {
+        if !matches!(gap, mcp_docs::Gap::ListFailed { .. }) {
+            style::warn(gap.text());
+        }
+    }
+    Ok(())
 }
 
 fn emit_snapshot(

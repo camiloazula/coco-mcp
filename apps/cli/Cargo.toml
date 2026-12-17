@@ -19,6 +19,7 @@ mcp-schema-form.workspace = true
 mcp-store.workspace = true
 mcp-diff.workspace = true
 mcp-exchange.workspace = true
+mcp-docs.workspace = true
 mcp-auth.workspace = true
 coco-update.workspace = true
 clap.workspace = true

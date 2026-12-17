@@ -5,6 +5,7 @@
 //! themselves live in `mcp-exchange`, which the CLI shares, and neither this
 //! module nor that crate ever reads a secret on its own.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,6 +25,9 @@ use crate::theme::tokens;
 
 /// How long a confirmation stays in the status bar.
 const SHOWN_FOR: Duration = Duration::from_secs(3);
+/// How long a confirmation with a folder to open stays: long enough to
+/// reach for its links.
+const WRITTEN_SHOWN_FOR: Duration = Duration::from_secs(12);
 
 /// The last copy or save, until it expires.
 ///
@@ -33,6 +37,9 @@ const SHOWN_FOR: Duration = Duration::from_secs(3);
 #[derive(Debug, Default)]
 pub struct Copied {
     note: Option<SharedString>,
+    /// The folder the last save wrote, and the page in it to open, while the
+    /// note says so.
+    written: Option<(PathBuf, Option<PathBuf>)>,
     /// Bumped on every announcement so a stale timer cannot clear a newer one.
     generation: u64,
 }
@@ -216,26 +223,54 @@ pub fn announce_nothing(reason: impl Into<SharedString>, cx: &mut App) {
     announce(reason, cx);
 }
 
+/// The folder the note in the status bar is about, and the page in it.
+pub fn written(cx: &App) -> Option<(PathBuf, Option<PathBuf>)> {
+    cx.try_global::<Copied>().and_then(|c| c.written.clone())
+}
+
 /// Say `note` in the status bar for a few seconds.
 pub fn announce(note: impl Into<SharedString>, cx: &mut App) {
+    announce_for(note.into(), None, SHOWN_FOR, cx);
+}
+
+/// Say that files were written to `folder`, with links in the status bar
+/// that open `page` and show the folder.
+pub fn announce_written(
+    note: impl Into<SharedString>,
+    folder: PathBuf,
+    page: Option<PathBuf>,
+    cx: &mut App,
+) {
+    announce_for(note.into(), Some((folder, page)), WRITTEN_SHOWN_FOR, cx);
+}
+
+fn announce_for(
+    note: SharedString,
+    written: Option<(PathBuf, Option<PathBuf>)>,
+    shown_for: Duration,
+    cx: &mut App,
+) {
     if cx.try_global::<Copied>().is_none() {
         cx.set_global(Copied::default());
     }
     let generation = {
         let state = cx.global_mut::<Copied>();
         state.generation = state.generation.wrapping_add(1);
-        state.note = Some(note.into());
+        state.note = Some(note);
+        state.written = written;
         state.generation
     };
     cx.refresh_windows();
     cx.spawn(async move |cx| {
-        cx.background_executor().timer(SHOWN_FOR).await;
+        cx.background_executor().timer(shown_for).await;
         cx.update(|cx| {
             if cx
                 .try_global::<Copied>()
                 .is_some_and(|c| c.generation == generation)
             {
-                cx.global_mut::<Copied>().note = None;
+                let state = cx.global_mut::<Copied>();
+                state.note = None;
+                state.written = None;
                 cx.refresh_windows();
             }
         });

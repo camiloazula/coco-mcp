@@ -124,9 +124,15 @@ use:
   server as one for an agent that connects once: tools and prompts are named
   `<server>__<name>`, resources keep their URIs. The gateway answers only on
   this machine, only with the access token Settings holds.
+- **Publish docs.** File > Export Docs… (`⌘⇧E`) writes a server's
+  documentation, like Swagger UI for MCP: one self-contained `index.html`
+  with every tool, resource, template and prompt, their parameters and an
+  example request each, searchable, in light and dark, opening offline or
+  from any static host; the same as Markdown in `README.md`, for a
+  repository or a wiki; and `spec.json`, the snapshot it was rendered from.
 - **Script it** with `coco-mcp --cli`: snapshot, call, read, prompt, diff
-  (exit 1 on a breaking change) and export the saved servers as an
-  `mcpServers` block.
+  (exit 1 on a breaking change), write a server's docs, and export the
+  saved servers as an `mcpServers` block.
 
 | | |
 |---|---|
@@ -290,6 +296,7 @@ Keyboard:
 | `⌘K` | Command palette (switch server, views, connect, edit, theme, log) |
 | `⌘N` | Add server |
 | `⌘E` | Edit the selected server |
+| `⌘⇧E` | Export docs for the selected server |
 | `⌘⏎` | Call the tool, read the resource, get the prompt, or replay; in the server form, connect |
 | `⌘.` | Cancel the running request; the server is told |
 | `⌘1` … `⌘5` | Tools, Resources, Prompts, History, Server |
@@ -361,9 +368,51 @@ screen has a way out.
   (`.json`, the same artefact `diff` compares, so it works as a
   committed baseline), the wire log and the call history (`.jsonl`, one
   message or call per line), and the `mcpServers` config.
+- **Export Docs…** in the File menu, the palette, `⌘⇧E` or the link at the
+  top of the Server view opens a sheet that writes the server's
+  documentation into a folder (below).
 - **A binary resource** has a save button under it, which is the only way to
   get the bytes of a PDF or an image out of a `resources/read`.
 - **The diff banner** copies its change list as a Markdown table.
+
+### Documenting a server
+
+Export Docs turns the selected server's last snapshot into documentation a
+person can read without Coco, the way Swagger UI does for an OpenAPI file.
+A server that is not connected is documented from the snapshot its faint
+lists show. The sheet has four parts:
+
+- **Include** picks what the page documents: tools, resources, templates,
+  prompts, the server's instructions and its capabilities.
+- **Formats** picks what is written: the HTML page (`index.html`),
+  Markdown (`README.md`, which GitHub shows for the folder) and the JSON
+  spec (`spec.json`), the snapshot exactly as Export Snapshot writes it, so a
+  published spec is also a baseline for `diff` and "Compare with Snapshot
+  File…".
+- **Folder** is chosen with the system's folder picker and remembered per
+  server; a `docs/` folder is all GitHub Pages needs. The sheet lists the
+  files it will write and marks the ones already there, which it replaces.
+  Nothing else in the folder is touched.
+- **What the page will hold** counts what is documented and names what a
+  reader would miss before anyone reads it: a tool or a parameter without a
+  description, or a list that failed when the snapshot was taken.
+
+**Preview in browser** writes the page to a temporary folder and opens it,
+leaving the chosen folder alone; Coco draws no web content in its own
+window. **Export** (`⌘⏎`) writes the files, and the status bar says where,
+with links that open the page and show the folder.
+
+The page is one file with its styles and a short script inlined, and its
+Content-Security-Policy lets it fetch nothing, so it opens from disk, an
+e-mail attachment or any static host. Each tool lists its parameters as a
+table, nested objects under their parent, with types, required marks,
+allowed values and defaults, then its output schema and an example
+`tools/call` built from the schema; resources, templates and prompts follow
+the same way. Every item has its own anchor (`#tool/search_files`), the
+sidebar filters as you type (`/`), and the page follows the reader's light
+or dark setting, with a switch. Descriptions are rendered as Markdown with
+raw HTML shown as text, since they are the server's words.
+`coco-mcp --cli docs` writes the same files.
 
 `curl` output carries the two headers streamable HTTP requires and posts a
 single JSON-RPC message; a server that keeps sessions will want an
@@ -412,6 +461,7 @@ coco-mcp --cli call stdio:some-server add --args '{"a": 2, "b": 3}'
 coco-mcp --cli read stdio:some-server file:///etc/hosts
 coco-mcp --cli prompt stdio:some-server greet --args '{"name": "Ada"}'
 coco-mcp --cli --db coco.db history --server "some-server" --limit 20
+coco-mcp --cli docs stdio:some-server --out ./docs         # index.html + README.md + spec.json
 coco-mcp --cli diff a.json b.json --text                   # exit 1 when breaking
 coco-mcp --cli --db coco.db diff saved:weather~1 saved:weather
 coco-mcp --cli --db coco.db export-config                  # mcpServers block
@@ -420,8 +470,8 @@ coco-mcp --cli --db coco.db import-config ./mcp-servers.json
 
 A live source is `stdio:<command>`, `stdio -- <command> [args]` or an
 `http(s)://` URL (`-H 'Name: value'` or `-H Name=value`, `--bearer-env VAR`,
-`--oauth`; the HTTP flags are ignored for a stdio source). `snapshot` and
-`diff` also take a snapshot file, or `saved:<name>[~N]` for a snapshot
+`--oauth`; the HTTP flags are ignored for a stdio source). `snapshot`,
+`docs` and `diff` also take a snapshot file, or `saved:<name>[~N]` for a snapshot
 recorded with `--db`, where `~N` counts back from the newest (`saved:weather`
 is the latest, `saved:weather~1` the one before). `diff` takes no `stdio --`
 form, since its two sides are positional; quote the command into a `stdio:`

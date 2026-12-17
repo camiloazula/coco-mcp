@@ -87,6 +87,8 @@ gpui_kit::actions!(
         ExportHistory,
         /// Write the `mcpServers` block to a file.
         ExportConfig,
+        /// Open the Export Docs sheet for the selected server (⌘⇧E).
+        ExportDocs,
         /// Open the About window (application menu).
         About,
         /// Open the Settings sheet over the main window (⌘,).
@@ -125,7 +127,7 @@ pub const CODE_EDITOR: &str = "CodeEditor";
 const FIELD_OUTSIDE_EDITOR_AND_DIALOG: &str = "Input && !CodeEditor && !Dialog";
 
 /// The window's shortcuts, inert while a dialog is open.
-const WINDOW_SHORTCUTS: [&str; 18] = [
+const WINDOW_SHORTCUTS: [&str; 19] = [
     "cmd-n",
     "cmd-.",
     "cmd-j",
@@ -144,6 +146,7 @@ const WINDOW_SHORTCUTS: [&str; 18] = [
     "cmd-backspace",
     "cmd-shift-c",
     "cmd-e",
+    "cmd-shift-e",
 ];
 
 /// Install the default bindings.
@@ -177,6 +180,7 @@ pub fn bind(cx: &mut App) {
             KeyBinding::new("cmd-shift-r", Disconnect, Some(WORKSPACE)),
             KeyBinding::new("cmd-backspace", DeleteServer, Some(WORKSPACE)),
             KeyBinding::new("cmd-e", EditServer, Some(WORKSPACE)),
+            KeyBinding::new("cmd-shift-e", ExportDocs, Some(WORKSPACE)),
             KeyBinding::new("cmd-shift-c", CopyResponse, Some(WORKSPACE)),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-,", OpenSettings, None),

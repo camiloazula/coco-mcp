@@ -12,8 +12,8 @@ use gpui_kit::{
 use crate::actions::{
     AddServer, Call, CancelCall, CheckForUpdates, ClearHistory, ClearLog, CompareSnapshotFile,
     CopyBearerToken, CopyRequest, CopyRequestCurl, CopyResponse, CopyServerConfig, DeleteServer,
-    Disconnect, EditServer, ExportConfig, ExportHistory, ExportLog, ExportSnapshot, FilterLog,
-    ForgetCredentials, ImportConfig, OpenSettings, Reconnect, SelectServer, ShowHistory,
+    Disconnect, EditServer, ExportConfig, ExportDocs, ExportHistory, ExportLog, ExportSnapshot,
+    FilterLog, ForgetCredentials, ImportConfig, OpenSettings, Reconnect, SelectServer, ShowHistory,
     ShowPrompts, ShowResources, ShowServer, ShowTools, ToggleDisplayNames, ToggleLog,
     ToggleResponse, ToggleTheme, ToggleUpdateChecks, ZoomLog,
 };
@@ -308,6 +308,18 @@ pub fn render(
             "Export snapshot…",
             ExportSnapshot,
             &["save", "file", "baseline", "diff"],
+        ),
+        item(
+            "Export docs…",
+            ExportDocs,
+            &[
+                "documentation",
+                "html",
+                "site",
+                "swagger",
+                "pages",
+                "static",
+            ],
         ),
         item("Export log…", ExportLog, &["save", "file", "jsonl", "wire"]),
         item(

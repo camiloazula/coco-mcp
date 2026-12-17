@@ -11,7 +11,7 @@ offers. A crate's own copy of its licence, with its copyright line, is in its
 source on crates.io, linked from its row.
 
 Generated from `Cargo.lock` by `just notices` for the targets the release
-builds; do not edit by hand. Inputs digest `ca9f5ca30a846617` (what
+builds; do not edit by hand. Inputs digest `c20124e38ca0f5c9` (what
 `just notices-check` compares).
 
 ## Crates
@@ -449,7 +449,7 @@ builds; do not edit by hand. Inputs digest `ca9f5ca30a846617` (what
 | [pico-args](https://crates.io/crates/pico-args/0.5.0) | 0.5.0 | MIT |
 | [pin-project](https://crates.io/crates/pin-project/1.1.13) | 1.1.13 | Apache-2.0 OR MIT |
 | [pin-project-internal](https://crates.io/crates/pin-project-internal/1.1.13) | 1.1.13 | Apache-2.0 OR MIT |
-| [pin-project-lite](https://crates.io/crates/pin-project-lite/0.2.17) | 0.2.17 | Apache-2.0 OR MIT |
+| [pin-project-lite](https://crates.io/crates/pin-project-lite/0.2.19) | 0.2.19 | Apache-2.0 OR MIT |
 | [piper](https://crates.io/crates/piper/0.2.5) | 0.2.5 | MIT OR Apache-2.0 |
 | [png](https://crates.io/crates/png/0.17.16) | 0.17.16 | MIT OR Apache-2.0 |
 | [png](https://crates.io/crates/png/0.18.1) | 0.18.1 | MIT OR Apache-2.0 |
@@ -538,14 +538,14 @@ builds; do not edit by hand. Inputs digest `ca9f5ca30a846617` (what
 | [security-framework-sys](https://crates.io/crates/security-framework-sys/2.17.0) | 2.17.0 | MIT OR Apache-2.0 |
 | [self_cell](https://crates.io/crates/self_cell/1.3.0) | 1.3.0 | Apache-2.0 OR GPL-2.0-only |
 | [semver](https://crates.io/crates/semver/1.0.28) | 1.0.28 | MIT OR Apache-2.0 |
-| [serde](https://crates.io/crates/serde/1.0.229) | 1.0.229 | MIT OR Apache-2.0 |
+| [serde](https://crates.io/crates/serde/1.0.230) | 1.0.230 | MIT OR Apache-2.0 |
 | [serde-saphyr](https://crates.io/crates/serde-saphyr/1.2.0) | 1.2.0 | MIT OR Apache-2.0 |
 | [serde_bytes](https://crates.io/crates/serde_bytes/0.11.19) | 0.11.19 | MIT OR Apache-2.0 |
-| [serde_core](https://crates.io/crates/serde_core/1.0.229) | 1.0.229 | MIT OR Apache-2.0 |
-| [serde_derive](https://crates.io/crates/serde_derive/1.0.229) | 1.0.229 | MIT OR Apache-2.0 |
+| [serde_core](https://crates.io/crates/serde_core/1.0.230) | 1.0.230 | MIT OR Apache-2.0 |
+| [serde_derive](https://crates.io/crates/serde_derive/1.0.230) | 1.0.230 | MIT OR Apache-2.0 |
 | [serde_derive_internals](https://crates.io/crates/serde_derive_internals/0.30.0) | 0.30.0 | MIT OR Apache-2.0 |
 | [serde_fmt](https://crates.io/crates/serde_fmt/1.1.0) | 1.1.0 | Apache-2.0 OR MIT |
-| [serde_json](https://crates.io/crates/serde_json/1.0.151) | 1.0.151 | MIT OR Apache-2.0 |
+| [serde_json](https://crates.io/crates/serde_json/1.0.157) | 1.0.157 | MIT OR Apache-2.0 |
 | [serde_path_to_error](https://crates.io/crates/serde_path_to_error/0.1.20) | 0.1.20 | MIT OR Apache-2.0 |
 | [serde_repr](https://crates.io/crates/serde_repr/0.1.21) | 0.1.21 | MIT OR Apache-2.0 |
 | [serde_spanned](https://crates.io/crates/serde_spanned/0.6.9) | 0.6.9 | MIT OR Apache-2.0 |
@@ -1127,7 +1127,7 @@ Crates under it:
 - percent-encoding 2.3.2
 - pin-project 1.1.13
 - pin-project-internal 1.1.13
-- pin-project-lite 0.2.17
+- pin-project-lite 0.2.19
 - piper 0.2.5
 - png 0.17.16
 - png 0.18.1
@@ -1192,14 +1192,14 @@ Crates under it:
 - security-framework-sys 2.17.0
 - self_cell 1.3.0
 - semver 1.0.28
-- serde 1.0.229
+- serde 1.0.230
 - serde-saphyr 1.2.0
 - serde_bytes 0.11.19
-- serde_core 1.0.229
-- serde_derive 1.0.229
+- serde_core 1.0.230
+- serde_derive 1.0.230
 - serde_derive_internals 0.30.0
 - serde_fmt 1.1.0
-- serde_json 1.0.151
+- serde_json 1.0.157
 - serde_path_to_error 0.1.20
 - serde_repr 0.1.21
 - serde_spanned 0.6.9

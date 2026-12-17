@@ -7,7 +7,7 @@ members = ["crates/*", "apps/*"]
 default-members = ["apps/desktop"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.8.0"
 authors = ["Camilo Azula"]
 edition = "2024"
 rust-version = "1.90"
@@ -69,6 +69,9 @@ anstream = "1.0"
 # POSIX shell quoting for a stdio server's command line; already in the
 # graph through cc.
 shlex = "2.0"
+# Markdown to HTML for the descriptions in exported docs; already in the
+# graph through gpui-kit. MIT.
+markdown = "1.0"
 # Release versions, compared for the update notice; already in the graph
 # through rustc_version.
 semver = "1.0"
@@ -86,6 +89,7 @@ mcp-store = { path = "crates/mcp-store" }
 mcp-auth = { path = "crates/mcp-auth" }
 mcp-diff = { path = "crates/mcp-diff" }
 mcp-exchange = { path = "crates/mcp-exchange" }
+mcp-docs = { path = "crates/mcp-docs" }
 mcp-gateway = { path = "crates/mcp-gateway" }
 coco-update = { path = "crates/coco-update" }
 mcp-mockserver = { path = "crates/mcp-mockserver" }

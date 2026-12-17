@@ -15,6 +15,7 @@ use gpui_kit::{
 use mcp_core::{Root, Snapshot, list_method};
 use serde_json::Value;
 
+use crate::actions::ExportDocs;
 use crate::features::{DEPRECATED, Feature, Features};
 use crate::state::SETTINGS_SECTION;
 use crate::theme::tokens;
@@ -113,20 +114,39 @@ fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
         Some(version) => format!("{name} {version}"),
         None => name,
     };
+    let protocol = mono(
+        cx,
+        11.,
+        format!(
+            "Protocol {} · {}",
+            snap.protocol_version,
+            mcp_core::Era::of(&snap.protocol_version).label()
+        ),
+    )
+    .text_color(t.muted);
+    // What a server offers is what its docs say, so they are exported from
+    // where it is read.
+    let export = div()
+        .id("server-export-docs")
+        .text_size(px(12.))
+        .text_color(t.accent)
+        .cursor_pointer()
+        .hover(|s| s.underline())
+        .tooltip(|window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new("Export docs  ⌘⇧E").build(window, cx)
+        })
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(ExportDocs), cx))
+        .child("Export docs")
+        .test_support();
     detail_header(
         mono(cx, 15., title)
             .font_weight(FontWeight::MEDIUM)
             .text_color(t.fg),
-        mono(
-            cx,
-            11.,
-            format!(
-                "Protocol {} · {}",
-                snap.protocol_version,
-                mcp_core::Era::of(&snap.protocol_version).label()
-            ),
-        )
-        .text_color(t.muted),
+        h_flex()
+            .gap(px(16.))
+            .items_baseline()
+            .child(protocol)
+            .child(export),
     )
     .into_any_element()
 }
