@@ -44,13 +44,14 @@ impl LevelDropdown {
             window,
             |this, _, event: &SelectEvent<SearchableVec<SharedString>>, _window, cx| {
                 let SelectEvent::Confirm(value) = event;
-                let level = value.as_ref().and_then(|v| {
+                let level = value.as_ref().and_then(|value| {
                     LEVEL_CHOICES
                         .iter()
                         .copied()
-                        .find(|level| level.eq_ignore_ascii_case(v.as_ref()))
+                        .find(|level| level.eq_ignore_ascii_case(value.as_ref()))
                 });
-                this.state.update(cx, |s, cx| s.choose_log_level(level, cx));
+                this.state
+                    .update(cx, |state, cx| state.choose_log_level(level, cx));
             },
         );
         (Self { select }, chosen)

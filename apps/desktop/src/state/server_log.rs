@@ -34,8 +34,8 @@ impl ServerLog {
 
     /// Id of the oldest row still logged, or of the next row when the log is
     /// empty: every row with a lower id has left the log. Ids are handed out
-    /// in order and rows leave only from the front, so the row at index `ix`
-    /// has id `first_id() + ix`.
+    /// in order and rows leave only from the front, so the row at index `index`
+    /// has id `first_id() + index`.
     pub fn first_id(&self) -> u64 {
         self.rows.first().map_or(self.next_id, |row| row.row_id)
     }

@@ -92,7 +92,7 @@ impl SourceArgs {
             };
             return mcp_auth::resolve(&auth, url, secrets, &options)
                 .await
-                .map_err(|e| e.to_string());
+                .map_err(|error| error.to_string());
         }
         Ok(mcp_core::transport::TransportOptions::default())
     }
@@ -169,9 +169,11 @@ pub(crate) enum Command {
     /// Compare two snapshots and classify every change (exit 1 when any is breaking, 2 when a list could not be compared).
     Diff {
         /// Earlier side: a snapshot file, `stdio:<command>`, an http(s) URL, or `saved:<name>[~N]` (needs --db).
-        a: String,
+        #[arg(value_name = "A")]
+        before: String,
         /// Later side, same forms.
-        b: String,
+        #[arg(value_name = "B")]
+        after: String,
         /// Extra HTTP header for live http(s) sides (`Name: value`); repeatable.
         #[arg(long = "header", short = 'H', value_name = "HEADER")]
         headers: Vec<String>,

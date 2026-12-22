@@ -40,10 +40,10 @@ fn request_then_response_yields_elapsed_and_method() {
         &sink,
         &inflight,
     );
-    let req = rx.try_recv().unwrap();
-    assert_eq!(req.kind.category(), EventCategory::Request);
-    let resp = rx.try_recv().unwrap();
-    match resp.kind {
+    let request = rx.try_recv().unwrap();
+    assert_eq!(request.kind.category(), EventCategory::Request);
+    let response = rx.try_recv().unwrap();
+    match response.kind {
         EventKind::Response {
             method, elapsed, ..
         } => {

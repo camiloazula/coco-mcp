@@ -40,10 +40,13 @@ fn servers_are_planned_into_free_paths() {
     ];
     let mut settings = GatewaySettings::default();
     let plan = settings.plan(&servers);
-    let paths: Vec<&str> = plan.iter().map(|(_, p)| p.namespace.as_str()).collect();
+    let paths: Vec<&str> = plan
+        .iter()
+        .map(|(_, included)| included.namespace.as_str())
+        .collect();
     assert_eq!(paths, ["search", "search-2", "files"]);
     assert!(
-        plan.iter().all(|(_, p)| p.on),
+        plan.iter().all(|(_, included)| included.on),
         "included until switched off"
     );
 
@@ -63,7 +66,10 @@ fn servers_are_planned_into_free_paths() {
         },
     );
     let plan = settings.plan(&servers);
-    let paths: Vec<&str> = plan.iter().map(|(_, p)| p.namespace.as_str()).collect();
+    let paths: Vec<&str> = plan
+        .iter()
+        .map(|(_, included)| included.namespace.as_str())
+        .collect();
     assert_eq!(paths, ["search", "search-2", "search-3"]);
     assert!(!plan[2].1.on);
 }

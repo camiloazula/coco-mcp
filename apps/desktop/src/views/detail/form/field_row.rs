@@ -21,7 +21,7 @@ pub(super) fn row(
     control: AnyElement,
     trailing: Option<AnyElement>,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let model = &field.model;
     let hint = hints(model);
     let block = matches!(
@@ -39,10 +39,10 @@ pub(super) fn row(
                 .w(px(140.))
                 .flex_none()
                 .gap(px(4.))
-                .when(block, |el| el.pt(px(6.)))
-                .child(mono(cx, 12., field.name.clone()).text_color(t.muted))
-                .when(field.required, |el| {
-                    el.child(div().text_size(px(12.)).text_color(t.accent).child("*"))
+                .when(block, |element| element.pt(px(6.)))
+                .child(mono(cx, 12., field.name.clone()).text_color(theme.muted))
+                .when(field.required, |element| {
+                    element.child(div().text_size(px(12.)).text_color(theme.accent).child("*"))
                 })
                 .children(trailing),
         )
@@ -52,8 +52,16 @@ pub(super) fn row(
                 .min_w_0()
                 .gap(px(2.))
                 .child(control)
-                .children(model.meta().description.clone().map(|d| muted(cx, 11., d)))
-                .when(!hint.is_empty(), |el| el.child(muted(cx, 11., hint))),
+                .children(
+                    model
+                        .meta()
+                        .description
+                        .clone()
+                        .map(|description| muted(cx, 11., description)),
+                )
+                .when(!hint.is_empty(), |element| {
+                    element.child(muted(cx, 11., hint))
+                }),
         )
         .into_any_element()
 }
@@ -77,14 +85,22 @@ pub(super) fn hints(model: &FormModel) -> String {
                 (None, Some(max)) => parts.push(format!("at most {max} characters")),
                 (None, None) => {}
             }
-            parts.extend(pattern.as_ref().map(|p| format!("matches {p}")));
+            parts.extend(pattern.as_ref().map(|pattern| format!("matches {pattern}")));
         }
         FormModel::Number { bounds, .. } | FormModel::Integer { bounds, .. } => {
-            parts.extend(bounds.minimum.map(|v| format!("≥ {v}")));
-            parts.extend(bounds.exclusive_minimum.map(|v| format!("> {v}")));
-            parts.extend(bounds.maximum.map(|v| format!("≤ {v}")));
-            parts.extend(bounds.exclusive_maximum.map(|v| format!("< {v}")));
-            parts.extend(bounds.multiple_of.map(|v| format!("multiple of {v}")));
+            parts.extend(bounds.minimum.map(|minimum| format!("≥ {minimum}")));
+            parts.extend(
+                bounds
+                    .exclusive_minimum
+                    .map(|minimum| format!("> {minimum}")),
+            );
+            parts.extend(bounds.maximum.map(|maximum| format!("≤ {maximum}")));
+            parts.extend(
+                bounds
+                    .exclusive_maximum
+                    .map(|maximum| format!("< {maximum}")),
+            );
+            parts.extend(bounds.multiple_of.map(|step| format!("multiple of {step}")));
         }
         _ => {}
     }

@@ -22,16 +22,16 @@ pub(super) fn centered_note(cx: &App, text: impl Into<SharedString>) -> AnyEleme
 }
 
 /// "No servers yet" screen from the design.
-pub(super) fn empty_state(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    let t = *tokens(cx);
-    let entity = ws.state.clone();
+pub(super) fn empty_state(workspace: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    let theme = *tokens(cx);
+    let entity = workspace.state.clone();
     v_flex()
         .flex_1()
         .items_center()
         .justify_center()
         .gap(px(8.))
-        .text_color(t.muted)
-        .child(div().text_size(px(15.)).text_color(t.fg).child("No servers yet"))
+        .text_color(theme.muted)
+        .child(div().text_size(px(15.)).text_color(theme.fg).child("No servers yet"))
         .child(
             div()
                 .text_size(px(13.))

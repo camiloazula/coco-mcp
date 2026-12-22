@@ -21,7 +21,7 @@ use crate::{clip, state};
 pub(super) fn decode(text: &str, format: Option<ImageFormat>) -> Contents {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(text.trim())
-        .map_err(|e| format!("invalid base64: {e}"))?;
+        .map_err(|error| format!("invalid base64: {error}"))?;
     let image = format.map(|format| Arc::new(Image::from_bytes(format, bytes.clone())));
     Ok((image, Arc::from(bytes)))
 }
@@ -36,8 +36,14 @@ pub(super) fn blob_stem(content: &Value) -> String {
         .unwrap_or("contents");
     let stem: String = tail
         .chars()
-        .take_while(|c| *c != '.')
-        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .take_while(|character| *character != '.')
+        .map(|character| {
+            if character.is_alphanumeric() {
+                character
+            } else {
+                '-'
+            }
+        })
         .collect();
     let stem = stem.trim_matches('-').to_owned();
     if stem.is_empty() {
@@ -127,10 +133,10 @@ pub(super) fn render_blob(
             ))
             .child(save(bytes, cx))
             .into_any_element(),
-        Err(e) => div()
+        Err(error) => div()
             .text_size(px(12.))
             .text_color(tokens(cx).err)
-            .child(e.clone())
+            .child(error.clone())
             .into_any_element(),
     }
 }

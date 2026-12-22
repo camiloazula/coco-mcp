@@ -32,7 +32,7 @@ fn schema() -> Value {
 #[test]
 fn rows_nest_under_their_parent() {
     let rows = params(&schema());
-    let paths: Vec<&str> = rows.iter().map(|r| r.path.as_str()).collect();
+    let paths: Vec<&str> = rows.iter().map(|param| param.path.as_str()).collect();
     assert_eq!(
         paths,
         [
@@ -49,7 +49,7 @@ fn rows_nest_under_their_parent() {
             "node.child",
         ]
     );
-    let row = |path: &str| rows.iter().find(|r| r.path == path).unwrap();
+    let row = |path: &str| rows.iter().find(|param| param.path == path).unwrap();
     assert!(row("path").required);
     assert!(!row("when").required);
     assert_eq!(row("when").ty, "string (date-time)");
@@ -66,7 +66,9 @@ fn rows_nest_under_their_parent() {
 fn a_schema_that_refers_to_itself_stops() {
     let rows = params(&schema());
     assert_eq!(
-        rows.iter().filter(|r| r.path.starts_with("node")).count(),
+        rows.iter()
+            .filter(|param| param.path.starts_with("node"))
+            .count(),
         2
     );
     assert_eq!(
@@ -126,12 +128,12 @@ fn each_variant_of_a_union_is_its_own_group() {
     let rows = params(&schema);
     let shown: Vec<(String, &str, usize, bool)> = rows
         .iter()
-        .map(|r| {
-            let name = match &r.variant {
+        .map(|param| {
+            let name = match &param.variant {
                 Some(label) => format!("variant {label}"),
-                None => r.path.clone(),
+                None => param.path.clone(),
             };
-            (name, r.name.as_str(), r.depth, r.required)
+            (name, param.name.as_str(), param.depth, param.required)
         })
         .collect();
     let expected: Vec<(String, &str, usize, bool)> = vec![
@@ -160,7 +162,7 @@ fn an_object_or_null_keeps_its_required_fields() {
     }});
     let rows = params(&schema);
     assert_eq!(rows.len(), 2);
-    assert!(rows.iter().all(|r| r.variant.is_none()));
+    assert!(rows.iter().all(|param| param.variant.is_none()));
     assert_eq!(rows[1].path, "address.city");
     assert!(rows[1].required);
 }

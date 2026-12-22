@@ -45,18 +45,18 @@ impl Export {
 
 /// The JSON-RPC message the current screen would send, built from the
 /// form as it stands rather than from a validated call.
-pub fn request_message(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Value> {
-    if ws.state.read(cx).form.screen != Screen::Detail {
+pub fn request_message(workspace: &Workspace, cx: &mut Context<Workspace>) -> Option<Value> {
+    if workspace.state.read(cx).form.screen != Screen::Detail {
         return None;
     }
     let (mode, name) = {
-        let s = ws.state.read(cx);
-        (s.listing.mode, s.selected_name()?)
+        let state = workspace.state.read(cx);
+        (state.listing.mode, state.selected_name()?)
     };
     let (method, params) = match mode {
         Mode::Tools => {
-            let form = ws.selection.form.clone()?;
-            let arguments = form.update(cx, |f, cx| f.current_json(cx));
+            let form = workspace.selection.form.clone()?;
+            let arguments = form.update(cx, |form, cx| form.current_json(cx));
             (
                 "tools/call",
                 json!({ "name": name, "arguments": arguments }),
@@ -64,11 +64,11 @@ pub fn request_message(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Va
         }
         Mode::Resources => (
             "resources/read",
-            json!({ "uri": ws.expand_template(&name, cx) }),
+            json!({ "uri": workspace.expand_template(&name, cx) }),
         ),
         Mode::Prompts => {
             let mut arguments = Map::new();
-            for (arg, input) in &ws.selection.args {
+            for (arg, input) in &workspace.selection.args {
                 let value = input.read(cx).value().to_string();
                 if !value.is_empty() {
                     arguments.insert(arg.clone(), Value::String(value));
@@ -82,7 +82,7 @@ pub fn request_message(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Va
         // The Server view sends nothing.
         Mode::Server => return None,
         Mode::History => {
-            let record = ws.state.read(cx).selected_call()?.clone();
+            let record = workspace.state.read(cx).selected_call()?.clone();
             let params = match record.kind {
                 CallKind::Tool | CallKind::Prompt => {
                     json!({ "name": record.name, "arguments": record.args })
@@ -97,9 +97,9 @@ pub fn request_message(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Va
 
 /// The same message as a `curl` command. `None` for a stdio server,
 /// which has no endpoint to post to.
-pub fn request_curl(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<String> {
-    let body = request_message(ws, cx)?;
-    let spec = ws.state.read(cx).server()?.record.spec.clone();
+pub fn request_curl(workspace: &Workspace, cx: &mut Context<Workspace>) -> Option<String> {
+    let body = request_message(workspace, cx)?;
+    let spec = workspace.state.read(cx).server()?.record.spec.clone();
     let mcp_core::ServerSpec::Http { url, headers, auth } = &spec else {
         return None;
     };
@@ -112,8 +112,8 @@ pub fn request_curl(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Strin
 }
 
 /// The whole result under the current selection, pretty-printed.
-pub fn response_json(ws: &Workspace, cx: &App) -> Option<String> {
-    let state = ws.state.read(cx);
+pub fn response_json(workspace: &Workspace, cx: &App) -> Option<String> {
+    let state = workspace.state.read(cx);
     let raw = match (state.listing.mode, state.response()) {
         (_, Some(response)) => &response.raw,
         // A history row without a replay shows its stored result.
@@ -126,8 +126,8 @@ pub fn response_json(ws: &Workspace, cx: &App) -> Option<String> {
 
 /// The client configuration for the selected server, or for all of them
 /// when none is selected.
-pub fn client_config(ws: &Workspace, cx: &App) -> ClientConfig {
-    let state = ws.state.read(cx);
+pub fn client_config(workspace: &Workspace, cx: &App) -> ClientConfig {
+    let state = workspace.state.read(cx);
     config_of(state, state.server())
 }
 
@@ -137,8 +137,8 @@ pub fn client_config(ws: &Workspace, cx: &App) -> ClientConfig {
 /// is reached only from an action whose name says so. Blocking: the
 /// action reads it through [`copy_bearer_token`](crate::views::copy::clipboard::copy_bearer_token), off the GPUI
 /// thread.
-pub fn bearer_token(ws: &Workspace, cx: &App) -> Option<String> {
-    let state = ws.state.read(cx);
+pub fn bearer_token(workspace: &Workspace, cx: &App) -> Option<String> {
+    let state = workspace.state.read(cx);
     let server = state.server()?;
     let id = crate::state::keyring_id(&server.record.spec)?;
     state.secrets.get(&id).ok().flatten()
@@ -146,8 +146,8 @@ pub fn bearer_token(ws: &Workspace, cx: &App) -> Option<String> {
 
 /// The suggested file name and the bytes of an export, or `None` when
 /// there is nothing to write.
-pub fn export(ws: &Workspace, kind: Export, cx: &App) -> Option<(String, Vec<u8>)> {
-    let state = ws.state.read(cx);
+pub fn export(workspace: &Workspace, kind: Export, cx: &App) -> Option<(String, Vec<u8>)> {
+    let state = workspace.state.read(cx);
     export_of(state, kind, state.server())
 }
 
@@ -156,30 +156,32 @@ pub fn export(ws: &Workspace, kind: Export, cx: &App) -> Option<(String, Vec<u8>
 /// when another is selected meanwhile. Resolves to `None` when there is
 /// nothing to write; dropped when the server was deleted first.
 pub fn export_ready(
-    ws: &Workspace,
+    workspace: &Workspace,
     kind: Export,
     cx: &mut Context<Workspace>,
 ) -> oneshot::Receiver<Option<(String, Vec<u8>)>> {
     let (done, exported) = oneshot::channel();
     let unread = (kind == Export::History)
         .then(|| {
-            let state = ws.state.read(cx);
-            let ix = state.selected_server?;
-            let server = state.servers.get(ix)?;
-            (server.history.load() != HistoryLoad::Read).then(|| (ix, server.record.id.clone()))
+            let state = workspace.state.read(cx);
+            let index = state.selected_server?;
+            let server = state.servers.get(index)?;
+            (server.history.load() != HistoryLoad::Read).then(|| (index, server.record.id.clone()))
         })
         .flatten();
-    let Some((ix, id)) = unread else {
-        let _ = done.send(export(ws, kind, cx));
+    let Some((index, id)) = unread else {
+        let _ = done.send(export(workspace, kind, cx));
         return exported;
     };
-    let ready = ws.state.update(cx, |s, cx| s.history_ready(ix, cx));
+    let ready = workspace
+        .state
+        .update(cx, |state, cx| state.history_ready(index, cx));
     cx.spawn(async move |this, cx| {
         if ready.await.is_err() {
             return;
         }
-        let _ = this.update(cx, |ws, cx| {
-            let state = ws.state.read(cx);
+        let _ = this.update(cx, |workspace, cx| {
+            let state = workspace.state.read(cx);
             // Looked up again by id: the list may have changed meanwhile.
             if let Some(server) = state.server_by_id(&id) {
                 let _ = done.send(export_of(state, kind, Some(server)));
@@ -206,7 +208,7 @@ fn export_of(
     kind: Export,
     server: Option<&ServerEntry>,
 ) -> Option<(String, Vec<u8>)> {
-    let name = server.map_or("", |s| s.record.name.as_str());
+    let name = server.map_or("", |server| server.record.name.as_str());
     let (contents, extension) = match kind {
         Export::Snapshot => (mcp_exchange::snapshot_json(server?.snapshot()?), "json"),
         Export::Log => {

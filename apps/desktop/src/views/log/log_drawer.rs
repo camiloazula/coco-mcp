@@ -67,17 +67,18 @@ impl LogDrawer {
 
 /// The scrollable body (only rendered when open).
 pub(crate) fn body(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     _window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let t = *tokens(cx);
-    let state = ws.state.read(cx);
-    let server: Option<SharedString> = state.server().map(|s| s.record.id.clone().into());
-    ws.log_drawer
+    let theme = *tokens(cx);
+    let state = workspace.state.read(cx);
+    let server: Option<SharedString> = state.server().map(|server| server.record.id.clone().into());
+    workspace
+        .log_drawer
         .list
-        .sync(LogRows::of(state), ws.tree_folds.revision);
-    if ws.log_drawer.list.is_empty() {
+        .sync(LogRows::of(state), workspace.tree_folds.revision);
+    if workspace.log_drawer.list.is_empty() {
         let text = if server.is_some() {
             log_search::empty_text(
                 state.log_view.filter,
@@ -90,41 +91,45 @@ pub(crate) fn body(
         return v_flex()
             .id("log-body")
             .size_full()
-            .bg(t.sunk)
+            .bg(theme.sunk)
             .border_t_1()
-            .border_color(t.hair)
+            .border_color(theme.hair)
             .items_center()
             .justify_center()
             .child(
                 div()
                     .id("log-empty")
                     .text_size(px(12.))
-                    .text_color(t.muted)
+                    .text_color(theme.muted)
                     .child(text)
                     .test_support(),
             )
             .into_any_element();
     }
     let list = list(
-        ws.log_drawer.list.state(),
-        cx.processor(move |this, ix: usize, _window, cx| {
+        workspace.log_drawer.list.state(),
+        cx.processor(move |this, index: usize, _window, cx| {
             let state = this.state.read(cx);
             let drawn = server
                 .as_ref()
-                .zip(this.log_drawer.list.row_at(ix))
-                .and_then(|(server, log_ix)| {
-                    Some((server, log_ix, state.server()?.log.rows().get(log_ix)?))
+                .zip(this.log_drawer.list.row_at(index))
+                .and_then(|(server, log_index)| {
+                    Some((
+                        server,
+                        log_index,
+                        state.server()?.log.rows().get(log_index)?,
+                    ))
                 });
             match drawn {
-                Some((server, log_ix, r)) => {
+                Some((server, log_index, log_row)) => {
                     let needle = state.log_needle();
                     let drawn = Drawn {
-                        ix: log_ix,
-                        row: r,
-                        expanded: state.log_view.expanded.contains(&r.row_id),
+                        index: log_index,
+                        row: log_row,
+                        expanded: state.log_view.expanded.contains(&log_row.row_id),
                         with_agent: state.server().is_some_and(|entry| entry.log.has_agents()),
                         needle,
-                        body: this.log_drawer.hits.body(server, needle, r),
+                        body: this.log_drawer.hits.body(server, needle, log_row),
                     };
                     row(drawn, server, this, cx)
                 }
@@ -136,9 +141,9 @@ pub(crate) fn body(
     v_flex()
         .id("log-body")
         .size_full()
-        .bg(t.sunk)
+        .bg(theme.sunk)
         .border_t_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .font_family(cx.theme().mono_font_family.clone())
         .text_size(px(12.))
         .child(list)

@@ -196,7 +196,7 @@ pub const LOG_PAYLOAD_LIMIT: usize = 64 * 1024;
 fn preview(value: &Value, head: &str) -> String {
     let text = match value {
         Value::Null => "",
-        Value::String(s) => s.as_str(),
+        Value::String(text) => text.as_str(),
         _ => head,
     };
     let mut out: String = text.chars().take(200).collect();

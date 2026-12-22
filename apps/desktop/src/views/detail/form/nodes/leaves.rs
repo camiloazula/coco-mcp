@@ -85,15 +85,15 @@ pub(super) fn raw_node(
     window: &mut Window,
     cx: &mut Context<ToolForm>,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let editor = form.fields.editor_at(path, text, window, cx);
     let why = format!("No form for this schema: {}", unknown_reason(schema));
     let field = div()
         .key_context(crate::actions::CODE_EDITOR)
         .rounded(px(3.))
-        .bg(t.field)
+        .bg(theme.field)
         .border_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .px(px(8.))
         .py(px(6.))
         .child(

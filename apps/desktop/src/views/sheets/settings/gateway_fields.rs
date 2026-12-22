@@ -68,10 +68,10 @@ impl Settings {
     }
 
     fn apply_namespace(&mut self, id: &str, wanted: &str, cx: &mut Context<Self>) {
-        let result = self
-            .state
-            .update(cx, |s, cx| s.gateway_set_server(id, None, Some(wanted), cx));
-        self.gateway.path_error = result.err().map(|e| (id.to_owned(), e));
+        let result = self.state.update(cx, |state, cx| {
+            state.gateway_set_server(id, None, Some(wanted), cx)
+        });
+        self.gateway.path_error = result.err().map(|error| (id.to_owned(), error));
         cx.notify();
     }
 
@@ -79,7 +79,9 @@ impl Settings {
     pub(super) fn apply_port(&mut self, cx: &mut Context<Self>) {
         let typed = self.gateway.port.read(cx).value().trim().to_owned();
         let result = match typed.parse::<u16>() {
-            Ok(port) => self.state.update(cx, |s, cx| s.gateway_set_port(port, cx)),
+            Ok(port) => self
+                .state
+                .update(cx, |state, cx| state.gateway_set_port(port, cx)),
             Err(_) => Err(format!("a port is a number from {MIN_PORT} to 65535")),
         };
         self.gateway.port_error = result.err();

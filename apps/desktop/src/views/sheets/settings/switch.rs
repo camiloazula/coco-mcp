@@ -39,21 +39,21 @@ pub(super) fn switch(
     cx: &App,
     change: impl Fn(bool, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let id: ElementId = id.into();
     let change = Rc::new(change);
     let (track_change, word_change) = (change.clone(), change);
     let thumb = div()
         .absolute()
         .top(px(2.))
-        .when(on, |el| el.right(px(2.)))
-        .when(!on, |el| el.left(px(2.)))
+        .when(on, |element| element.right(px(2.)))
+        .when(!on, |element| element.left(px(2.)))
         .size(px(16.))
         .rounded_full()
-        .bg(t.sunk);
+        .bg(theme.sunk);
     // Dimmed by its track colour, not by the element's opacity: opacity
     // multiplies down the subtree and would show the track through the thumb.
-    let track_bg = if on { t.accent } else { t.hair };
+    let track_bg = if on { theme.accent } else { theme.hair };
     let track = div()
         .id(id.clone())
         .relative()
@@ -69,8 +69,9 @@ pub(super) fn switch(
         .role(Role::Switch)
         .aria_toggled(if on { Toggled::True } else { Toggled::False })
         .aria_label(name)
-        .when(enabled, |el| {
-            el.cursor_pointer()
+        .when(enabled, |element| {
+            element
+                .cursor_pointer()
                 .on_click(move |_, window, cx| track_change(!on, window, cx))
         })
         .child(thumb)
@@ -80,10 +81,11 @@ pub(super) fn switch(
         .id((id, "word"))
         .w(px(22.))
         .text_size(px(13.))
-        .text_color(if on { t.accent } else { t.muted })
-        .when(!enabled, |el| el.opacity(0.5))
-        .when(enabled, |el| {
-            el.cursor_pointer()
+        .text_color(if on { theme.accent } else { theme.muted })
+        .when(!enabled, |element| element.opacity(0.5))
+        .when(enabled, |element| {
+            element
+                .cursor_pointer()
                 .on_click(move |_, window, cx| word_change(!on, window, cx))
         })
         .child(if on { "on" } else { "off" })

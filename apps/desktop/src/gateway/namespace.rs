@@ -4,9 +4,9 @@
 /// `_`, other runs becoming a single `-`.
 pub fn default_namespace(name: &str) -> String {
     let mut out = String::new();
-    for c in name.chars() {
-        if c.is_ascii_alphanumeric() || c == '_' {
-            out.push(c.to_ascii_lowercase());
+    for character in name.chars() {
+        if character.is_ascii_alphanumeric() || character == '_' {
+            out.push(character.to_ascii_lowercase());
         } else if !out.is_empty() && !out.ends_with('-') {
             out.push('-');
         }

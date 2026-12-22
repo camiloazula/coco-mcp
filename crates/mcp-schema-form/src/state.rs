@@ -74,7 +74,7 @@ impl FormState {
             FormModel::Object { fields, .. } => Self::Object(
                 fields
                     .iter()
-                    .map(|f| f.required.then(|| Self::initial(&f.model)))
+                    .map(|field| field.required.then(|| Self::initial(&field.model)))
                     .collect(),
             ),
             FormModel::Array {
@@ -86,7 +86,10 @@ impl FormState {
             ),
             FormModel::OneOf { variants, .. } => Self::OneOf {
                 selected: 0,
-                states: variants.iter().map(|v| Self::initial(&v.model)).collect(),
+                states: variants
+                    .iter()
+                    .map(|variant| Self::initial(&variant.model))
+                    .collect(),
             },
             FormModel::Unknown { .. } => Self::Raw("{}".into()),
         }
@@ -99,45 +102,48 @@ impl FormState {
             return model.meta().nullable.then_some(Self::Null);
         }
         match model {
-            FormModel::Text { .. } => value.as_str().map(|s| Self::Text(s.to_owned())),
+            FormModel::Text { .. } => value.as_str().map(|text| Self::Text(text.to_owned())),
             FormModel::Number { .. } => value.as_f64().map(|_| Self::Number(value.to_string())),
             FormModel::Integer { .. } => value.as_i64().map(|_| Self::Integer(value.to_string())),
             FormModel::Bool { .. } => value.as_bool().map(Self::Bool),
             FormModel::Enum { options, .. } => options
                 .iter()
-                .position(|o| &o.value == value)
+                .position(|option| &option.value == value)
                 .map(|i| Self::Enum(Some(i))),
             FormModel::Object { fields, .. } => {
                 let obj = value.as_object()?;
                 Some(Self::Object(
                     fields
                         .iter()
-                        .map(|f| obj.get(&f.name).and_then(|v| Self::from_value(&f.model, v)))
+                        .map(|field| {
+                            obj.get(&field.name)
+                                .and_then(|value| Self::from_value(&field.model, value))
+                        })
                         .collect(),
                 ))
             }
             FormModel::Array { items, .. } => {
                 let arr = value.as_array()?;
                 arr.iter()
-                    .map(|v| Self::from_value(items, v))
+                    .map(|value| Self::from_value(items, value))
                     .collect::<Option<Vec<_>>>()
                     .map(Self::Array)
             }
             FormModel::OneOf { variants, .. } => {
                 let selected = variants
                     .iter()
-                    .position(|v| Self::from_value(&v.model, value).is_some())?;
+                    .position(|variant| Self::from_value(&variant.model, value).is_some())?;
                 Some(Self::OneOf {
                     selected,
                     states: variants
                         .iter()
                         .enumerate()
-                        .map(|(i, v)| {
+                        .map(|(i, variant)| {
                             if i == selected {
-                                Self::from_value(&v.model, value)
-                                    .unwrap_or_else(|| Self::initial(&v.model))
+                                Self::from_value(&variant.model, value)
+                                    .unwrap_or_else(|| Self::initial(&variant.model))
                             } else {
-                                Self::initial(&v.model)
+                                Self::initial(&variant.model)
                             }
                         })
                         .collect(),
@@ -165,40 +171,43 @@ impl FormState {
             };
         }
         match (model, self) {
-            (FormModel::Text { .. }, Self::Text(s)) => Ok(Value::String(s.clone())),
-            (FormModel::Number { .. }, Self::Number(s)) => {
-                if s.trim().is_empty() {
+            (FormModel::Text { .. }, Self::Text(text)) => Ok(Value::String(text.clone())),
+            (FormModel::Number { .. }, Self::Number(text)) => {
+                if text.trim().is_empty() {
                     return Err(err("enter a number".into()));
                 }
-                let n: f64 = s
+                let n: f64 = text
                     .trim()
                     .parse()
-                    .map_err(|_| err(format!("`{s}` is not a number")))?;
+                    .map_err(|_| err(format!("`{text}` is not a number")))?;
                 serde_json::Number::from_f64(n)
                     .map(Value::Number)
-                    .ok_or_else(|| err(format!("`{s}` is not a finite number")))
+                    .ok_or_else(|| err(format!("`{text}` is not a finite number")))
             }
-            (FormModel::Integer { .. }, Self::Integer(s)) => {
-                if s.trim().is_empty() {
+            (FormModel::Integer { .. }, Self::Integer(text)) => {
+                if text.trim().is_empty() {
                     return Err(err("enter an integer".into()));
                 }
-                s.trim()
+                text.trim()
                     .parse::<i64>()
                     .map(Value::from)
-                    .map_err(|_| err(format!("`{s}` is not an integer")))
+                    .map_err(|_| err(format!("`{text}` is not an integer")))
             }
-            (FormModel::Bool { .. }, Self::Bool(b)) => Ok(Value::Bool(*b)),
+            (FormModel::Bool { .. }, Self::Bool(value)) => Ok(Value::Bool(*value)),
             (FormModel::Enum { options, .. }, Self::Enum(selected)) => selected
                 .and_then(|i| options.get(i))
-                .map(|o| o.value.clone())
+                .map(|option| option.value.clone())
                 .ok_or_else(|| err("no option selected".into())),
             (FormModel::Object { fields, .. }, Self::Object(values)) => {
                 let mut out = Map::new();
                 for (field, value) in fields.iter().zip(values) {
                     let child = format!("{path}.{}", field.name);
                     match value {
-                        Some(v) => {
-                            out.insert(field.name.clone(), v.to_json_at(&field.model, &child)?);
+                        Some(chosen) => {
+                            out.insert(
+                                field.name.clone(),
+                                chosen.to_json_at(&field.model, &child)?,
+                            );
                         }
                         None if field.required => {
                             return Err(FormError {
@@ -214,7 +223,7 @@ impl FormState {
             (FormModel::Array { items, .. }, Self::Array(values)) => values
                 .iter()
                 .enumerate()
-                .map(|(i, v)| v.to_json_at(items, &format!("{path}[{i}]")))
+                .map(|(i, item)| item.to_json_at(items, &format!("{path}[{i}]")))
                 .collect::<Result<Vec<_>, _>>()
                 .map(Value::Array),
             (FormModel::OneOf { variants, .. }, Self::OneOf { selected, states }) => {
@@ -231,7 +240,7 @@ impl FormState {
                 if trimmed.is_empty() {
                     return Ok(Value::Null);
                 }
-                serde_json::from_str(trimmed).map_err(|e| err(format!("invalid JSON: {e}")))
+                serde_json::from_str(trimmed).map_err(|error| err(format!("invalid JSON: {error}")))
             }
             (model, state) => Err(err(format!(
                 "state {} does not match {} model",

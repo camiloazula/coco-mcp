@@ -17,7 +17,10 @@ fn filled(template: &str) -> String {
 fn every_kind_of_expression_names_its_variables() {
     let template = "other://{id}/x{/seg}{?q*,page}{&lang:2}{+path}{id}";
     let variables = template_variables(template);
-    let names: Vec<&str> = variables.iter().map(|v| v.name.as_str()).collect();
+    let names: Vec<&str> = variables
+        .iter()
+        .map(|variable| variable.name.as_str())
+        .collect();
     assert_eq!(names, ["id", "seg", "q", "page", "lang", "path"]);
     assert!(variables[2].explode);
     assert!(!variables[3].explode);

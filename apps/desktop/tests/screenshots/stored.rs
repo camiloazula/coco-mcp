@@ -26,18 +26,19 @@ pub(crate) fn clear_history_flow() {
         .update(|cx| live.state.read(cx).servers[0].record.id.clone());
     assert_eq!(live.store.list_calls(Some(&id), 10).unwrap().len(), 2);
     live.show(Mode::History);
-    live.wait("both calls are listed", |s| {
-        s.count(Mode::History) == Some(2)
+    live.wait("both calls are listed", |state| {
+        state.count(Mode::History) == Some(2)
     });
     // The older call is the second row.
     live.ui(|window, cx| window.click(("item", 1usize), cx));
-    live.wait("the older call is selected", |s| {
-        s.selected_call()
-            .is_some_and(|c| c.args["text"] == "deleted alone")
+    live.wait("the older call is selected", |state| {
+        state
+            .selected_call()
+            .is_some_and(|call| call.args["text"] == "deleted alone")
     });
     live.ui(|window, cx| window.click("delete-call", cx));
-    live.wait("only the newer call is left", |s| {
-        s.count(Mode::History) == Some(1) && s.selected_call().is_none()
+    live.wait("only the newer call is left", |state| {
+        state.count(Mode::History) == Some(1) && state.selected_call().is_none()
     });
     let left = live.store.list_calls(Some(&id), 10).unwrap();
     assert_eq!(left.len(), 1, "its row is gone from the database");
@@ -49,8 +50,8 @@ pub(crate) fn clear_history_flow() {
     });
     snap(&mut live.cx, live.handle, "43-clear-history");
     live.ui(|window, cx| window.click("confirm-accept", cx));
-    live.wait("the history is empty", |s| {
-        s.count(Mode::History) == Some(0) && s.confirm.is_none()
+    live.wait("the history is empty", |state| {
+        state.count(Mode::History) == Some(0) && state.confirm.is_none()
     });
     assert!(
         live.store.list_calls(Some(&id), 10).unwrap().is_empty(),
@@ -86,7 +87,7 @@ pub(crate) fn forget_credentials_flow() {
         );
     });
     live.ui(|window, cx| window.click("confirm-accept", cx));
-    live.wait("the dialog closes", |s| s.confirm.is_none());
+    live.wait("the dialog closes", |state| state.confirm.is_none());
     assert_eq!(secrets.get("remote-token").unwrap(), None, "token removed");
     live.cx.update(|cx| {
         assert_eq!(live.state.read(cx).servers.len(), 1, "the server stays");
@@ -106,8 +107,8 @@ pub(crate) fn snapshot_history_flow() {
     newer.taken_at += time::Duration::minutes(1);
     live.store.add_snapshot(&id, &newer).unwrap();
     live.show(Mode::Server);
-    live.wait("the two newest are compared", |s| {
-        matches!(&s.servers[0].stored_snapshots.diff, Some(Ok(_)))
+    live.wait("the two newest are compared", |state| {
+        matches!(&state.servers[0].stored_snapshots.diff, Some(Ok(_)))
     });
     live.cx.update(|cx| {
         let entry = &live.state.read(cx).servers[0];
@@ -129,7 +130,7 @@ pub(crate) fn snapshot_history_flow() {
     live.ui(|window, cx| window.click(("snap-from", 0usize), cx));
     live.wait(
         "a snapshot matches itself",
-        |s| matches!(&s.servers[0].stored_snapshots.diff, Some(Ok(diff)) if diff.changes().is_empty()),
+        |state| matches!(&state.servers[0].stored_snapshots.diff, Some(Ok(diff)) if diff.changes().is_empty()),
     );
 }
 
@@ -142,8 +143,8 @@ pub(crate) fn compare_file_flow() {
         .update(|cx| live.state.read(cx).servers[0].snapshot().cloned().unwrap());
     baseline.tools.retain(|tool| tool.name != "add");
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.compare_with_snapshot(&baseline, "baseline.json".into(), cx);
+        live.state.update(cx, |state, cx| {
+            state.compare_with_snapshot(&baseline, "baseline.json".into(), cx);
         });
     });
     live.ui(|window, _| {
@@ -153,12 +154,16 @@ pub(crate) fn compare_file_flow() {
         );
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
+        let state = live.state.read(cx);
         assert_eq!(
-            s.servers[0].banner.baseline.as_deref(),
+            state.servers[0].banner.baseline.as_deref(),
             Some("baseline.json")
         );
-        assert!(s.visible_diff().is_some_and(|diff| diff.compatible >= 1));
+        assert!(
+            state
+                .visible_diff()
+                .is_some_and(|diff| diff.compatible >= 1)
+        );
     });
     snap(&mut live.cx, live.handle, "45-compare-file");
 }

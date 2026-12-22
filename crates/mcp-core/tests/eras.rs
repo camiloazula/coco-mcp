@@ -516,9 +516,9 @@ async fn a_modern_session_carries_its_log_level_on_every_request() {
             EventKind::Request { method, params, .. } if method == "tools/call" => {
                 carried |= params
                     .as_ref()
-                    .and_then(|p| p.get("_meta"))
-                    .and_then(|m| m.as_object())
-                    .is_some_and(|meta| meta.values().any(|v| v == "error"));
+                    .and_then(|params| params.get("_meta"))
+                    .and_then(|meta| meta.as_object())
+                    .is_some_and(|meta| meta.values().any(|value| value == "error"));
             }
             _ => {}
         }
@@ -554,7 +554,7 @@ async fn a_missing_resource_reads_as_not_found_in_either_era() {
         let err = session.read_resource("mock://nope").await.unwrap_err();
         assert!(err.is_resource_not_found(), "{mode:?}: {err:?}");
         assert!(
-            matches!(err, mcp_core::Error::Server { code: c, .. } if c == code),
+            matches!(err, mcp_core::Error::Server { code: actual, .. } if actual == code),
             "{mode:?}: {err:?}"
         );
     }

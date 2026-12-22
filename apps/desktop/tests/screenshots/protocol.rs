@@ -47,7 +47,7 @@ pub(crate) fn live_in(
     let store = mcp_store::Store::open_in_memory().unwrap();
     let spec = ServerSpec::Stdio {
         command: mock.display().to_string(),
-        args: args.iter().map(|a| (*a).to_owned()).collect(),
+        args: args.iter().map(|word| (*word).to_owned()).collect(),
         env: BTreeMap::default(),
         cwd: None,
     };
@@ -63,9 +63,9 @@ pub(crate) fn live_in(
     model.connecting.keepalive = keepalive;
     let mut live = open(model, store);
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
-    live.wait("the mock server connects", |s| {
-        s.servers[0].status == Status::Connected
+        .update(|cx| live.state.update(cx, |state, cx| state.connect(0, cx)));
+    live.wait("the mock server connects", |state| {
+        state.servers[0].status == Status::Connected
     });
     live
 }
@@ -158,15 +158,15 @@ impl Live {
             .unwrap()
     }
 
-    /// Run `f` against the window, with a frame drawn before and after.
+    /// Run `action` against the window, with a frame drawn before and after.
     pub(crate) fn ui<R>(
         &mut self,
-        f: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R,
+        action: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R,
     ) -> R {
         self.cx
             .update_window(self.handle.into(), |_, window, cx| {
                 window.render_frame(cx);
-                let out = f(window, cx);
+                let out = action(window, cx);
                 window.render_frame(cx);
                 out
             })
@@ -174,14 +174,14 @@ impl Live {
     }
 
     pub(crate) fn show(&mut self, mode: Mode) {
-        let ix = Mode::ALL.iter().position(|m| *m == mode).unwrap();
-        self.ui(|window, cx| window.click(("mode", ix), cx));
+        let index = Mode::ALL.iter().position(|other| *other == mode).unwrap();
+        self.ui(|window, cx| window.click(("mode", index), cx));
     }
 
     pub(crate) fn select(&mut self, mode: Mode, label: &str) {
         self.show(mode);
-        let ix = item_index(&mut self.cx, &self.state, label);
-        self.ui(|window, cx| click_item(window, ix, cx));
+        let index = item_index(&mut self.cx, &self.state, label);
+        self.ui(|window, cx| click_item(window, index, cx));
     }
 
     /// Select tool `name` and call it with `args`, as the Call button does
@@ -189,15 +189,18 @@ impl Live {
     pub(crate) fn call(&mut self, name: &str, args: Value) {
         self.select(Mode::Tools, name);
         let name = name.to_owned();
-        self.cx
-            .update(|cx| self.state.update(cx, |s, cx| s.call_tool(name, args, cx)));
+        self.cx.update(|cx| {
+            self.state
+                .update(cx, |state, cx| state.call_tool(name, args, cx));
+        });
     }
 
     /// The selection's finished response.
     pub(crate) fn answered(&mut self) -> (ResponseStatus, Value) {
-        self.wait("the response arrives", |s| {
-            s.response()
-                .is_some_and(|r| r.status != ResponseStatus::Pending)
+        self.wait("the response arrives", |state| {
+            state
+                .response()
+                .is_some_and(|response| response.status != ResponseStatus::Pending)
         });
         self.cx.update(|cx| {
             let response = self.state.read(cx).response().unwrap();
@@ -230,8 +233,10 @@ impl Live {
 pub(crate) fn cancel_and_progress_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("progress", json!({"steps": 200, "delay_ms": 40}));
-    live.wait("progress is reported", |s| {
-        s.response_waiting().is_some_and(|w| w.progress.is_some())
+    live.wait("progress is reported", |state| {
+        state
+            .response_waiting()
+            .is_some_and(|waiting| waiting.progress.is_some())
     });
     live.ui(|window, _| {
         assert!(window.try_find("call-progress").is_some(), "progress shown");
@@ -240,8 +245,8 @@ pub(crate) fn cancel_and_progress_flow() {
     snap(&mut live.cx, live.handle, "35-call-progress");
     live.ui(|window, cx| window.click("cancel-call", cx));
     assert_eq!(live.answered().0, ResponseStatus::Cancelled);
-    live.wait("the cancellation is logged", |s| {
-        s.servers[0]
+    live.wait("the cancellation is logged", |state| {
+        state.servers[0]
             .log
             .rows()
             .iter()
@@ -281,23 +286,24 @@ pub(crate) fn list_changed_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("add_resource", json!({"name": "notes"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
-    live.wait("the new resource is listed", |s| {
-        s.snapshot()
+    live.wait("the new resource is listed", |state| {
+        state
+            .snapshot()
             .is_some_and(|snap| snap.resource("mock://extra/notes").is_some())
     });
     live.show(Mode::Resources);
-    let ix = item_index(&mut live.cx, &live.state, "mock://extra/notes");
+    let index = item_index(&mut live.cx, &live.state, "mock://extra/notes");
     live.ui(|window, _| {
-        assert!(window.try_find(("changed", ix)).is_some(), "marked");
+        assert!(window.try_find(("changed", index)).is_some(), "marked");
     });
     snap(&mut live.cx, live.handle, "37-list-changed");
-    live.ui(|window, cx| window.click(("item", ix), cx));
+    live.ui(|window, cx| window.click(("item", index), cx));
     live.ui(|window, _| {
-        assert!(window.try_find(("changed", ix)).is_none(), "seen");
+        assert!(window.try_find(("changed", index)).is_none(), "seen");
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert_eq!(s.servers[0].status, Status::Connected, "no reconnect");
+        let state = live.state.read(cx);
+        assert_eq!(state.servers[0].status, Status::Connected, "no reconnect");
     });
 }
 
@@ -307,25 +313,26 @@ pub(crate) fn subscription_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Resources, "mock://counter");
     live.ui(|window, cx| window.click("subscribe", cx));
-    live.wait("the subscription is taken", |s| {
-        s.servers[0].subscriptions.contains("mock://counter")
+    live.wait("the subscription is taken", |state| {
+        state.servers[0].subscriptions.contains("mock://counter")
     });
     live.ui(|window, cx| window.click("call", cx));
     assert_eq!(live.text(), "0");
     live.call("bump", json!({}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
     live.select(Mode::Resources, "mock://counter");
-    live.wait("the change is read again", |s| {
-        s.response()
-            .is_some_and(|r| r.raw["contents"][0]["text"] == "1")
+    live.wait("the change is read again", |state| {
+        state
+            .response()
+            .is_some_and(|response| response.raw["contents"][0]["text"] == "1")
     });
     live.ui(|window, _| {
         assert!(window.try_find("resource-updated").is_some());
     });
     snap(&mut live.cx, live.handle, "38-subscribed");
     live.ui(|window, cx| window.click("subscribe", cx));
-    live.wait("the subscription ends", |s| {
-        !s.servers[0].subscriptions.contains("mock://counter")
+    live.wait("the subscription ends", |state| {
+        !state.servers[0].subscriptions.contains("mock://counter")
     });
 }
 
@@ -338,33 +345,34 @@ pub(crate) fn log_level_flow() {
     live.ui(|window, _| assert!(window.try_find("log-level").is_some()));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx));
+            .update(cx, |state, cx| state.choose_log_level(Some("error"), cx));
     });
-    live.wait("the level is set", |s| {
-        s.servers[0].log_level.as_deref() == Some("error")
+    live.wait("the level is set", |state| {
+        state.servers[0].log_level.as_deref() == Some("error")
     });
     live.call("log", json!({"level": "info", "message": "quiet"}));
     assert_eq!(live.text(), "logged=false");
     live.call("log", json!({"level": "error", "message": "disk full"}));
     assert_eq!(live.text(), "logged=true");
-    live.wait("the error is logged", |s| {
-        s.servers[0]
+    live.wait("the error is logged", |state| {
+        state.servers[0]
             .log
             .rows()
             .iter()
-            .any(|r| r.level.as_deref() == Some("error") && r.is_error)
+            .any(|row| row.level.as_deref() == Some("error") && row.is_error)
     });
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_log_filter(LogFilter::Errors, cx));
+            .update(cx, |state, cx| state.set_log_filter(LogFilter::Errors, cx));
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        let log = s.servers[0].log.rows();
+        let state = live.state.read(cx);
+        let log = state.servers[0].log.rows();
         assert!(
-            s.visible_log()
+            state
+                .visible_log()
                 .iter()
-                .any(|&ix| log[ix].body.contains("disk full")),
+                .any(|&index| log[index].body.contains("disk full")),
             "the errors filter shows it"
         );
     });
@@ -458,7 +466,7 @@ pub(crate) fn keepalive_flow() {
     );
     live.wait(
         "the silent server is noticed",
-        |s| matches!(&s.servers[0].status, Status::Error(e) if e.contains("stopped answering")),
+        |state| matches!(&state.servers[0].status, Status::Error(error) if error.contains("stopped answering")),
     );
     live.ui(|window, _| {
         assert!(window.try_find("connect-error").is_some(), "the failure");
@@ -474,8 +482,8 @@ pub(crate) fn server_view_flow() {
     live.show(Mode::Server);
     live.ui(|window, _| {
         assert!(window.try_find("server-instructions").is_some());
-        for ix in 0..4usize {
-            assert!(window.try_find(("list-status", ix)).is_some());
+        for index in 0..4usize {
+            assert!(window.try_find(("list-status", index)).is_some());
         }
     });
     snap(&mut live.cx, live.handle, "41-server-view");
@@ -488,8 +496,8 @@ pub(crate) fn server_view_flow() {
     let id = live
         .cx
         .update(|cx| live.state.read(cx).servers[0].record.id.clone());
-    live.wait("the server is told", |s| {
-        s.servers[0]
+    live.wait("the server is told", |state| {
+        state.servers[0]
             .log
             .rows()
             .iter()
@@ -498,7 +506,7 @@ pub(crate) fn server_view_flow() {
     let stored: Option<Vec<mcp_core::Root>> =
         live.store.get_setting(&format!("roots.{id}")).unwrap();
     assert_eq!(
-        stored.map(|roots| roots.into_iter().map(|r| r.uri).collect::<Vec<_>>()),
+        stored.map(|roots| roots.into_iter().map(|root| root.uri).collect::<Vec<_>>()),
         Some(vec!["file:///tmp/project".to_owned()])
     );
 
@@ -518,8 +526,8 @@ pub(crate) fn withdrawn_request_flow() {
         json!({"question": "still there?", "timeout_ms": 400}),
     );
     wait_for_request(&mut live.cx, live.handle, &live.state);
-    live.wait("the dialog closes on its own", |s| {
-        s.current_request().is_none()
+    live.wait("the dialog closes on its own", |state| {
+        state.current_request().is_none()
     });
     live.ui(|window, _| {
         assert!(window.try_find("request-dialog").is_none());
@@ -577,14 +585,14 @@ pub(crate) fn authorize_flow() {
 /// Shows the settings of a server without OAuth, with nothing to log in to.
 fn plain_server_shows_its_settings(live: &mut Live) {
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
-    live.wait("the server turns the connect away", |s| {
-        s.servers[0].unauthorized && matches!(s.servers[0].status, Status::Error(_))
+        .update(|cx| live.state.update(cx, |state, cx| state.connect(0, cx)));
+    live.wait("the server turns the connect away", |state| {
+        state.servers[0].unauthorized && matches!(state.servers[0].status, Status::Error(_))
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
+        let state = live.state.read(cx);
         assert!(
-            s.servers[0].auth_challenge.is_some(),
+            state.servers[0].auth_challenge.is_some(),
             "its challenge is kept"
         );
     });
@@ -601,9 +609,9 @@ fn authorize_waits_for_a_save(live: &mut Live, opened: &AtomicU32) {
     // An OAuth server that turned the login away: its settings, and
     // Authorize beside Connect, which runs the browser flow.
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.selected_server = Some(1);
-            s.servers[1].connect_failed(&mcp_core::Error::AuthRequired { challenge: None });
+        live.state.update(cx, |state, cx| {
+            state.selected_server = Some(1);
+            state.servers[1].connect_failed(&mcp_core::Error::AuthRequired { challenge: None });
             cx.notify();
         });
     });
@@ -641,14 +649,14 @@ fn authorize_waits_for_a_save(live: &mut Live, opened: &AtomicU32) {
 
 /// Signs in again on request, with the stored credentials dropped.
 fn authorize_signs_in_again(live: &mut Live, opened: &AtomicU32) {
-    live.wait("the OAuth server connects", |s| {
-        s.servers[1].status == Status::Connected
+    live.wait("the OAuth server connects", |state| {
+        state.servers[1].status == Status::Connected
     });
     assert_eq!(opened.load(Ordering::Relaxed), 1, "one browser round trip");
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.authorize(1, cx)));
-    live.wait("it authorizes again and connects", |s| {
-        s.servers[1].status == Status::Connected && s.servers[1].session.is_some()
+        .update(|cx| live.state.update(cx, |state, cx| state.authorize(1, cx)));
+    live.wait("it authorizes again and connects", |state| {
+        state.servers[1].status == Status::Connected && state.servers[1].session.is_some()
     });
     for _ in 0..200 {
         if opened.load(Ordering::Relaxed) >= 2 {
@@ -668,15 +676,17 @@ fn authorize_signs_in_again(live: &mut Live, opened: &AtomicU32) {
 fn revoked_login_ends_the_session(live: &mut Live) {
     // Mid-session, a login the server no longer takes ends the session: the
     // server is shown as its settings, wanting a sign-in, with Authorize.
-    live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.select_server(1, cx)));
+    live.cx.update(|cx| {
+        live.state
+            .update(cx, |state, cx| state.select_server(1, cx));
+    });
     live.call("add", json!({"a": 1, "b": 2}));
-    live.wait("the refusal ends the session", |s| {
-        matches!(s.servers[1].status, Status::Error(_))
+    live.wait("the refusal ends the session", |state| {
+        matches!(state.servers[1].status, Status::Error(_))
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert!(s.servers[1].unauthorized && s.servers[1].session.is_none());
+        let state = live.state.read(cx);
+        assert!(state.servers[1].unauthorized && state.servers[1].session.is_none());
     });
     live.ui(|window, _| {
         assert!(window.try_find("authorize").is_some(), "the way forward");
@@ -689,22 +699,22 @@ fn abandoned_sign_in_can_be_retried(live: &mut Live) {
     // server that could not be reached: the server still wants signing in,
     // and Authorize stays.
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.connecting.oauth_open = Some(Arc::new(|_: String| {}));
-            s.connecting.oauth_timeout = Some(Duration::from_millis(300));
-            s.authorize(1, cx);
+        live.state.update(cx, |state, cx| {
+            state.connecting.oauth_open = Some(Arc::new(|_: String| {}));
+            state.connecting.oauth_timeout = Some(Duration::from_millis(300));
+            state.authorize(1, cx);
         });
     });
-    live.wait("the sign-in gives up", |s| {
-        matches!(s.servers[1].status, Status::Error(_))
+    live.wait("the sign-in gives up", |state| {
+        matches!(state.servers[1].status, Status::Error(_))
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert!(s.servers[1].unauthorized, "it still wants signing in");
+        let state = live.state.read(cx);
+        assert!(state.servers[1].unauthorized, "it still wants signing in");
         assert!(
-            matches!(&s.servers[1].status, Status::Error(e) if e.starts_with("The sign-in did not complete: authorization timed out")),
+            matches!(&state.servers[1].status, Status::Error(error) if error.starts_with("The sign-in did not complete: authorization timed out")),
             "{:?}",
-            s.servers[1].status
+            state.servers[1].status
         );
     });
     live.ui(|window, _| {

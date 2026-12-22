@@ -20,12 +20,16 @@ use crate::views::{Workspace, mono};
 ///
 /// The zoom and the show or hide button are always there; the filters, the
 /// level and Clear only while the drawer is open.
-pub(crate) fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> AnyElement {
-    let t = *tokens(cx);
-    let state = ws.state.read(cx);
+pub(crate) fn header(
+    workspace: &Workspace,
+    window: &Window,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
+    let theme = *tokens(cx);
+    let state = workspace.state.read(cx);
     let is_open = state.log_view.is_open;
     let count = message_count(state);
-    let model = ws.state.clone();
+    let model = workspace.state.clone();
     let chevron = Icon::new(if is_open {
         IconName::ChevronDown
     } else {
@@ -38,28 +42,30 @@ pub(crate) fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace
         .px(px(12.))
         .gap(px(12.))
         .text_size(px(12.))
-        .text_color(t.fg)
-        .bg(t.sunk)
+        .text_color(theme.fg)
+        .bg(theme.sunk)
         .border_t_1()
-        .border_color(t.hair)
-        .hover(|s| s.bg(t.hover))
+        .border_color(theme.hair)
+        .hover(|style| style.bg(theme.hover))
         .on_click(move |_, _, cx| model.update(cx, AppState::toggle_drawer))
         .child(
             div()
                 .w(px(10.))
-                .text_color(t.muted)
-                .child(chevron.with_size(px(10.)).text_color(t.muted)),
+                .text_color(theme.muted)
+                .child(chevron.with_size(px(10.)).text_color(theme.muted)),
         )
         .child("Log")
         .child(
             mono(cx, 11., count)
                 .id("log-count")
-                .text_color(t.muted)
+                .text_color(theme.muted)
                 .test_support(),
         )
         .child(div().flex_1())
-        .when(is_open, |el| el.child(log_search::field(ws, cx)))
-        .child(controls(ws, window, cx))
+        .when(is_open, |element| {
+            element.child(log_search::field(workspace, cx))
+        })
+        .child(controls(workspace, window, cx))
         .test_support()
         .into_any_element()
 }
@@ -78,8 +84,8 @@ fn message_count(state: &AppState) -> String {
 ///
 /// A click anywhere inside it, including the gaps, must not reach the
 /// header, which toggles the drawer.
-fn controls(ws: &Workspace, window: &Window, cx: &Context<Workspace>) -> impl IntoElement {
-    let view = &ws.state.read(cx).log_view;
+fn controls(workspace: &Workspace, window: &Window, cx: &Context<Workspace>) -> impl IntoElement {
+    let view = &workspace.state.read(cx).log_view;
     let (toggle_icon, toggle_caption) = if view.is_open {
         (IconName::PanelBottomClose, "Hide logs")
     } else {
@@ -90,17 +96,19 @@ fn controls(ws: &Workspace, window: &Window, cx: &Context<Workspace>) -> impl In
     } else {
         (IconName::Maximize2, "Zoom the log over the columns")
     };
-    let button = |id, icon, caption, change| icon_button(ws, id, (icon, caption), change, cx);
+    let button =
+        |id, icon, caption, change| icon_button(workspace, id, (icon, caption), change, cx);
     h_flex()
         .id("log-controls")
         .h_full()
         .items_center()
         .gap(px(12.))
         .on_click(|_, _, cx| cx.stop_propagation())
-        .when(view.is_open, |el| {
-            el.child(h_flex().gap(px(10.)).children(filters(ws, cx)))
-                .children(deprecated_note(ws, window, cx))
-                .child(div().mr(px(12.)).child(level_dropdown(ws, cx)))
+        .when(view.is_open, |element| {
+            element
+                .child(h_flex().gap(px(10.)).children(filters(workspace, cx)))
+                .children(deprecated_note(workspace, window, cx))
+                .child(div().mr(px(12.)).child(level_dropdown(workspace, cx)))
                 .child(button(
                     "clear-log",
                     IconName::Trash,
@@ -125,19 +133,19 @@ fn controls(ws: &Workspace, window: &Window, cx: &Context<Workspace>) -> impl In
 
 /// Draws an icon button, muted until hovered, that makes `change`.
 fn icon_button(
-    ws: &Workspace,
+    workspace: &Workspace,
     id: &'static str,
     (icon, caption): (IconName, &'static str),
     change: fn(&mut AppState, &mut Context<AppState>),
     cx: &Context<Workspace>,
 ) -> impl IntoElement + use<> {
-    let t = *tokens(cx);
-    let model = ws.state.clone();
+    let theme = *tokens(cx);
+    let model = workspace.state.clone();
     div()
         .id(id)
         .p(px(2.))
-        .text_color(t.muted)
-        .hover(move |s| s.text_color(t.fg))
+        .text_color(theme.muted)
+        .hover(move |style| style.text_color(theme.fg))
         .cursor_pointer()
         .tooltip(move |window, cx| Tooltip::new(caption).build(window, cx))
         .child(Icon::new(icon).with_size(px(12.)))
@@ -149,12 +157,16 @@ fn icon_button(
 }
 
 /// Draws one word for each kind of message the log can be narrowed to.
-fn filters(ws: &Workspace, cx: &Context<Workspace>) -> [AnyElement; LogFilter::ALL.len()] {
-    let t = *tokens(cx);
-    let chosen = ws.state.read(cx).log_view.filter;
+fn filters(workspace: &Workspace, cx: &Context<Workspace>) -> [AnyElement; LogFilter::ALL.len()] {
+    let theme = *tokens(cx);
+    let chosen = workspace.state.read(cx).log_view.filter;
     LogFilter::ALL.map(|filter| {
-        let model = ws.state.clone();
-        let color = if filter == chosen { t.fg } else { t.muted };
+        let model = workspace.state.clone();
+        let color = if filter == chosen {
+            theme.fg
+        } else {
+            theme.muted
+        };
         div()
             .id(filter.label())
             .text_size(px(11.))
@@ -176,8 +188,8 @@ fn filters(ws: &Workspace, cx: &Context<Workspace>) -> [AnyElement; LogFilter::A
 /// It hides those already shown too, and asks a server that accepts it to
 /// send from that level. Rows without a level (requests, stderr) always
 /// pass. The caption says which of the two it does for this server.
-fn level_dropdown(ws: &Workspace, cx: &Context<Workspace>) -> impl IntoElement + use<> {
-    let caption: SharedString = match ws.state.read(cx).features().get(Feature::LogLevel) {
+fn level_dropdown(workspace: &Workspace, cx: &Context<Workspace>) -> impl IntoElement + use<> {
+    let caption: SharedString = match workspace.state.read(cx).features().get(Feature::LogLevel) {
         Availability::Unavailable(reason) => {
             format!("Hides lower levels in the drawer · {reason}").into()
         }
@@ -188,7 +200,7 @@ fn level_dropdown(ws: &Workspace, cx: &Context<Workspace>) -> impl IntoElement +
         .id("log-level")
         .w(px(112.))
         .tooltip(move |window, cx| Tooltip::new(caption.clone()).build(window, cx))
-        .child(Select::new(&ws.log_drawer.level.select).xsmall())
+        .child(Select::new(&workspace.log_drawer.level.select).xsmall())
         .test_support()
 }
 
@@ -197,11 +209,11 @@ fn level_dropdown(ws: &Workspace, cx: &Context<Workspace>) -> impl IntoElement +
 /// In a window too narrow for it beside the text filter, the note gives way:
 /// the dropdown's caption says the same.
 fn deprecated_note(
-    ws: &Workspace,
+    workspace: &Workspace,
     window: &Window,
     cx: &Context<Workspace>,
 ) -> Option<impl IntoElement> {
-    let level = ws.state.read(cx).features().get(Feature::LogLevel);
+    let level = workspace.state.read(cx).features().get(Feature::LogLevel);
     let has_room = window.viewport_size().width >= px(log_search::ROOMY);
     (level.is_deprecated() && has_room).then(|| {
         div()

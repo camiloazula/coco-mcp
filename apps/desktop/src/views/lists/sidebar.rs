@@ -21,20 +21,20 @@ use server_row::server_row;
 
 /// Draws the sidebar, whose server list holds `focus`.
 pub(crate) fn render(
-    ws: &Workspace,
+    workspace: &Workspace,
     focus: &FocusHandle,
     _window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
     let theme = *tokens(cx);
-    let servers = &ws.state.read(cx).servers;
+    let servers = &workspace.state.read(cx).servers;
     let rows: Vec<AnyElement> = (0..servers.len())
-        .map(|ix| server_row(ws, ix, cx))
+        .map(|index| server_row(workspace, index, cx))
         .collect();
     let modes: Vec<AnyElement> = Mode::ALL
         .iter()
         .enumerate()
-        .map(|(ix, &mode)| mode_row(ws, ix, mode, cx))
+        .map(|(index, &mode)| mode_row(workspace, index, mode, cx))
         .collect();
     let header = h_flex()
         .justify_between()
@@ -45,7 +45,7 @@ pub(crate) fn render(
         .text_color(theme.muted)
         .child("SERVERS")
         .child(div().flex_1())
-        .child(server_actions(ws, cx));
+        .child(server_actions(workspace, cx));
     on_keys(v_flex().id("sidebar").key_context(SERVER_LIST), cx)
         .track_focus(focus)
         .h_full()
@@ -53,8 +53,8 @@ pub(crate) fn render(
         .py(px(12.))
         .bg(theme.sunk)
         .child(header)
-        .when(rows.is_empty(), |el| {
-            el.child(muted(cx, 12., "No servers").px(px(12.)).py(px(6.)))
+        .when(rows.is_empty(), |element| {
+            element.child(muted(cx, 12., "No servers").px(px(12.)).py(px(6.)))
         })
         // The servers scroll; the mode switch stays at the bottom.
         .child(
@@ -63,7 +63,7 @@ pub(crate) fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .track_scroll(&ws.scrolls.servers)
+                .track_scroll(&workspace.scrolls.servers)
                 .children(rows)
                 .test_support(),
         )
@@ -82,26 +82,31 @@ fn on_keys(sidebar: Stateful<Div>, cx: &Context<Workspace>) -> Stateful<Div> {
         }))
         .on_action(cx.listener(|this, _: &Open, _, cx| {
             this.state.update(cx, |state, cx| {
-                if let Some(ix) = state.selected_server
-                    && matches!(state.servers[ix].status, Status::Off | Status::Error(_))
+                if let Some(index) = state.selected_server
+                    && matches!(state.servers[index].status, Status::Off | Status::Error(_))
                 {
-                    state.connect(ix, cx);
+                    state.connect(index, cx);
                 }
             });
         }))
         .on_action(cx.listener(|this, _: &Reconnect, _, cx| {
             this.state.update(cx, |state, cx| {
-                if let Some(ix) = state.selected_server {
-                    state.connect(ix, cx);
+                if let Some(index) = state.selected_server {
+                    state.connect(index, cx);
                 }
             });
         }))
 }
 
 /// Draws the row that shows `mode`'s list, with its count.
-fn mode_row(ws: &Workspace, ix: usize, mode: Mode, cx: &Context<Workspace>) -> AnyElement {
+fn mode_row(
+    workspace: &Workspace,
+    index: usize,
+    mode: Mode,
+    cx: &Context<Workspace>,
+) -> AnyElement {
     let theme = *tokens(cx);
-    let state = ws.state.read(cx);
+    let state = workspace.state.read(cx);
     let active = state.listing.mode == mode && state.form.screen != Screen::AddServer;
     let count = state.count(mode).map(|n| n.to_string()).unwrap_or_default();
     // A count that is low because a list failed must not read as the truth.
@@ -110,9 +115,9 @@ fn mode_row(ws: &Workspace, ix: usize, mode: Mode, cx: &Context<Workspace>) -> A
     } else {
         theme.err
     };
-    let entity = ws.state.clone();
+    let entity = workspace.state.clone();
     h_flex()
-        .id(("mode", ix))
+        .id(("mode", index))
         .h(px(28.))
         .px(px(12.))
         .justify_between()

@@ -41,8 +41,8 @@ fn now() -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".into())
 }
 
-fn parse_time(s: &str) -> Result<OffsetDateTime> {
-    OffsetDateTime::parse(s, &Rfc3339).map_err(|_| Error::Timestamp(s.to_owned()))
+fn parse_time(text: &str) -> Result<OffsetDateTime> {
+    OffsetDateTime::parse(text, &Rfc3339).map_err(|_| Error::Timestamp(text.to_owned()))
 }
 
 fn new_id() -> String {
@@ -257,7 +257,7 @@ impl Store {
         let mut stmt =
             conn.prepare("SELECT id, name, spec, policy, protocol FROM servers ORDER BY name")?;
         let rows = stmt.query_map([], row_to_server)?;
-        rows.map(|r| r?).collect()
+        rows.map(|row| row?).collect()
     }
 
     /// Delete a server and, by cascade, its snapshots and calls.
@@ -345,8 +345,8 @@ impl Store {
                 row.get::<_, String>(3)?,
             ))
         })?;
-        rows.map(|r| {
-            let (id, server_id, digest, taken_at) = r?;
+        rows.map(|row| {
+            let (id, server_id, digest, taken_at) = row?;
             Ok(SnapshotSummary {
                 id,
                 server_id,
@@ -415,7 +415,7 @@ impl Store {
         };
         let mut stmt = conn.prepare(sql)?;
         let rows = stmt.query_map(params![server_id, row_limit(limit)], row_to_call)?;
-        rows.map(|r| r?).collect()
+        rows.map(|row| row?).collect()
     }
 
     /// Fetch one call.
@@ -471,7 +471,7 @@ impl Store {
                 |row| row.get(0),
             )
             .optional()?;
-        raw.map(|s| serde_json::from_str(&s).map_err(Error::from))
+        raw.map(|text| serde_json::from_str(&text).map_err(Error::from))
             .transpose()
     }
 
@@ -554,7 +554,7 @@ fn row_to_call(row: &rusqlite::Row<'_>) -> RowResult<CallRecord> {
             name,
             args: serde_json::from_str::<Value>(&args)?,
             result: result
-                .map(|r| serde_json::from_str::<Value>(&r))
+                .map(|text| serde_json::from_str::<Value>(&text))
                 .transpose()?,
             status: CallStatus::parse(&status)
                 .ok_or_else(|| Error::NotFound(format!("call status `{status}`")))?,

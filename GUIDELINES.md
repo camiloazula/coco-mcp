@@ -123,9 +123,9 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   a comment says what the code guards against *(limit: `ticket-number`,
   `history-word`)*.
 - **A name says what the thing is or does**, with no vague verb or suffix
-  *(ratchet: `vague-name`)*; a name outside its lists is review's.
+  *(limit: `vague-name`)*; a name outside its lists is review's.
 - **A name is written in full words** *(clippy: `min_ident_chars`,
-  `many_single_char_names`, `disallowed_names`; ratchet: `short-name`)*;
+  `many_single_char_names`, `disallowed_names`; limit: `short-name`)*;
   that a full word is the right one is review's.
 - **A `bool` parameter is a named type**: at most one per function, and a
   call passes at most one bare `true` or `false` *(clippy:

@@ -49,13 +49,19 @@ async fn tool_names(url: &str, auth_header: Option<&str>) -> Result<Vec<String>,
     }
     let transport = StreamableHttpClientTransport::from_config(config);
     let attempt = async {
-        let client = ().serve(transport).await.map_err(|e| format!("serve: {e}"))?;
+        let client = ().serve(transport).await.map_err(|error| format!("serve: {error}"))?;
         let tools = client
             .list_all_tools()
             .await
-            .map_err(|e| format!("list tools: {e}"))?;
-        client.cancel().await.map_err(|e| format!("cancel: {e}"))?;
-        Ok(tools.into_iter().map(|t| t.name.to_string()).collect())
+            .map_err(|error| format!("list tools: {error}"))?;
+        client
+            .cancel()
+            .await
+            .map_err(|error| format!("cancel: {error}"))?;
+        Ok(tools
+            .into_iter()
+            .map(|tool| tool.name.to_string())
+            .collect())
     };
     tokio::time::timeout(Duration::from_secs(15), attempt)
         .await
@@ -64,39 +70,39 @@ async fn tool_names(url: &str, auth_header: Option<&str>) -> Result<Vec<String>,
 
 #[tokio::test]
 async fn with_the_token_alone_it_lists_the_tools_at_the_root_without_a_slash() {
-    let g = gateway().await;
-    let url = format!("http://localhost:{}", g.addr().port());
+    let gateway = gateway().await;
+    let url = format!("http://localhost:{}", gateway.addr().port());
     let names = tool_names(&url, Some(TOKEN)).await.unwrap();
     assert!(!names.is_empty());
     assert!(names.contains(&"mock__echo".to_owned()), "{names:?}");
     assert!(names.iter().all(|n| n.starts_with("mock__")), "{names:?}");
-    g.stop().await;
+    gateway.stop().await;
 }
 
 #[tokio::test]
 async fn with_the_token_alone_it_lists_the_tools_at_the_root_with_a_slash() {
-    let g = gateway().await;
-    let url = format!("http://127.0.0.1:{}/", g.addr().port());
+    let gateway = gateway().await;
+    let url = format!("http://127.0.0.1:{}/", gateway.addr().port());
     let names = tool_names(&url, Some(TOKEN)).await.unwrap();
     assert!(!names.is_empty());
     assert!(names.contains(&"mock__echo".to_owned()), "{names:?}");
-    g.stop().await;
+    gateway.stop().await;
 }
 
 #[tokio::test]
 async fn with_the_token_alone_it_lists_the_servers_own_tools_on_its_path() {
-    let g = gateway().await;
-    let url = format!("http://localhost:{}/mock", g.addr().port());
+    let gateway = gateway().await;
+    let url = format!("http://localhost:{}/mock", gateway.addr().port());
     let names = tool_names(&url, Some(TOKEN)).await.unwrap();
     assert!(names.contains(&"echo".to_owned()), "{names:?}");
     assert!(names.iter().all(|n| !n.starts_with("mock__")), "{names:?}");
-    g.stop().await;
+    gateway.stop().await;
 }
 
 #[tokio::test]
 async fn the_root_and_the_path_offer_the_same_tools() {
-    let g = gateway().await;
-    let port = g.addr().port();
+    let gateway = gateway().await;
+    let port = gateway.addr().port();
     let root = tool_names(&format!("http://localhost:{port}"), Some(TOKEN))
         .await
         .unwrap();
@@ -108,13 +114,13 @@ async fn the_root_and_the_path_offer_the_same_tools() {
     prefixed.sort();
     root.sort();
     assert_eq!(root, prefixed);
-    g.stop().await;
+    gateway.stop().await;
 }
 
 #[tokio::test]
 async fn without_the_token_it_is_turned_away() {
-    let g = gateway().await;
-    let port = g.addr().port();
+    let gateway = gateway().await;
+    let port = gateway.addr().port();
     for url in [
         format!("http://localhost:{port}"),
         format!("http://localhost:{port}/mock"),
@@ -122,18 +128,18 @@ async fn without_the_token_it_is_turned_away() {
         let error = tool_names(&url, None).await.unwrap_err();
         assert!(error.contains("Auth required"), "{url}: {error}");
     }
-    g.stop().await;
+    gateway.stop().await;
 }
 
 /// `auth_header` takes the bare token and adds `Bearer ` itself, so passing
 /// it with the prefix sends `Bearer Bearer …`: what an agent got wrong.
 #[tokio::test]
 async fn the_prefix_given_twice_is_turned_away_too() {
-    let g = gateway().await;
-    let url = format!("http://localhost:{}", g.addr().port());
+    let gateway = gateway().await;
+    let url = format!("http://localhost:{}", gateway.addr().port());
     let error = tool_names(&url, Some(&format!("Bearer {TOKEN}")))
         .await
         .unwrap_err();
     assert!(error.contains("Auth required"), "{error}");
-    g.stop().await;
+    gateway.stop().await;
 }

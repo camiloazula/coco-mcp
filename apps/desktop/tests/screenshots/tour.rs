@@ -32,8 +32,8 @@ pub(crate) fn assemble_tour() {
     encoder.set_repeat(Repeat::Infinite).unwrap();
     for (name, hold_ms) in TOUR {
         let source = out_dir().join(format!("{name}.png"));
-        let image =
-            image::open(&source).unwrap_or_else(|e| panic!("tour frame {}: {e}", source.display()));
+        let image = image::open(&source)
+            .unwrap_or_else(|error| panic!("tour frame {}: {error}", source.display()));
         let height = image.height() * TOUR_WIDTH / image.width();
         let frame = imageops::resize(&image, TOUR_WIDTH, height, imageops::FilterType::Triangle);
         encoder

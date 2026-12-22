@@ -33,7 +33,7 @@ impl Global for AboutWindow {}
 
 /// Open the About window, or bring the existing one to the front.
 pub fn open_about(cx: &mut App) {
-    let existing = cx.try_global::<AboutWindow>().and_then(|w| w.0);
+    let existing = cx.try_global::<AboutWindow>().and_then(|about| about.0);
     if let Some(handle) = about::open(existing.as_ref(), cx) {
         cx.global_mut::<AboutWindow>().0 = Some(handle);
     }
@@ -44,10 +44,10 @@ pub fn open_about(cx: &mut App) {
 fn main_window(cx: &App) -> Option<(WindowHandle<Root>, Entity<Workspace>)> {
     cx.windows()
         .into_iter()
-        .filter_map(|w| w.downcast::<Root>())
-        .find_map(|w| {
-            let view = w.read(cx).ok()?.view().clone();
-            Some((w, view.downcast::<Workspace>().ok()?))
+        .filter_map(|window| window.downcast::<Root>())
+        .find_map(|window| {
+            let view = window.read(cx).ok()?.view().clone();
+            Some((window, view.downcast::<Workspace>().ok()?))
         })
 }
 
@@ -65,7 +65,7 @@ pub fn open_settings(cx: &mut App) {
     if let Some((handle, workspace)) = main_window(cx) {
         let _ = handle.update(cx, |_, window, cx| {
             window.activate_window();
-            workspace.update(cx, |ws, cx| ws.open_settings(window, cx));
+            workspace.update(cx, |workspace, cx| workspace.open_settings(window, cx));
         });
     }
 }
@@ -161,17 +161,17 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &OpenSettings, cx| cx.defer(open_settings));
     cx.on_action(|_: &ToggleTheme, cx| {
         cx.defer(|cx| {
-            with_model(cx, |s, cx| {
-                let dark = !s.preferences.dark;
-                s.set_dark(dark, cx);
+            with_model(cx, |state, cx| {
+                let dark = !state.preferences.dark;
+                state.set_dark(dark, cx);
             });
         });
     });
     cx.on_action(|_: &ToggleDisplayNames, cx| {
         cx.defer(|cx| {
-            with_model(cx, |s, cx| {
-                let on = !s.preferences.display_names;
-                s.set_display_names(on, cx);
+            with_model(cx, |state, cx| {
+                let on = !state.preferences.display_names;
+                state.set_display_names(on, cx);
             });
         });
     });

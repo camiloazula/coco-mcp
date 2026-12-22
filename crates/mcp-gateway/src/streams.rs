@@ -50,11 +50,14 @@ impl Streams {
     /// waits for nothing: a connection nobody is using.
     pub(crate) fn is_idle(&self, limit: Duration) -> bool {
         self.state.lock().is_ok_and(|state| {
-            let listening = state.listener.as_ref().is_some_and(|l| !l.is_closed());
+            let listening = state
+                .listener
+                .as_ref()
+                .is_some_and(|listener| !listener.is_closed());
             let quiet = state.last_active.is_none_or(|at| at.elapsed() >= limit);
             // A request whose agent stopped listening (it cancelled, or left)
             // is not work anyone waits for.
-            let waited_on = state.waiting.values().any(|w| !w.is_closed());
+            let waited_on = state.waiting.values().any(|sender| !sender.is_closed());
             quiet && !listening && !waited_on
         })
     }
@@ -65,7 +68,7 @@ impl Streams {
         let (tx, rx) = mpsc::channel(STREAM);
         if let Ok(mut state) = self.state.lock() {
             state.waiting.insert(key.to_owned(), tx);
-            state.order.retain(|k| k != key);
+            state.order.retain(|other| other != key);
             state.order.push(key.to_owned());
         }
         rx
@@ -76,7 +79,7 @@ impl Streams {
     /// It gives the message back when nothing waits there.
     pub(crate) async fn answer(&self, key: &str, message: Value) -> Option<Value> {
         let target = self.state.lock().ok().and_then(|mut state| {
-            state.order.retain(|k| k != key);
+            state.order.retain(|other| other != key);
             state.waiting.remove(key)
         });
         match target {
@@ -92,7 +95,7 @@ impl Streams {
     pub(crate) fn forget(&self, key: &str) {
         if let Ok(mut state) = self.state.lock() {
             state.waiting.remove(key);
-            state.order.retain(|k| k != key);
+            state.order.retain(|other| other != key);
         }
     }
 
@@ -103,7 +106,7 @@ impl Streams {
             state
                 .listener
                 .clone()
-                .filter(|l| !l.is_closed())
+                .filter(|listener| !listener.is_closed())
                 .or_else(|| {
                     state
                         .order
@@ -112,7 +115,7 @@ impl Streams {
                 })
         });
         let kept = match target {
-            Some(target) => target.send(message).await.err().map(|e| e.0),
+            Some(target) => target.send(message).await.err().map(|error| error.0),
             None => Some(message),
         };
         if let Some(message) = kept
@@ -130,7 +133,11 @@ impl Streams {
         self.touch();
         let (tx, rx) = mpsc::channel(STREAM);
         let mut state = self.state.lock().ok()?;
-        if state.listener.as_ref().is_some_and(|l| !l.is_closed()) {
+        if state
+            .listener
+            .as_ref()
+            .is_some_and(|listener| !listener.is_closed())
+        {
             return None;
         }
         while let Some(message) = state.backlog.pop_front() {

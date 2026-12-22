@@ -65,11 +65,11 @@ fn tool_body(raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
         for (i, block) in blocks.iter().enumerate() {
             let id = format!("{prefix}c{i}");
             // Servers commonly mirror structuredContent as a JSON text block; show it once.
-            let duplicate = structured.is_some_and(|s| {
+            let duplicate = structured.is_some_and(|structured| {
                 block
                     .get("text")
                     .and_then(Value::as_str)
-                    .is_some_and(|text| draw.decoded.mirrors(&id, text, s))
+                    .is_some_and(|text| draw.decoded.mirrors(&id, text, structured))
             });
             if duplicate {
                 continue;
@@ -178,18 +178,23 @@ fn resource_body(raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Bo
     let mut fills = false;
     let rest = rest_fields(raw, &["contents"]);
     let lone = contents.len() == 1 && rest.is_none();
-    for (i, c) in contents.iter().enumerate() {
-        let mime = c.get("mimeType").and_then(Value::as_str).unwrap_or("");
-        let p = format!("{prefix}x{i}");
-        parts.push(if let Some(text) = c.get("text").and_then(Value::as_str) {
-            let (text, full) = render_text(text, mime, &p, draw, lone, cx);
-            fills |= full;
-            text
-        } else if let Some(blob) = c.get("blob").and_then(Value::as_str) {
-            render_blob(blob, mime, &blob_stem(c), &p, draw.decoded, cx)
-        } else {
-            json_tree(c, draw.folds, &p, Fit::Rows, cx)
-        });
+    for (i, content) in contents.iter().enumerate() {
+        let mime = content
+            .get("mimeType")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let path = format!("{prefix}x{i}");
+        parts.push(
+            if let Some(text) = content.get("text").and_then(Value::as_str) {
+                let (text, full) = render_text(text, mime, &path, draw, lone, cx);
+                fills |= full;
+                text
+            } else if let Some(blob) = content.get("blob").and_then(Value::as_str) {
+                render_blob(blob, mime, &blob_stem(content), &path, draw.decoded, cx)
+            } else {
+                json_tree(content, draw.folds, &path, Fit::Rows, cx)
+            },
+        );
     }
     if let Some(rest) = rest {
         parts.push(other_fields(rest, prefix, draw, cx));
@@ -198,12 +203,12 @@ fn resource_body(raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Bo
 }
 
 fn prompt_body(raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let mut parts: Vec<AnyElement> = Vec::new();
     let mut fills = false;
     let description = raw.get("description").and_then(Value::as_str);
-    if let Some(desc) = description {
-        parts.push(muted(cx, 12., desc.to_owned()).into_any_element());
+    if let Some(description) = description {
+        parts.push(muted(cx, 12., description.to_owned()).into_any_element());
     }
     let messages = raw.get("messages").and_then(Value::as_array);
     let rest = rest_fields(raw, &["description", "messages"]);
@@ -224,7 +229,7 @@ fn prompt_body(raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body
                 .child(
                     div()
                         .text_size(px(11.))
-                        .text_color(t.muted)
+                        .text_color(theme.muted)
                         .child(role.to_owned()),
                 )
                 .child(block)

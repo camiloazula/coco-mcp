@@ -43,7 +43,7 @@ pub(super) fn tools(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
                 &json!({"name": tool.name, "arguments": example_value(&tool.input_schema)}),
             );
             article.push_str(&example("Example request", &request));
-            let paths: Vec<&str> = rows.iter().map(|r| r.path.as_str()).collect();
+            let paths: Vec<&str> = rows.iter().map(|param| param.path.as_str()).collect();
             Entry {
                 search: search(&[
                     &tool.name,
@@ -80,7 +80,7 @@ pub(super) fn resources(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
                 facts.push(format!("<code>{}</code>", escape(mime)));
             }
             if let Some(size) = resource.size {
-                facts.push(escape(&crate::caps::size_label(size)));
+                facts.push(escape(&crate::capabilities::size_label(size)));
             }
             if !facts.is_empty() {
                 let _ = write!(article, "<p class=\"facts\">{}</p>", facts.join(" · "));
@@ -130,15 +130,15 @@ pub(super) fn templates(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
             let vars = template_variables(&template.uri_template);
             let rows: Vec<Param> = vars
                 .iter()
-                .map(|v| Param {
-                    path: v.name.clone(),
-                    name: v.name.clone(),
-                    ty: if v.explode {
+                .map(|variable| Param {
+                    path: variable.name.clone(),
+                    name: variable.name.clone(),
+                    ty: if variable.explode {
                         "string | array".into()
                     } else {
                         "string".into()
                     },
-                    description: Some(v.role.into()),
+                    description: Some(variable.role.into()),
                     ..Param::default()
                 })
                 .collect();
@@ -147,7 +147,7 @@ pub(super) fn templates(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
             let uri = fill_template(&template.uri_template, |name| Some(name.to_owned()));
             let request = mcp_exchange::json_rpc("resources/read", &json!({"uri": uri}));
             article.push_str(&example("Example request", &request));
-            let names: Vec<&str> = vars.iter().map(|v| v.name.as_str()).collect();
+            let names: Vec<&str> = vars.iter().map(|variable| variable.name.as_str()).collect();
             Entry {
                 search: search(&[
                     &template.name,
@@ -180,12 +180,15 @@ pub(super) fn prompts(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
             let rows: Vec<Param> = prompt
                 .arguments
                 .iter()
-                .map(|a| Param {
-                    path: a.name.clone(),
-                    name: a.name.clone(),
+                .map(|argument| Param {
+                    path: argument.name.clone(),
+                    name: argument.name.clone(),
                     ty: "string".into(),
-                    required: a.required == Some(true),
-                    description: a.description.clone().or_else(|| a.title.clone()),
+                    required: argument.required == Some(true),
+                    description: argument
+                        .description
+                        .clone()
+                        .or_else(|| argument.title.clone()),
                     ..Param::default()
                 })
                 .collect();
@@ -193,15 +196,19 @@ pub(super) fn prompts(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
             let arguments: serde_json::Map<String, Value> = prompt
                 .arguments
                 .iter()
-                .filter(|a| a.required == Some(true))
-                .map(|a| (a.name.clone(), Value::String("string".into())))
+                .filter(|argument| argument.required == Some(true))
+                .map(|argument| (argument.name.clone(), Value::String("string".into())))
                 .collect();
             let request = mcp_exchange::json_rpc(
                 "prompts/get",
                 &json!({"name": prompt.name, "arguments": arguments}),
             );
             article.push_str(&example("Example request", &request));
-            let names: Vec<&str> = prompt.arguments.iter().map(|a| a.name.as_str()).collect();
+            let names: Vec<&str> = prompt
+                .arguments
+                .iter()
+                .map(|argument| argument.name.as_str())
+                .collect();
             Entry {
                 search: search(&[
                     &prompt.name,
@@ -231,7 +238,7 @@ fn search(parts: &[&str]) -> String {
 /// nothing for a read-only tool, so it is not shown there.
 fn hints(annotations: &Value) -> String {
     let mut out = String::new();
-    for (key, value, text) in crate::caps::hints(annotations) {
+    for (key, value, text) in crate::capabilities::hints(annotations) {
         let class = match (key, value) {
             ("readOnlyHint", true) => "good",
             ("destructiveHint", true) => "bad",
@@ -264,7 +271,7 @@ fn head(slug: &str, display: &str, ident: &str, badges: &str) -> String {
 }
 
 fn description(text: Option<&str>, anchors: &Anchors) -> String {
-    match text.map(str::trim).filter(|t| !t.is_empty()) {
+    match text.map(str::trim).filter(|text| !text.is_empty()) {
         Some(text) => format!("<div class=\"md\">{}</div>", markdown(text, anchors)),
         None => "<p class=\"none\">No description.</p>".into(),
     }
@@ -331,7 +338,7 @@ fn facts(row: &Param) -> Vec<String> {
     let tag = |label: &str, values: &[String]| {
         let values: Vec<String> = values
             .iter()
-            .map(|v| format!("<code>{}</code>", escape(v)))
+            .map(|value| format!("<code>{}</code>", escape(value)))
             .collect();
         format!(
             "<span class=\"tag fact\"><span class=\"k\">{label}</span>{}</span>",
@@ -349,7 +356,7 @@ fn facts(row: &Param) -> Vec<String> {
     }
     for (label, value) in &row.limits {
         let value = match value {
-            Value::String(s) => s.clone(),
+            Value::String(text) => text.clone(),
             other => other.to_string(),
         };
         out.push(tag(label, &[value]));
@@ -358,8 +365,8 @@ fn facts(row: &Param) -> Vec<String> {
     let null_default = row.default.as_ref().is_some_and(Value::is_null)
         && row
             .ty
-            .split(|c: char| !c.is_ascii_alphanumeric())
-            .any(|t| t == "null");
+            .split(|character: char| !character.is_ascii_alphanumeric())
+            .any(|name| name == "null");
     if let Some(default) = row.default.as_ref().filter(|_| !null_default) {
         out.push(tag("Default", &[default.to_string()]));
     }
@@ -384,9 +391,9 @@ mod tests {
 
     #[test]
     fn sizes_read_as_a_person_would() {
-        assert_eq!(crate::caps::size_label(12), "12 B");
-        assert_eq!(crate::caps::size_label(2048), "2.0 KB");
-        assert_eq!(crate::caps::size_label(3 * 1024 * 1024), "3.0 MB");
+        assert_eq!(crate::capabilities::size_label(12), "12 B");
+        assert_eq!(crate::capabilities::size_label(2048), "2.0 KB");
+        assert_eq!(crate::capabilities::size_label(3 * 1024 * 1024), "3.0 MB");
     }
 
     #[test]

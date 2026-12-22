@@ -188,7 +188,7 @@ fn describe_rpc(data: &ErrorData, mode: ProtocolMode) -> String {
         let supported = data
             .data
             .as_ref()
-            .and_then(|d| d.get("supported"))
+            .and_then(|data| data.get("supported"))
             .and_then(Value::as_array)
             .map(|list| {
                 list.iter()
@@ -211,7 +211,7 @@ fn describe_rpc(data: &ErrorData, mode: ProtocolMode) -> String {
         let wanted = data
             .data
             .as_ref()
-            .map(|d| format!(" {d}"))
+            .map(|data| format!(" {data}"))
             .unwrap_or_default();
         format!(
             "the server requires a client capability this client does not declare: {message}{wanted}"

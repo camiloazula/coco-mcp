@@ -36,7 +36,7 @@ pub enum Error {
     Cancelled,
     /// The server answered `401`/`403`; `challenge` is its `WWW-Authenticate`
     /// header when present. Configure auth (bearer or OAuth) and reconnect.
-    #[error("authorization required{}", challenge.as_deref().map(|c| format!(": {c}")).unwrap_or_default())]
+    #[error("authorization required{}", challenge.as_deref().map(|challenge| format!(": {challenge}")).unwrap_or_default())]
     AuthRequired {
         /// The `WWW-Authenticate` challenge, if any.
         challenge: Option<String>,
@@ -70,15 +70,15 @@ impl Error {
             Self::Server { code: -32002, .. } => true,
             Self::Server {
                 code: -32602, data, ..
-            } => data.as_ref().and_then(|d| d.get("uri")).is_some(),
+            } => data.as_ref().and_then(|data| data.get("uri")).is_some(),
             _ => false,
         }
     }
 }
 
 impl From<rmcp::ServiceError> for Error {
-    fn from(e: rmcp::ServiceError) -> Self {
-        match e {
+    fn from(error: rmcp::ServiceError) -> Self {
+        match error {
             rmcp::ServiceError::McpError(data) => Self::Server {
                 code: i64::from(data.code.0),
                 message: data.message.into_owned(),
@@ -88,11 +88,11 @@ impl From<rmcp::ServiceError> for Error {
             rmcp::ServiceError::Timeout { timeout } => Self::Timeout(timeout),
             // A `401`/`403` to a request of a running session: the token was
             // refused or has expired since the handshake.
-            rmcp::ServiceError::TransportSend(e) => match auth_header(&e) {
+            rmcp::ServiceError::TransportSend(error) => match auth_header(&error) {
                 Some(header) => Self::AuthRequired {
                     challenge: challenge(header),
                 },
-                None => Self::Transport(transport_cause(&e)),
+                None => Self::Transport(transport_cause(&error)),
             },
             other => Self::Transport(other.to_string()),
         }
@@ -106,11 +106,11 @@ impl From<rmcp::ServiceError> for Error {
 /// failure gives `None`.
 fn auth_header<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a str> {
     use rmcp::transport::streamable_http_client::{AuthRequiredError, InsufficientScopeError};
-    causes(error).find_map(|e| {
-        if let Some(auth) = e.downcast_ref::<AuthRequiredError>() {
+    causes(error).find_map(|cause| {
+        if let Some(auth) = cause.downcast_ref::<AuthRequiredError>() {
             return Some(auth.www_authenticate_header.as_str());
         }
-        let scope = e.downcast_ref::<InsufficientScopeError>()?;
+        let scope = cause.downcast_ref::<InsufficientScopeError>()?;
         Some(scope.www_authenticate_header.as_str())
     })
 }
@@ -132,8 +132,9 @@ pub(crate) fn transport_cause(error: &(dyn std::error::Error + 'static)) -> Stri
 /// the transport was there and has closed it, as a child process that exited
 /// closes its stdin. Windows' two errors for it are the same kind.
 pub(crate) fn broken_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
-    causes(error).any(|e| {
-        e.downcast_ref::<std::io::Error>()
+    causes(error).any(|cause| {
+        cause
+            .downcast_ref::<std::io::Error>()
             .is_some_and(|io| io.kind() == std::io::ErrorKind::BrokenPipe)
     })
 }
@@ -144,13 +145,13 @@ fn causes<'a>(
     error: &'a (dyn std::error::Error + 'static),
 ) -> impl Iterator<Item = &'a (dyn std::error::Error + 'static)> {
     use rmcp::transport::streamable_http_client::StreamableHttpError;
-    std::iter::successors(Some(error), |e| {
-        e.source().or_else(
-            || match e.downcast_ref::<StreamableHttpError<reqwest::Error>>()? {
+    std::iter::successors(Some(error), |cause| {
+        cause.source().or_else(|| {
+            match cause.downcast_ref::<StreamableHttpError<reqwest::Error>>()? {
                 StreamableHttpError::Client(client) => Some(client as _),
                 _ => None,
-            },
-        )
+            }
+        })
     })
 }
 
@@ -161,7 +162,7 @@ fn plain(text: &str) -> String {
     let text = text
         .strip_suffix(')')
         .and_then(|rest| rest.rsplit_once(" (os error "))
-        .filter(|(_, code)| !code.is_empty() && code.bytes().all(|b| b.is_ascii_digit()))
+        .filter(|(_, code)| !code.is_empty() && code.bytes().all(|byte| byte.is_ascii_digit()))
         .map_or(text, |(clause, _)| clause);
     let mut chars = text.chars();
     match (chars.next(), chars.next()) {

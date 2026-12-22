@@ -76,6 +76,8 @@ fn notes(row: &Param) -> Vec<String> {
 /// Whether the default is the `null` that the type already names.
 fn defaults_to_null(row: &Param) -> bool {
     let is_null = row.default.as_ref().is_some_and(Value::is_null);
-    let mut type_words = row.ty.split(|c: char| !c.is_ascii_alphanumeric());
+    let mut type_words = row
+        .ty
+        .split(|character: char| !character.is_ascii_alphanumeric());
     is_null && type_words.any(|word| word == "null")
 }

@@ -34,7 +34,7 @@ pub(crate) fn existing_for(
             && let Some(existing) = store.find_server_by_name(&joined)?
             && matches!(
                 &existing.spec,
-                ServerSpec::Stdio { command: c, args: a, .. } if c == command && a == args
+                ServerSpec::Stdio { command: stored_command, args: stored_args, .. } if stored_command == command && stored_args == args
             )
         {
             return Ok(Some(existing));
@@ -67,7 +67,10 @@ pub(crate) fn server_for(
 /// label of those words is the one [`server_for`] records under; any other
 /// tie is refused rather than guessed.
 pub(crate) fn find(store: &Store, name: &str) -> Result<ServerRecord, String> {
-    if let Some(server) = store.find_server_by_name(name).map_err(|e| e.to_string())? {
+    if let Some(server) = store
+        .find_server_by_name(name)
+        .map_err(|error| error.to_string())?
+    {
         return Ok(server);
     }
     let missing = || format!("no server named `{name}`");
@@ -77,12 +80,12 @@ pub(crate) fn find(store: &Store, name: &str) -> Result<ServerRecord, String> {
     };
     let mut runs: Vec<ServerRecord> = store
         .list_servers()
-        .map_err(|e| e.to_string())?
+        .map_err(|error| error.to_string())?
         .into_iter()
         .filter(|server| {
             matches!(
                 &server.spec,
-                ServerSpec::Stdio { command: c, args: a, .. } if c == command && a == args
+                ServerSpec::Stdio { command: stored_command, args: stored_args, .. } if stored_command == command && stored_args == args
             )
         })
         .collect();

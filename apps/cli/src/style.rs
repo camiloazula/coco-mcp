@@ -72,11 +72,11 @@ pub(crate) fn warn(message: impl Display) {
 pub(crate) fn plain(text: impl Display) -> String {
     text.to_string()
         .chars()
-        .map(|c| {
-            if c.is_control() && c != '\t' {
+        .map(|character| {
+            if character.is_control() && character != '\t' {
                 '\u{FFFD}'
             } else {
-                c
+                character
             }
         })
         .collect()

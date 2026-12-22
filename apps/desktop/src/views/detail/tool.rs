@@ -30,7 +30,7 @@ pub(super) fn errors(cx: &Context<Workspace>, errors: &[String]) -> Option<Div> 
 }
 
 pub(super) fn tool_detail(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     tool: &mcp_core::Tool,
     meta: &str,
     window: &mut Window,
@@ -40,15 +40,15 @@ pub(super) fn tool_detail(
     let mut pinned: Vec<AnyElement> = vec![header(cx, title, meta).into_any_element()];
     pinned.extend(description(cx, tool.description.as_deref()).map(IntoElement::into_any_element));
     pinned.extend(identifier(cx, &tool.name, tool.display_name()));
-    pinned.push(toolbar(ws, cx, Tabs::Tool, "Call").into_any_element());
+    pinned.push(toolbar(workspace, cx, Tabs::Tool, "Call").into_any_element());
     let mut body: Vec<AnyElement> = Vec::new();
     let mut fills = false;
-    if ws.selection.schema_tab {
+    if workspace.selection.schema_tab {
         // Everything the server declared about the tool, foldable. Nothing
         // else in the app shows the output schema or the annotations.
-        let toggle = ws.collapse_toggle(cx);
-        let folds = ws.folds(&toggle);
-        let scope = ws.server_scope(cx);
+        let toggle = workspace.collapse_toggle(cx);
+        let folds = workspace.folds(&toggle);
+        let scope = workspace.server_scope(cx);
         let key = |what: &str| format!("{what}:{scope}:{}", tool.name);
         let mut trees = vec![(
             "inputSchema".to_owned(),
@@ -97,16 +97,16 @@ pub(super) fn tool_detail(
                 }))
                 .into_any_element(),
         );
-    } else if let Some(form) = ws.selection.form.clone() {
+    } else if let Some(form) = workspace.selection.form.clone() {
         let (raw, errs) = {
-            let f = form.read(cx);
-            (f.raw_mode, f.errors.clone())
+            let form = form.read(cx);
+            (form.raw_mode, form.errors.clone())
         };
-        let fields = form.update(cx, |f, cx| {
+        let fields = form.update(cx, |form, cx| {
             if raw {
-                f.render_raw(cx)
+                form.render_raw(cx)
             } else {
-                f.render_fields(window, cx)
+                form.render_fields(window, cx)
             }
         });
         // The raw editor has the whole panel; the fields scroll in it.
@@ -122,15 +122,15 @@ pub(super) fn tool_detail(
         body.extend(errors(cx, &errs).map(IntoElement::into_any_element));
     } else {
         // No form for this schema: show it as a tree the user can fold.
-        let toggle = ws.collapse_toggle(cx);
-        let scope = ws.server_scope(cx);
+        let toggle = workspace.collapse_toggle(cx);
+        let scope = workspace.server_scope(cx);
         body.push(
             div()
                 .px(px(24.))
                 .py(px(16.))
                 .child(json_tree(
                     &tool.input_schema,
-                    &ws.folds(&toggle),
+                    &workspace.folds(&toggle),
                     &format!("schema:{scope}:{}", tool.name),
                     Fit::Rows,
                     cx,

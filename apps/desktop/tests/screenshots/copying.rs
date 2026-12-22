@@ -76,9 +76,10 @@ pub(crate) fn copy_and_export_flow() {
 fn exports_are_named_by_the_server(live: &mut Live) {
     // Exports: the name is derived from the server, the body from the model.
     let exports = live.cx.update(|cx| {
-        live.workspace.read_with(cx, |ws, cx| {
+        live.workspace.read_with(cx, |workspace, cx| {
             [Export::Snapshot, Export::Log, Export::History].map(|kind| {
-                copy::export(ws, kind, cx).map(|(n, b)| (n, String::from_utf8(b).unwrap()))
+                copy::export(workspace, kind, cx)
+                    .map(|(n, bytes)| (n, String::from_utf8(bytes).unwrap()))
             })
         })
     });
@@ -88,7 +89,7 @@ fn exports_are_named_by_the_server(live: &mut Live) {
     assert!(
         serde_json::from_str::<serde_json::Value>(&body).unwrap()["tools"]
             .as_array()
-            .is_some_and(|t| !t.is_empty()),
+            .is_some_and(|tools| !tools.is_empty()),
         "the snapshot carries the tools it was diffed on"
     );
     let (name, body) = log.expect("one row was pushed");
@@ -102,12 +103,12 @@ fn exports_are_named_by_the_server(live: &mut Live) {
     // A reconnect's separator is written as a note, so a saved log still
     // shows where each session started.
     let log = live.cx.update(|cx| {
-        live.state.update(cx, |s, _| {
+        live.state.update(cx, |state, _| {
             let at = time::OffsetDateTime::UNIX_EPOCH;
-            s.servers[0].log.push(LogRow::session_break(at));
+            state.servers[0].log.push(LogRow::session_break(at));
         });
         live.workspace
-            .read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx))
+            .read_with(cx, |workspace, cx| copy::export(workspace, Export::Log, cx))
     });
     let body = String::from_utf8(log.expect("the log has rows").1).unwrap();
     let last = body.lines().next_back().unwrap();
@@ -126,7 +127,8 @@ fn exports_are_named_by_the_server(live: &mut Live) {
 fn token_stays_in_the_keyring(live: &mut Live, remote: usize) {
     // Nothing is exported when there is nothing to write.
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| s.select_server(remote, cx));
+        live.state
+            .update(cx, |state, cx| state.select_server(remote, cx));
     });
     live.cx
         .update_window(live.handle.into(), |_, window, cx| {
@@ -138,12 +140,12 @@ fn token_stays_in_the_keyring(live: &mut Live, remote: usize) {
         })
         .unwrap();
     let (config, log, curl) = live.cx.update(|cx| {
-        live.workspace.update(cx, |ws, cx| {
+        live.workspace.update(cx, |workspace, cx| {
             (
-                copy::export(ws, Export::Config, cx)
-                    .map(|(n, b)| (n, String::from_utf8(b).unwrap())),
-                copy::export(ws, Export::Log, cx),
-                copy::request_curl(ws, cx),
+                copy::export(workspace, Export::Config, cx)
+                    .map(|(n, bytes)| (n, String::from_utf8(bytes).unwrap())),
+                copy::export(workspace, Export::Log, cx),
+                copy::request_curl(workspace, cx),
             )
         })
     });
@@ -172,12 +174,13 @@ fn configuration_is_imported(live: &mut Live, remote: usize) {
     live.cx
         .update(|cx| import_small_config(&live.workspace, cx));
     let (count, imported) = live.cx.update(|cx| {
-        let s = live.state.read(cx);
+        let state = live.state.read(cx);
         (
-            s.servers.len(),
-            s.servers
+            state.servers.len(),
+            state
+                .servers
                 .iter()
-                .map(|e| e.record.name.clone())
+                .map(|server| server.record.name.clone())
                 .collect::<Vec<_>>(),
         )
     });
@@ -192,12 +195,16 @@ fn configuration_is_imported(live: &mut Live, remote: usize) {
     assert!(imported.contains(&"notes".to_owned()));
     assert!(imported.contains(&"paid".to_owned()));
     let paid = live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        let entry = s.servers.iter().find(|e| e.record.name == "paid").unwrap();
+        let state = live.state.read(cx);
+        let entry = state
+            .servers
+            .iter()
+            .find(|server| server.record.name == "paid")
+            .unwrap();
         let id = coco_mcp::state::keyring_id(&entry.record.spec).unwrap();
         (
             entry.status.clone(),
-            s.secrets.get(&id).ok().flatten(),
+            state.secrets.get(&id).ok().flatten(),
             entry.record.policy.clone(),
         )
     });
@@ -217,7 +224,8 @@ fn configuration_is_imported(live: &mut Live, remote: usize) {
     // The import selected the first server it added; go back to the HTTP
     // one for the rest of the flow.
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| s.select_server(remote, cx));
+        live.state
+            .update(cx, |state, cx| state.select_server(remote, cx));
     });
 }
 
@@ -226,9 +234,9 @@ fn logged_request_copies(live: &mut Live, remote: usize, event: &Event) {
     // A logged request copies as the whole frame, and as the curl that
     // would send it again.
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.servers[remote].log.push(log_row(event).unwrap());
-            s.log_view.is_open = true;
+        live.state.update(cx, |state, cx| {
+            state.servers[remote].log.push(log_row(event).unwrap());
+            state.log_view.is_open = true;
             cx.notify();
         });
     });
@@ -248,7 +256,10 @@ fn logged_request_copies(live: &mut Live, remote: usize, event: &Event) {
         .update(|cx| coco_mcp::clip::menu(cx))
         .expect("right-clicking a row opens the menu")
         .0;
-    let labels: Vec<String> = entries.iter().map(|e| e.label.to_string()).collect();
+    let labels: Vec<String> = entries
+        .iter()
+        .map(|entry| entry.label.to_string())
+        .collect();
     assert_eq!(
         labels,
         [
@@ -261,8 +272,8 @@ fn logged_request_copies(live: &mut Live, remote: usize, event: &Event) {
     let entry = |label: &str| {
         entries
             .iter()
-            .find(|e| e.label == label)
-            .map(|e| e.text.clone())
+            .find(|entry| entry.label == label)
+            .map(|entry| entry.text.clone())
             .unwrap()
     };
     let frame: serde_json::Value = serde_json::from_str(&entry("Copy as JSON-RPC")).unwrap();
@@ -294,8 +305,8 @@ fn large_message_is_cut(live: &mut Live, remote: usize, sink: &EventSink) {
     let original = row.truncated.expect("a 200 KB payload is cut");
     let size = coco_mcp::state::size_label(original);
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.servers[remote].log.push(row);
+        live.state.update(cx, |state, cx| {
+            state.servers[remote].log.push(row);
             cx.notify();
         });
     });
@@ -315,7 +326,7 @@ fn large_message_is_cut(live: &mut Live, remote: usize, sink: &EventSink) {
         .expect("the large row has a menu too")
         .0;
     assert!(
-        entries.iter().all(|e| e.label != "Copy as curl"),
+        entries.iter().all(|entry| entry.label != "Copy as curl"),
         "a cut request does not copy as curl"
     );
     let message = &entries[0];
@@ -325,7 +336,7 @@ fn large_message_is_cut(live: &mut Live, remote: usize, sink: &EventSink) {
     live.cx.update(coco_mcp::clip::close_menu);
     let log = live.cx.update(|cx| {
         live.workspace
-            .read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx))
+            .read_with(cx, |workspace, cx| copy::export(workspace, Export::Log, cx))
     });
     let body = String::from_utf8(log.expect("the remote server has logged").1).unwrap();
     let line: serde_json::Value = serde_json::from_str(body.lines().next_back().unwrap()).unwrap();
@@ -384,9 +395,9 @@ fn tree_node_copies(live: &mut Live, remote: usize) {
 /// Read a small client configuration, the way the File menu does once
 /// the open panel has handed back a file.
 pub(crate) fn import_small_config(workspace: &gpui_kit::Entity<Workspace>, cx: &mut gpui_kit::App) {
-    workspace.update(cx, |ws, cx| {
+    workspace.update(cx, |workspace, cx| {
         import_config(
-            ws,
+            workspace,
             r#"{"mcpServers": {
                     "notes": {"command": "srv", "args": ["--verbose", "filesystem-server"]},
                     "paid": {"url": "https://paid.test/mcp",

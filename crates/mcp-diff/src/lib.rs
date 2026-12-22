@@ -54,7 +54,7 @@ pub fn diff(before: Option<&Snapshot>, after: &Snapshot) -> SnapshotDiff {
     }
     let mut changes = Vec::new();
     diff_server(before, after, &mut changes);
-    let compared = |method: &str| !skipped.iter().any(|s| s == method);
+    let compared = |method: &str| !skipped.iter().any(|skipped| skipped == method);
     if compared(list_method::TOOLS) {
         diff_tools(before, after, &mut changes);
     }

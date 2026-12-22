@@ -63,7 +63,7 @@ pub struct AppAssets;
 
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        if let Some((_, bytes)) = BRAND.iter().find(|(p, _)| *p == path) {
+        if let Some((_, bytes)) = BRAND.iter().find(|(name, _)| *name == path) {
             return Ok(Some(Cow::Borrowed(bytes)));
         }
         if let Some(bytes) = ExtraIcons.load(path)? {
@@ -78,8 +78,8 @@ impl AssetSource for AppAssets {
         paths.extend(
             BRAND
                 .iter()
-                .map(|(p, _)| *p)
-                .filter(|p| p.starts_with(path))
+                .map(|(name, _)| *name)
+                .filter(|name| name.starts_with(path))
                 .map(SharedString::from),
         );
         paths.sort();
@@ -108,6 +108,12 @@ mod tests {
         assert!(AppAssets.load("icons/search.svg").unwrap().is_some());
         // Unknown paths are either an error or `None`, never bytes.
         assert!(!matches!(AppAssets.load("icons/nope.svg"), Ok(Some(_))));
-        assert!(AppAssets.list("icons/").unwrap().iter().any(|p| p == MARK));
+        assert!(
+            AppAssets
+                .list("icons/")
+                .unwrap()
+                .iter()
+                .any(|name| name == MARK)
+        );
     }
 }

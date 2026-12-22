@@ -19,13 +19,13 @@ use crate::real_servers::{connector, http_mock};
 async fn an_agent_ends_its_session_and_the_server_behind_it() {
     let connector = fake();
     let closes = connector.closes.clone();
-    let h = start(vec![("fake", connector)]).await;
-    let response = h.post("fake", None, &initialize()).await;
+    let harness = start(vec![("fake", connector)]).await;
+    let response = harness.post("fake", None, &initialize()).await;
     let session = session_of(&response);
     messages(response).await;
-    assert_eq!(h.gateway.connections(), 1);
+    assert_eq!(harness.gateway.connections(), 1);
 
-    let ended = h
+    let ended = harness
         .request(reqwest::Method::DELETE, "fake")
         .header("mcp-session-id", &session)
         .send()
@@ -33,15 +33,19 @@ async fn an_agent_ends_its_session_and_the_server_behind_it() {
         .unwrap();
     assert_eq!(ended.status(), 204);
     assert_eq!(*closes.lock().unwrap(), 1, "the server was closed");
-    assert_eq!(h.gateway.connections(), 0);
+    assert_eq!(harness.gateway.connections(), 0);
     let ping = json!({"jsonrpc": "2.0", "id": 3, "method": "ping"});
-    assert_eq!(h.post("fake", Some(&session), &ping).await.status(), 404);
+    assert_eq!(
+        harness.post("fake", Some(&session), &ping).await.status(),
+        404
+    );
     assert!(
-        h.observer
+        harness
+            .observer
             .log()
             .contains(&"closed the agent ended the session".to_owned())
     );
-    h.gateway.stop().await;
+    harness.gateway.stop().await;
 }
 
 #[tokio::test]
@@ -56,26 +60,29 @@ async fn a_server_that_goes_away_ends_the_connection() {
             Ok(stdio_over_streams(reader, writer, None))
         }
     }
-    let h = start(vec![("gone", Arc::new(Exits))]).await;
-    let _ = h.post("gone", None, &initialize()).await;
-    wait_for("the connection to end", || h.gateway.connections() == 0).await;
-    h.gateway.stop().await;
+    let harness = start(vec![("gone", Arc::new(Exits))]).await;
+    let _ = harness.post("gone", None, &initialize()).await;
+    wait_for("the connection to end", || {
+        harness.gateway.connections() == 0
+    })
+    .await;
+    harness.gateway.stop().await;
 }
 
 #[tokio::test]
 async fn changing_the_servers_ends_the_connections_to_one_that_changed() {
-    let a = fake();
-    let h = start(vec![("a", a.clone()), ("b", fake())]).await;
+    let first = fake();
+    let harness = start(vec![("a", first.clone()), ("b", fake())]).await;
     let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
-    let on_a = session_of(&h.post("a", None, &initialize()).await);
-    let on_b = session_of(&h.post("b", None, &initialize()).await);
-    assert_eq!(h.gateway.connections(), 2);
+    let on_a = session_of(&harness.post("a", None, &initialize()).await);
+    let on_b = session_of(&harness.post("b", None, &initialize()).await);
+    assert_eq!(harness.gateway.connections(), 2);
 
     // `a` stays as it is, `b` is replaced, `c` is new.
     let servers = vec![
         RelayServer {
             namespace: "a".into(),
-            connector: a,
+            connector: first,
         },
         RelayServer {
             namespace: "b".into(),
@@ -86,38 +93,38 @@ async fn changing_the_servers_ends_the_connections_to_one_that_changed() {
             connector: fake(),
         },
     ];
-    h.gateway.set_servers(servers).await;
-    assert_eq!(h.post("a", Some(&on_a), &ping).await.status(), 200);
-    assert_eq!(h.post("b", Some(&on_b), &ping).await.status(), 404);
-    assert_eq!(h.post("c", None, &initialize()).await.status(), 200);
+    harness.gateway.set_servers(servers).await;
+    assert_eq!(harness.post("a", Some(&on_a), &ping).await.status(), 200);
+    assert_eq!(harness.post("b", Some(&on_b), &ping).await.status(), 404);
+    assert_eq!(harness.post("c", None, &initialize()).await.status(), 200);
 
-    h.gateway.set_servers(vec![]).await;
-    assert_eq!(h.post("a", Some(&on_a), &ping).await.status(), 404);
+    harness.gateway.set_servers(vec![]).await;
+    assert_eq!(harness.post("a", Some(&on_a), &ping).await.status(), 404);
     assert_eq!(
-        h.post("a", None, &initialize()).await.status(),
+        harness.post("a", None, &initialize()).await.status(),
         404,
         "no such path now"
     );
-    h.gateway.stop().await;
+    harness.gateway.stop().await;
 }
 
 #[tokio::test]
 async fn stopping_ends_every_connection() {
     let connector = fake();
     let closes = connector.closes.clone();
-    let h = start(vec![("fake", connector)]).await;
+    let harness = start(vec![("fake", connector)]).await;
     for _ in 0..3 {
-        h.post("fake", None, &initialize()).await;
+        harness.post("fake", None, &initialize()).await;
     }
-    assert_eq!(h.gateway.connections(), 3);
-    let observer = h.observer.clone();
-    h.gateway.stop().await;
+    assert_eq!(harness.gateway.connections(), 3);
+    let observer = harness.observer.clone();
+    harness.gateway.stop().await;
     assert_eq!(*closes.lock().unwrap(), 3);
     assert_eq!(
         observer
             .log()
             .iter()
-            .filter(|l| l.starts_with("closed"))
+            .filter(|line| line.starts_with("closed"))
             .count(),
         3
     );
@@ -125,24 +132,30 @@ async fn stopping_ends_every_connection() {
 
 #[tokio::test]
 async fn one_server_takes_only_so_many_agents() {
-    let h = start(vec![("fake", fake())]).await;
+    let harness = start(vec![("fake", fake())]).await;
     for _ in 0..16 {
-        assert_eq!(h.post("fake", None, &initialize()).await.status(), 200);
+        assert_eq!(
+            harness.post("fake", None, &initialize()).await.status(),
+            200
+        );
     }
-    assert_eq!(h.post("fake", None, &initialize()).await.status(), 429);
-    h.gateway.stop().await;
+    assert_eq!(
+        harness.post("fake", None, &initialize()).await.status(),
+        429
+    );
+    harness.gateway.stop().await;
 }
 
 #[tokio::test]
 async fn a_message_that_does_not_start_a_connection_makes_none() {
-    let h = start(vec![("fake", fake())]).await;
+    let harness = start(vec![("fake", fake())]).await;
     let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {}});
-    assert_eq!(h.post("fake", None, &call).await.status(), 400);
+    assert_eq!(harness.post("fake", None, &call).await.status(), 400);
     let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
-    assert_eq!(h.post("fake", None, &note).await.status(), 400);
-    assert_eq!(h.gateway.connections(), 0);
-    assert!(h.observer.log().is_empty(), "nothing was opened");
-    h.gateway.stop().await;
+    assert_eq!(harness.post("fake", None, &note).await.status(), 400);
+    assert_eq!(harness.gateway.connections(), 0);
+    assert!(harness.observer.log().is_empty(), "nothing was opened");
+    harness.gateway.stop().await;
 }
 
 #[tokio::test]
@@ -152,29 +165,35 @@ async fn a_request_the_agent_gave_up_on_does_not_keep_its_connection() {
         sweep: Duration::from_millis(50),
         ..Limits::default()
     };
-    let h = start_with(vec![("fake", fake())], limits).await;
-    let response = h.post("fake", None, &initialize()).await;
+    let harness = start_with(vec![("fake", fake())], limits).await;
+    let response = harness.post("fake", None, &initialize()).await;
     let session = session_of(&response);
     messages(response).await;
     // A request the server never answers, whose stream the agent drops.
     let hang = json!({"jsonrpc": "2.0", "id": 9, "method": "hang_up"});
-    let abandoned = h.post("fake", Some(&session), &hang).await;
-    assert_eq!(h.gateway.connections(), 1);
+    let abandoned = harness.post("fake", Some(&session), &hang).await;
+    assert_eq!(harness.gateway.connections(), 1);
     drop(abandoned);
-    wait_for("the sweep to end it", || h.gateway.connections() == 0).await;
-    assert!(h.observer.log().iter().any(|l| l.contains("idle")));
-    h.gateway.stop().await;
+    wait_for("the sweep to end it", || harness.gateway.connections() == 0).await;
+    assert!(
+        harness
+            .observer
+            .log()
+            .iter()
+            .any(|line| line.contains("idle"))
+    );
+    harness.gateway.stop().await;
 }
 
 #[tokio::test]
 async fn stopping_frees_the_port_for_the_next_start_at_once() {
     let server = http_mock(HttpAuth::None).await;
-    let h = start(vec![("web", connector(&server.url, Arc::new(NoAuth)))]).await;
-    let response = h.post("web", None, &initialize()).await;
+    let harness = start(vec![("web", connector(&server.url, Arc::new(NoAuth)))]).await;
+    let response = harness.post("web", None, &initialize()).await;
     messages(response).await;
-    assert_eq!(h.gateway.connections(), 1);
-    let port = h.gateway.addr().port();
-    h.gateway.stop().await;
+    assert_eq!(harness.gateway.connections(), 1);
+    let port = harness.gateway.addr().port();
+    harness.gateway.stop().await;
     let again = Gateway::start(port, TOKEN.into(), vec![], Arc::new(mcp_gateway::Silent))
         .await
         .expect("the port is free after stop");
@@ -197,12 +216,16 @@ async fn agents_that_arrive_together_cannot_pass_the_cap() {
         connections: 4,
         ..Limits::default()
     };
-    let h = Arc::new(start_with(vec![("slow", Arc::new(Slow(fake())))], limits).await);
+    let harness = Arc::new(start_with(vec![("slow", Arc::new(Slow(fake())))], limits).await);
     let mut tasks = Vec::new();
     for _ in 0..12 {
-        let h = h.clone();
+        let harness = harness.clone();
         tasks.push(tokio::spawn(async move {
-            h.post("slow", None, &initialize()).await.status().as_u16()
+            harness
+                .post("slow", None, &initialize())
+                .await
+                .status()
+                .as_u16()
         }));
     }
     let mut statuses = Vec::new();
@@ -210,15 +233,15 @@ async fn agents_that_arrive_together_cannot_pass_the_cap() {
         statuses.push(task.await.unwrap());
     }
     assert_eq!(
-        statuses.iter().filter(|s| **s == 200).count(),
+        statuses.iter().filter(|status| **status == 200).count(),
         4,
         "{statuses:?}"
     );
     assert_eq!(
-        statuses.iter().filter(|s| **s == 429).count(),
+        statuses.iter().filter(|status| **status == 429).count(),
         8,
         "{statuses:?}"
     );
-    assert_eq!(h.gateway.connections(), 4);
-    h.gateway.stop().await;
+    assert_eq!(harness.gateway.connections(), 4);
+    harness.gateway.stop().await;
 }

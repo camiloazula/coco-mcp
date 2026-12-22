@@ -109,7 +109,7 @@ impl AddServerForm {
     pub fn focus_fix(&self, window: &mut Window, cx: &mut Context<Self>) {
         let refused = self
             .edited(cx)
-            .is_some_and(|ix| self.state.read(cx).servers[ix].unauthorized);
+            .is_some_and(|index| self.state.read(cx).servers[index].unauthorized);
         if refused && !self.is_stdio && self.http.auth == AuthKind::Bearer {
             self.http
                 .token
@@ -123,9 +123,9 @@ impl AddServerForm {
     /// The server whose failed connect this form writes under its fields
     /// now; `None` while it shows its own error instead, or no failure.
     pub fn failure_shown(&self, cx: &App) -> Option<usize> {
-        let ix = self.edited(cx)?;
-        let failed = matches!(self.state.read(cx).servers[ix].status, Status::Error(_));
-        (failed && self.save.error.is_none()).then_some(ix)
+        let index = self.edited(cx)?;
+        let failed = matches!(self.state.read(cx).servers[index].status, Status::Error(_));
+        (failed && self.save.error.is_none()).then_some(index)
     }
 
     /// Returns a row of the form: its label, and the control beside it.
@@ -136,7 +136,7 @@ impl AddServerForm {
         top: bool,
         control: impl IntoElement,
     ) -> Div {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         h_flex()
             .gap(px(16.))
             .when(top, Styled::items_start)
@@ -144,9 +144,9 @@ impl AddServerForm {
                 div()
                     .w(px(140.))
                     .flex_none()
-                    .when(top, |el| el.pt(px(6.)))
+                    .when(top, |element| element.pt(px(6.)))
                     .text_size(px(12.))
-                    .text_color(t.muted)
+                    .text_color(theme.muted)
                     .child(label),
             )
             .child(div().flex_1().min_w_0().child(control))

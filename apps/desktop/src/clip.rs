@@ -48,7 +48,8 @@ impl Global for Copied {}
 
 /// The confirmation the status bar should show, if any.
 pub fn note(cx: &App) -> Option<SharedString> {
-    cx.try_global::<Copied>().and_then(|c| c.note.clone())
+    cx.try_global::<Copied>()
+        .and_then(|copied| copied.note.clone())
 }
 
 /// Put `text` on the clipboard and confirm it in the status bar.
@@ -63,7 +64,7 @@ pub fn copy(text: impl Into<String>, what: impl std::fmt::Display, cx: &mut App)
 pub fn save(suggested_name: impl Into<String>, contents: Vec<u8>, cx: &mut App) {
     let suggested_name = suggested_name.into();
     let directory = directories::UserDirs::new()
-        .and_then(|d| d.document_dir().map(std::path::Path::to_path_buf))
+        .and_then(|directories| directories.document_dir().map(std::path::Path::to_path_buf))
         .unwrap_or_else(|| PathBuf::from("."));
     let path = cx.prompt_for_new_path(&directory, Some(&suggested_name));
     cx.spawn(async move |cx| {
@@ -83,7 +84,7 @@ pub fn save(suggested_name: impl Into<String>, contents: Vec<u8>, cx: &mut App) 
                     .unwrap_or_default();
                 announce(format!("Saved {name} · {}", size_label(bytes)), cx);
             }
-            Err(e) => announce(format!("Save failed: {e}"), cx),
+            Err(error) => announce(format!("Save failed: {error}"), cx),
         });
     })
     .detach();
@@ -98,17 +99,17 @@ pub fn icon_button(
     icon: IconName,
     caption: impl Into<SharedString>,
 ) -> Stateful<Div> {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let caption = caption.into();
     div()
         .id(id)
         .flex_none()
         .p(px(2.))
-        .text_color(t.muted)
-        .hover(|s| s.text_color(t.fg))
+        .text_color(theme.muted)
+        .hover(|style| style.text_color(theme.fg))
         .cursor_pointer()
         .tooltip(move |window, cx| Tooltip::new(caption.clone()).build(window, cx))
-        .child(Icon::new(icon).with_size(px(12.)).text_color(t.muted))
+        .child(Icon::new(icon).with_size(px(12.)).text_color(theme.muted))
 }
 
 /// A button that copies `text`. `what` names it in the confirmation. The
@@ -204,7 +205,7 @@ pub fn open_menu(entries: Vec<MenuEntry>, position: Point<Pixels>, cx: &mut App)
 pub fn close_menu(cx: &mut App) {
     if cx
         .try_global::<CopyMenu>()
-        .is_some_and(|m| !m.entries.is_empty())
+        .is_some_and(|menu| !menu.entries.is_empty())
     {
         cx.set_global(CopyMenu::default());
         cx.refresh_windows();
@@ -225,7 +226,8 @@ pub fn announce_nothing(reason: impl Into<SharedString>, cx: &mut App) {
 
 /// The folder the note in the status bar is about, and the page in it.
 pub fn written(cx: &App) -> Option<(PathBuf, Option<PathBuf>)> {
-    cx.try_global::<Copied>().and_then(|c| c.written.clone())
+    cx.try_global::<Copied>()
+        .and_then(|copied| copied.written.clone())
 }
 
 /// Say `note` in the status bar for a few seconds.
@@ -266,7 +268,7 @@ fn announce_for(
         cx.update(|cx| {
             if cx
                 .try_global::<Copied>()
-                .is_some_and(|c| c.generation == generation)
+                .is_some_and(|copied| copied.generation == generation)
             {
                 let state = cx.global_mut::<Copied>();
                 state.note = None;

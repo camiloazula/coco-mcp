@@ -90,7 +90,7 @@ struct Entries {
 
 impl Entries {
     fn entry(&self, key: &str) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(&self.service, key).map_err(|e| e.to_string())
+        keyring::Entry::new(&self.service, key).map_err(|error| error.to_string())
     }
 }
 
@@ -99,20 +99,20 @@ impl SecretStore for Entries {
         match self.entry(key)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(e.to_string()),
+            Err(error) => Err(error.to_string()),
         }
     }
 
     fn set(&self, key: &str, value: &str) -> Result<(), String> {
         self.entry(key)?
             .set_password(value)
-            .map_err(|e| e.to_string())
+            .map_err(|error| error.to_string())
     }
 
     fn delete(&self, key: &str) -> Result<(), String> {
         match self.entry(key)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(e.to_string()),
+            Err(error) => Err(error.to_string()),
         }
     }
 }
@@ -131,7 +131,7 @@ impl MemoryStore {
 
     /// Number of stored secrets (tests).
     pub fn len(&self) -> usize {
-        self.map.lock().map_or(0, |m| m.len())
+        self.map.lock().map_or(0, |map| map.len())
     }
 
     /// Whether the store is empty.
@@ -145,7 +145,7 @@ impl SecretStore for MemoryStore {
         Ok(self
             .map
             .lock()
-            .map_err(|e| e.to_string())?
+            .map_err(|error| error.to_string())?
             .get(key)
             .cloned())
     }
@@ -153,13 +153,16 @@ impl SecretStore for MemoryStore {
     fn set(&self, key: &str, value: &str) -> Result<(), String> {
         self.map
             .lock()
-            .map_err(|e| e.to_string())?
+            .map_err(|error| error.to_string())?
             .insert(key.to_owned(), value.to_owned());
         Ok(())
     }
 
     fn delete(&self, key: &str) -> Result<(), String> {
-        self.map.lock().map_err(|e| e.to_string())?.remove(key);
+        self.map
+            .lock()
+            .map_err(|error| error.to_string())?
+            .remove(key);
         Ok(())
     }
 }

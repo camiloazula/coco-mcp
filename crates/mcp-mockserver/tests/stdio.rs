@@ -32,10 +32,10 @@ async fn spawn_snapshot_and_call() {
     assert_eq!(outcome.content[0]["text"], "over stdio");
     assert!(outcome.elapsed < Duration::from_secs(5));
 
-    let b = Session::connect(spec("v2"), SessionOptions::default())
+    let session = Session::connect(spec("v2"), SessionOptions::default())
         .await
         .unwrap();
-    let snap_b = b.snapshot().await.unwrap();
+    let snap_b = session.snapshot().await.unwrap();
     assert!(snap_b.tool("echo").is_none());
     assert!(snap_b.tool("multiply").is_some());
     assert_ne!(snap.digest(), snap_b.digest());
@@ -73,7 +73,7 @@ async fn the_binary_serves_both_eras() {
     ] {
         let session = Session::connect(with(flag), options(mode))
             .await
-            .unwrap_or_else(|e| panic!("{flag:?} {mode:?}: {e}"));
+            .unwrap_or_else(|error| panic!("{flag:?} {mode:?}: {error}"));
         assert_eq!(session.era(), era, "{flag:?} {mode:?}");
         let echo = session
             .call_tool("echo", json!({"text": "either era"}))
@@ -350,7 +350,7 @@ async fn stderr_lines_arrive_and_exit_ends_the_session() {
         .await;
     assert_eq!(ended, Ok(true), "the session ends with the process");
     assert!(
-        lines.iter().any(|l| l == "first") && lines.iter().any(|l| l == "second"),
+        lines.iter().any(|line| line == "first") && lines.iter().any(|line| line == "second"),
         "{lines:?}"
     );
 }

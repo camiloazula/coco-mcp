@@ -37,7 +37,7 @@ pub struct Tokens {
     /// JSON string values.
     pub str: Hsla,
     /// JSON numbers.
-    pub num: Hsla,
+    pub number: Hsla,
     /// Error dot and error text.
     pub err: Hsla,
     /// Whether this is the dark set.
@@ -59,7 +59,7 @@ impl Tokens {
             hover: rgba(0xffffff08).into(),
             sel: rgba(0xffffff0d).into(),
             str: rgb(0xa9c9c9).into(),
-            num: rgb(0xcfd2d6).into(),
+            number: rgb(0xcfd2d6).into(),
             err: rgb(0xc66a5e).into(),
             dark: true,
         }
@@ -79,7 +79,7 @@ impl Tokens {
             hover: rgba(0x00000008).into(),
             sel: rgba(0x0000000d).into(),
             str: rgb(0x2f7d7d).into(),
-            num: rgb(0x3a3b3f).into(),
+            number: rgb(0x3a3b3f).into(),
             err: rgb(0xb5533f).into(),
             dark: false,
         }
@@ -99,32 +99,37 @@ pub fn mono(cx: &App) -> SharedString {
 }
 
 fn hex(color: Hsla) -> String {
-    let Rgba { r, g, b, a } = color.to_rgb();
+    let Rgba {
+        r: red,
+        g: green,
+        b: blue,
+        a: alpha,
+    } = color.to_rgb();
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "a channel is between 0 and 1"
     )]
-    let byte = |v: f32| (v * 255.0).round() as u8;
-    if a >= 0.999 {
-        format!("#{:02x}{:02x}{:02x}", byte(r), byte(g), byte(b))
+    let byte = |channel: f32| (channel * 255.0).round() as u8;
+    if alpha >= 0.999 {
+        format!("#{:02x}{:02x}{:02x}", byte(red), byte(green), byte(blue))
     } else {
         format!(
             "#{:02x}{:02x}{:02x}{:02x}",
-            byte(r),
-            byte(g),
-            byte(b),
-            byte(a)
+            byte(red),
+            byte(green),
+            byte(blue),
+            byte(alpha)
         )
     }
 }
 
 /// gpui-kit theme JSON for one token set. Text selection colour is the
 /// design's `rgba(90,200,200,.3)`.
-fn theme_config(name: &str, t: &Tokens, font: &str, mono: &str) -> serde_json::Value {
+fn theme_config(name: &str, theme: &Tokens, font: &str, mono: &str) -> serde_json::Value {
     json!({
         "name": name,
-        "mode": if t.dark { "dark" } else { "light" },
+        "mode": if theme.dark { "dark" } else { "light" },
         "font.size": 13,
         "font.family": font,
         "mono_font.family": mono,
@@ -133,66 +138,66 @@ fn theme_config(name: &str, t: &Tokens, font: &str, mono: &str) -> serde_json::V
         "radius.lg": 3,
         "shadow": false,
         "colors": {
-            "background": hex(t.bg),
-            "foreground": hex(t.fg),
-            "border": hex(t.hair),
-            "input.border": hex(t.hair),
-            "ring": hex(t.accent),
-            "caret": hex(t.fg),
+            "background": hex(theme.bg),
+            "foreground": hex(theme.fg),
+            "border": hex(theme.hair),
+            "input.border": hex(theme.hair),
+            "ring": hex(theme.accent),
+            "caret": hex(theme.fg),
             "selection.background": "#5ac8c84d",
-            "muted.background": hex(t.sunk),
-            "muted.foreground": hex(t.muted),
-            "accent.background": hex(t.sel),
-            "accent.foreground": hex(t.fg),
-            "primary.background": hex(t.accent),
-            "primary.foreground": hex(t.on_accent),
-            "primary.hover.background": hex(t.accent),
-            "primary.active.background": hex(t.accent),
-            "secondary.background": hex(t.field),
-            "secondary.foreground": hex(t.fg),
-            "secondary.hover.background": hex(t.field),
-            "secondary.active.background": hex(t.field),
-            "button.background": hex(t.field),
-            "button.foreground": hex(t.fg),
-            "button.hover.background": hex(t.field),
-            "button.active.background": hex(t.field),
-            "sidebar.background": hex(t.sunk),
-            "sidebar.foreground": hex(t.fg),
-            "sidebar.border": hex(t.hair),
-            "sidebar.accent.background": hex(t.sel),
-            "sidebar.accent.foreground": hex(t.fg),
-            "sidebar.primary.background": hex(t.accent),
-            "sidebar.primary.foreground": hex(t.on_accent),
-            "title_bar.background": hex(t.sunk),
-            "title_bar.border": hex(t.hair),
-            "status_bar.background": hex(t.sunk),
-            "status_bar.border": hex(t.hair),
-            "list.background": hex(t.bg),
-            "list.hover.background": hex(t.hover),
-            "list.active.background": hex(t.sel),
-            "list.active.border": hex(t.accent),
-            "list.head.background": hex(t.sunk),
-            "popover.background": hex(t.sunk),
-            "popover.foreground": hex(t.fg),
-            "tab_bar.background": hex(t.sunk),
+            "muted.background": hex(theme.sunk),
+            "muted.foreground": hex(theme.muted),
+            "accent.background": hex(theme.sel),
+            "accent.foreground": hex(theme.fg),
+            "primary.background": hex(theme.accent),
+            "primary.foreground": hex(theme.on_accent),
+            "primary.hover.background": hex(theme.accent),
+            "primary.active.background": hex(theme.accent),
+            "secondary.background": hex(theme.field),
+            "secondary.foreground": hex(theme.fg),
+            "secondary.hover.background": hex(theme.field),
+            "secondary.active.background": hex(theme.field),
+            "button.background": hex(theme.field),
+            "button.foreground": hex(theme.fg),
+            "button.hover.background": hex(theme.field),
+            "button.active.background": hex(theme.field),
+            "sidebar.background": hex(theme.sunk),
+            "sidebar.foreground": hex(theme.fg),
+            "sidebar.border": hex(theme.hair),
+            "sidebar.accent.background": hex(theme.sel),
+            "sidebar.accent.foreground": hex(theme.fg),
+            "sidebar.primary.background": hex(theme.accent),
+            "sidebar.primary.foreground": hex(theme.on_accent),
+            "title_bar.background": hex(theme.sunk),
+            "title_bar.border": hex(theme.hair),
+            "status_bar.background": hex(theme.sunk),
+            "status_bar.border": hex(theme.hair),
+            "list.background": hex(theme.bg),
+            "list.hover.background": hex(theme.hover),
+            "list.active.background": hex(theme.sel),
+            "list.active.border": hex(theme.accent),
+            "list.head.background": hex(theme.sunk),
+            "popover.background": hex(theme.sunk),
+            "popover.foreground": hex(theme.fg),
+            "tab_bar.background": hex(theme.sunk),
             "tab.background": "#00000000",
-            "tab.foreground": hex(t.muted),
-            "tab.active.background": hex(t.bg),
-            "tab.active.foreground": hex(t.fg),
-            "danger.background": hex(t.err),
-            "danger.foreground": hex(t.on_accent),
-            "link": hex(t.accent),
+            "tab.foreground": hex(theme.muted),
+            "tab.active.background": hex(theme.bg),
+            "tab.active.foreground": hex(theme.fg),
+            "danger.background": hex(theme.err),
+            "danger.foreground": hex(theme.on_accent),
+            "link": hex(theme.accent),
             "scrollbar.background": "#00000000",
-            "scrollbar.thumb.background": hex(t.hair),
-            "scrollbar.thumb.hover.background": hex(t.muted),
-            "switch.background": hex(t.hair),
-            "skeleton.background": hex(t.field),
-            "table.background": hex(t.bg),
-            "table.head.background": hex(t.sunk),
-            "table.active.background": hex(t.sel),
-            "table.hover.background": hex(t.hover),
-            "table.row.border": hex(t.hair),
-            "window.border": hex(t.hair),
+            "scrollbar.thumb.background": hex(theme.hair),
+            "scrollbar.thumb.hover.background": hex(theme.muted),
+            "switch.background": hex(theme.hair),
+            "skeleton.background": hex(theme.field),
+            "table.background": hex(theme.bg),
+            "table.head.background": hex(theme.sunk),
+            "table.active.background": hex(theme.sel),
+            "table.hover.background": hex(theme.hover),
+            "table.row.border": hex(theme.hair),
+            "window.border": hex(theme.hair),
         },
         // The raw JSON editor's colours, the same the JSON trees use: keys
         // in the foreground, strings and numbers in their tokens, and the
@@ -200,21 +205,21 @@ fn theme_config(name: &str, t: &Tokens, font: &str, mono: &str) -> serde_json::V
         // editor falls back to gpui-component's own palette, which is
         // built for a white page.
         "highlight": {
-            "editor.foreground": hex(t.fg),
-            "editor.background": hex(t.field),
-            "editor.active_line.background": hex(t.hover),
-            "editor.line_number": hex(t.muted),
-            "editor.active_line_number": hex(t.fg),
-            "editor.invisible": hex(t.hair),
+            "editor.foreground": hex(theme.fg),
+            "editor.background": hex(theme.field),
+            "editor.active_line.background": hex(theme.hover),
+            "editor.line_number": hex(theme.muted),
+            "editor.active_line_number": hex(theme.fg),
+            "editor.invisible": hex(theme.hair),
             "syntax": {
-                "property": { "color": hex(t.fg) },
-                "string": { "color": hex(t.str) },
-                "string.escape": { "color": hex(t.str) },
-                "number": { "color": hex(t.num) },
-                "boolean": { "color": hex(t.num) },
-                "constant": { "color": hex(t.muted) },
-                "punctuation": { "color": hex(t.muted) },
-                "comment": { "color": hex(t.muted) },
+                "property": { "color": hex(theme.fg) },
+                "string": { "color": hex(theme.str) },
+                "string.escape": { "color": hex(theme.str) },
+                "number": { "color": hex(theme.number) },
+                "boolean": { "color": hex(theme.number) },
+                "constant": { "color": hex(theme.muted) },
+                "punctuation": { "color": hex(theme.muted) },
+                "comment": { "color": hex(theme.muted) },
             }
         }
     })
@@ -240,17 +245,19 @@ const MONO_FONTS: &[&str] = &[MONO_FONT, "DejaVu Sans Mono", "Liberation Mono"];
 fn first_installed(candidates: &[&str], installed: &[String]) -> Option<String> {
     candidates
         .iter()
-        .find(|c| installed.iter().any(|i| i == *c))
-        .map(|c| (*c).to_owned())
+        .find(|family| installed.iter().any(|i| i == *family))
+        .map(|family| (*family).to_owned())
 }
 
 /// Register both token sets with gpui-kit and activate the dark one.
 pub fn install(cx: &mut App) -> anyhow::Result<()> {
-    if let Err(e) = cx
-        .text_system()
-        .add_fonts(BUNDLED_FONTS.iter().map(|b| Cow::Borrowed(*b)).collect())
-    {
-        tracing::warn!("bundled fonts not registered: {e}");
+    if let Err(error) = cx.text_system().add_fonts(
+        BUNDLED_FONTS
+            .iter()
+            .map(|font| Cow::Borrowed(*font))
+            .collect(),
+    ) {
+        tracing::warn!("bundled fonts not registered: {error}");
     }
     let installed = cx.text_system().all_font_names();
     let font = first_installed(UI_FONTS, &installed).unwrap_or_else(|| UI_FONT.into());
@@ -326,14 +333,14 @@ mod tests {
 
     #[test]
     fn both_themes_colour_the_editor_like_the_json_trees() {
-        for t in [Tokens::dark(), Tokens::light()] {
-            let config = theme_config("t", &t, "Inter", "Geist Mono");
+        for theme in [Tokens::dark(), Tokens::light()] {
+            let config = theme_config("t", &theme, "Inter", "Geist Mono");
             let syntax = &config["highlight"]["syntax"];
-            assert_eq!(config["highlight"]["editor.foreground"], hex(t.fg));
-            assert_eq!(syntax["property"]["color"], hex(t.fg));
-            assert_eq!(syntax["string"]["color"], hex(t.str));
-            assert_eq!(syntax["number"]["color"], hex(t.num));
-            assert_eq!(syntax["punctuation"]["color"], hex(t.muted));
+            assert_eq!(config["highlight"]["editor.foreground"], hex(theme.fg));
+            assert_eq!(syntax["property"]["color"], hex(theme.fg));
+            assert_eq!(syntax["string"]["color"], hex(theme.str));
+            assert_eq!(syntax["number"]["color"], hex(theme.number));
+            assert_eq!(syntax["punctuation"]["color"], hex(theme.muted));
         }
     }
 
@@ -365,7 +372,9 @@ mod tests {
         }
         assert_eq!(BUNDLED_FONTS.len(), 4);
         assert!(
-            BUNDLED_FONTS.iter().all(|f| f.starts_with(b"\0\x01\0\0")),
+            BUNDLED_FONTS
+                .iter()
+                .all(|font| font.starts_with(b"\0\x01\0\0")),
             "TrueType"
         );
     }

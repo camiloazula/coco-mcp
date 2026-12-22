@@ -6,7 +6,7 @@ use serde_json::json;
 fn kinds(plan: &Plan) -> Vec<(u16, Kind, bool)> {
     plan.lines
         .iter()
-        .map(|l| (l.indent, l.kind, l.last))
+        .map(|line| (line.indent, line.kind, line.last))
         .collect()
 }
 

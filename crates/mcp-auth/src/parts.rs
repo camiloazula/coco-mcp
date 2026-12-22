@@ -108,17 +108,17 @@ pub(crate) fn set(
             .enumerate()
             .try_for_each(|(index, piece)| entries.set(&parts.entry(key, index), piece))
             .and_then(|()| entries.set(key, &parts.header()));
-        if let Err(e) = written {
+        if let Err(error) = written {
             // The header still names the old parts, if any: drop the new.
             let _ = parts.remove(entries, key);
-            return Err(e);
+            return Err(error);
         }
     }
     // The value is stored; a part left behind is only clutter.
     if let Some(old) = replaced
-        && let Err(e) = old.remove(entries, key)
+        && let Err(error) = old.remove(entries, key)
     {
-        tracing::warn!("parts of the replaced keyring entry `{key}` were not removed: {e}");
+        tracing::warn!("parts of the replaced keyring entry `{key}` were not removed: {error}");
     }
     Ok(())
 }
@@ -137,12 +137,12 @@ pub(crate) fn delete(entries: &dyn SecretStore, key: &str) -> Result<(), String>
 fn split(value: &str, limit: usize) -> Vec<&str> {
     let mut pieces = Vec::new();
     let (mut start, mut units) = (0, 0);
-    for (at, c) in value.char_indices() {
-        if units + c.len_utf16() > limit {
+    for (at, character) in value.char_indices() {
+        if units + character.len_utf16() > limit {
             pieces.push(&value[start..at]);
             (start, units) = (at, 0);
         }
-        units += c.len_utf16();
+        units += character.len_utf16();
     }
     pieces.push(&value[start..]);
     pieces

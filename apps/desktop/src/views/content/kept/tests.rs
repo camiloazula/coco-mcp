@@ -111,7 +111,7 @@ fn invalid_base64_is_reported() {
     assert!(
         contents
             .as_ref()
-            .is_err_and(|e| e.starts_with("invalid base64"))
+            .is_err_and(|error| error.starts_with("invalid base64"))
     );
 }
 

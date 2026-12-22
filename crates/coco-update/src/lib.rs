@@ -28,7 +28,7 @@ mod state;
 
 use std::time::Duration;
 
-pub use channel::{Channel, Manager, Scope};
+pub use channel::{Channel, PackageManager, Scope};
 pub use check::{Error, check, client};
 pub use state::{Notice, Release, State};
 

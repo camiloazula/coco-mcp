@@ -21,19 +21,25 @@ use crate::views::json::{Fit, json_tree_rc};
 use crate::views::{Workspace, fold_icon, mono, tree_section};
 
 /// The banner for the selected server, when its last connect found changes.
-pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
-    let t = *tokens(cx);
-    let state = ws.state.read(cx);
+pub(crate) fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
+    let theme = *tokens(cx);
+    let state = workspace.state.read(cx);
     let diff = state.visible_diff()?.clone();
-    let expanded = state.server().is_some_and(|s| s.banner.is_expanded);
+    let expanded = state
+        .server()
+        .is_some_and(|server| server.banner.is_expanded);
     let server_name = state
         .server()
-        .map(|s| s.record.name.clone())
+        .map(|server| server.record.name.clone())
         .unwrap_or_default();
-    let summary_color = if diff.has_breaking() { t.err } else { t.accent };
+    let summary_color = if diff.has_breaking() {
+        theme.err
+    } else {
+        theme.accent
+    };
     let title = state
         .server()
-        .and_then(|s| s.banner.baseline.clone())
+        .and_then(|server| server.banner.baseline.clone())
         .map_or_else(
             || "Changed since last snapshot".to_owned(),
             |baseline| format!("Compared with {baseline}"),
@@ -44,10 +50,10 @@ pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyE
         .flex_none()
         .px(px(24.))
         .gap(px(12.))
-        .bg(t.sunk)
+        .bg(theme.sunk)
         .border_b_1()
-        .border_color(t.hair)
-        .child(div().text_size(px(12.)).text_color(t.fg).child(title))
+        .border_color(theme.hair)
+        .child(div().text_size(px(12.)).text_color(theme.fg).child(title))
         .child(mono(cx, 11., diff.summary()).text_color(summary_color))
         .child(div().flex_1())
         // The change list is what goes into a changelog or a pull request,
@@ -63,8 +69,8 @@ pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyE
             div()
                 .id("diff-details")
                 .text_size(px(12.))
-                .text_color(t.muted)
-                .hover(|s| s.text_color(t.fg))
+                .text_color(theme.muted)
+                .hover(|style| style.text_color(theme.fg))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.state
@@ -77,8 +83,8 @@ pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyE
             div()
                 .id("diff-dismiss")
                 .text_size(px(13.))
-                .text_color(t.muted)
-                .hover(|s| s.text_color(t.fg))
+                .text_color(theme.muted)
+                .hover(|style| style.text_color(theme.fg))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.state.update(cx, crate::state::AppState::dismiss_diff);
@@ -93,15 +99,15 @@ pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyE
             .flex_none()
             .max_h(px(220.))
             .overflow_y_scroll()
-            .bg(t.sunk)
+            .bg(theme.sunk)
             .border_b_1()
-            .border_color(t.hair)
+            .border_color(theme.hair)
             .py(px(4.))
             .children(
                 diff.changes()
                     .iter()
                     .enumerate()
-                    .map(|(i, c)| change_row(ws, i, c, cx)),
+                    .map(|(i, change)| change_row(workspace, i, change, cx)),
             )
     });
 
@@ -126,16 +132,16 @@ fn change_key(change: &Change) -> String {
 }
 
 pub(crate) fn change_row(
-    ws: &Workspace,
+    workspace: &Workspace,
     index: usize,
     change: &Change,
     cx: &Context<Workspace>,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let color = match change.severity {
-        Severity::Breaking => t.err,
-        Severity::Compatible => t.accent,
-        Severity::Cosmetic => t.muted,
+        Severity::Breaking => theme.err,
+        Severity::Compatible => theme.accent,
+        Severity::Cosmetic => theme.muted,
     };
     let kind = match change.kind {
         ItemKind::Server => "Server",
@@ -148,7 +154,7 @@ pub(crate) fn change_row(
     // alignment with an empty slot.
     let key = change_key(change);
     let expandable = change.before.is_some() || change.after.is_some();
-    let open = expandable && ws.expanded_change.as_deref() == Some(key.as_str());
+    let open = expandable && workspace.expanded_change.as_deref() == Some(key.as_str());
     let line = h_flex()
         .h(px(24.))
         .px(px(24.))
@@ -175,11 +181,11 @@ pub(crate) fn change_row(
                 },
             )
             .flex_none()
-            .text_color(t.fg)
+            .text_color(theme.fg)
             .font_weight(FontWeight::MEDIUM),
         )
-        .when(!change.path.is_empty(), |el| {
-            el.child(mono(cx, 11., change.path.clone()).text_color(t.muted))
+        .when(!change.path.is_empty(), |element| {
+            element.child(mono(cx, 11., change.path.clone()).text_color(theme.muted))
         })
         .child(
             div()
@@ -189,7 +195,7 @@ pub(crate) fn change_row(
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .text_size(px(12.))
-                .text_color(t.muted)
+                .text_color(theme.muted)
                 .child(crate::views::capitalized(&change.summary)),
         );
 
@@ -202,7 +208,7 @@ pub(crate) fn change_row(
     let line = line
         .id(("diff-row", index))
         .cursor_pointer()
-        .hover(|s| s.bg(t.hover))
+        .hover(|style| style.bg(theme.hover))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.expanded_change = (this.expanded_change.as_deref() != Some(clicked.as_str()))
                 .then(|| clicked.clone());
@@ -212,17 +218,17 @@ pub(crate) fn change_row(
     if !open {
         return line.into_any_element();
     }
-    let toggle = ws.collapse_toggle(cx);
-    let folds = ws.folds(&toggle);
-    let value = |label: &'static str, v: &Option<Value>, prefix: String| {
-        v.as_ref().map(|v| {
-            let v = Rc::new(v.clone());
-            let body = json_tree_rc(v.clone(), &folds, &prefix, Fit::Rows, cx);
+    let toggle = workspace.collapse_toggle(cx);
+    let folds = workspace.folds(&toggle);
+    let value = |label: &'static str, capability: &Option<Value>, prefix: String| {
+        capability.as_ref().map(|value| {
+            let value = Rc::new(value.clone());
+            let body = json_tree_rc(value.clone(), &folds, &prefix, Fit::Rows, cx);
             tree_section(
                 cx,
                 label,
                 SharedString::from(format!("{prefix}-copy")),
-                v,
+                value,
                 body,
             )
         })

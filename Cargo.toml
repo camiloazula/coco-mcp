@@ -117,8 +117,9 @@ redundant_clone = "warn"
 # The code standard (GUIDELINES.md, "Code standard"), each rule a lint.
 # Several are in `pedantic` already; they are named so the standard reads
 # in one place. Thresholds are in clippy.toml.
-disallowed_names = "allow"           # until step 15
-many_single_char_names = "allow"     # until step 15
+disallowed_names = "warn"
+min_ident_chars = "warn"
+many_single_char_names = "warn"
 wildcard_imports = "warn"
 too_many_lines = "warn"
 too_many_arguments = "warn"

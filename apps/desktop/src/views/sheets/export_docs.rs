@@ -140,13 +140,13 @@ impl Focusable for ExportDocs {
 
 impl Render for ExportDocs {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         let close = div()
             .id("close-export-docs")
             .p(px(4.))
             .rounded(px(3.))
-            .text_color(t.muted)
-            .hover(move |s| s.text_color(t.fg).bg(t.hover))
+            .text_color(theme.muted)
+            .hover(move |style| style.text_color(theme.fg).bg(theme.hover))
             .cursor_pointer()
             .tooltip(|window, cx| Tooltip::new("Close  Esc").build(window, cx))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(DismissEvent)))
@@ -181,10 +181,10 @@ impl Render for ExportDocs {
             .size_full()
             .max_w(px(MAX.0))
             .max_h(px(MAX.1))
-            .bg(t.bg)
-            .text_color(t.fg)
+            .bg(theme.bg)
+            .text_color(theme.fg)
             .border_1()
-            .border_color(t.hair)
+            .border_color(theme.hair)
             .rounded(px(3.))
             .shadow_lg()
             .child(

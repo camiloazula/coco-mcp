@@ -50,9 +50,9 @@ fn unwraps_nullable_anyof_and_type_arrays() {
     });
     let model = FormModel::from_schema(&schema);
     for (name, kind) in [("a", "text"), ("b", "integer"), ("c", "bool")] {
-        let f = model.field(name).unwrap();
-        assert_eq!(f.model.kind(), kind, "{name}");
-        assert!(f.model.meta().nullable, "{name}");
+        let field = model.field(name).unwrap();
+        assert_eq!(field.model.kind(), kind, "{name}");
+        assert!(field.model.meta().nullable, "{name}");
     }
 }
 
@@ -112,7 +112,10 @@ fn multiple_types_become_variants() {
     let schema = json!({"type": ["string", "integer"]});
     match FormModel::from_schema(&schema) {
         FormModel::OneOf { variants, .. } => {
-            let labels: Vec<&str> = variants.iter().map(|v| v.label.as_str()).collect();
+            let labels: Vec<&str> = variants
+                .iter()
+                .map(|variant| variant.label.as_str())
+                .collect();
             assert_eq!(labels, ["string", "integer"]);
         }
         other => panic!("{other:?}"),
@@ -127,9 +130,10 @@ fn variants_are_named_by_tag_kind_or_place() {
         {"type": "object", "properties": {"kind": {"type": "string", "enum": ["rect"]}, "width": {"type": "number"}}, "required": ["kind"]}
     ]});
     let labels = |schema: &Value| match FormModel::from_schema(schema) {
-        FormModel::OneOf { variants, .. } => {
-            variants.into_iter().map(|v| v.label).collect::<Vec<_>>()
-        }
+        FormModel::OneOf { variants, .. } => variants
+            .into_iter()
+            .map(|variant| variant.label)
+            .collect::<Vec<_>>(),
         other => panic!("{other:?}"),
     };
     assert_eq!(labels(&shapes), ["circle", "rect"]);
@@ -185,10 +189,10 @@ fn inferred_types_and_metadata() {
         }
     });
     let model = FormModel::from_schema(&schema);
-    let s = &model.field("s").unwrap().model;
-    assert_eq!(s.kind(), "text");
-    assert!(s.meta().deprecated);
-    assert_eq!(s.meta().examples.len(), 1);
+    let text = &model.field("s").unwrap().model;
+    assert_eq!(text.kind(), "text");
+    assert!(text.meta().deprecated);
+    assert_eq!(text.meta().examples.len(), 1);
     let n = &model.field("n").unwrap().model;
     assert_eq!(n.kind(), "number");
     assert_eq!(n.meta().default, Some(json!(2)));

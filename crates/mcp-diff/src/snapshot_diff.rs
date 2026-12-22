@@ -85,12 +85,18 @@ impl SnapshotDiff {
     }
 
     pub(crate) fn from_changes(mut changes: Vec<Change>, skipped: Vec<String>) -> Self {
-        changes.sort_by(|a, b| {
-            b.severity
-                .cmp(&a.severity)
-                .then_with(|| a.name.cmp(&b.name))
+        changes.sort_by(|left, right| {
+            right
+                .severity
+                .cmp(&left.severity)
+                .then_with(|| left.name.cmp(&right.name))
         });
-        let count = |s: Severity| changes.iter().filter(|c| c.severity == s).count();
+        let count = |severity: Severity| {
+            changes
+                .iter()
+                .filter(|change| change.severity == severity)
+                .count()
+        };
         Self {
             breaking: count(Severity::Breaking),
             compatible: count(Severity::Compatible),

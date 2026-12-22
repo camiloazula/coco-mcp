@@ -39,7 +39,7 @@ impl AddServerForm {
         // this form may have made it.
         let keyring_id = || {
             self.edited(cx)
-                .and_then(|ix| keyring_id(&self.state.read(cx).servers[ix].record.spec))
+                .and_then(|index| keyring_id(&self.state.read(cx).servers[index].record.spec))
                 .unwrap_or_else(mcp_auth::new_keyring_id)
         };
         let (spec, token) = self.http.spec(keyring_id, cx)?;
@@ -54,13 +54,13 @@ impl AddServerForm {
     /// Whether the fields hold the edited server's saved settings, token
     /// included: then connecting, or signing in again, needs no save.
     pub(super) fn unchanged(&self, cx: &App) -> bool {
-        let Some(ix) = self.edited(cx) else {
+        let Some(index) = self.edited(cx) else {
             return false;
         };
         let Ok(settings) = self.settings(cx) else {
             return false;
         };
-        let record = &self.state.read(cx).servers[ix].record;
+        let record = &self.state.read(cx).servers[index].record;
         settings.name == record.name
             && settings.spec == record.spec
             && settings.protocol == record.protocol
@@ -84,24 +84,24 @@ impl AddServerForm {
         // Nothing to save: connect as the server is. The pane of an off or
         // failed server just connects, keeping the selection; a form opened
         // to edit stays on the server until it connects, as after a save.
-        if let Some(ix) = self.edited(cx)
+        if let Some(index) = self.edited(cx)
             && self.unchanged(cx)
         {
             self.save.error = None;
             let opened = self.state.read(cx).form.screen == Screen::AddServer;
             self.state.update(cx, |state, cx| {
                 if opened {
-                    state.await_connect(ix, cx);
+                    state.await_connect(index, cx);
                 } else {
-                    state.connect(ix, cx);
+                    state.connect(index, cx);
                 }
             });
             return;
         }
         let settings = match self.settings(cx) {
             Ok(settings) => settings,
-            Err(e) => {
-                self.save.error = Some(e);
+            Err(error) => {
+                self.save.error = Some(error);
                 cx.notify();
                 return;
             }
@@ -118,15 +118,15 @@ impl AddServerForm {
             return;
         }
         let mut saving = self.state.update(cx, |state, cx| match editing {
-            Some(ix) => state.update_server(ix, settings, cx),
+            Some(index) => state.update_server(index, settings, cx),
             None => state.add_server(settings, cx),
         });
         // A refusal, and a save made in place, are already decided: show the
         // reason in this frame rather than after the next task runs.
         match saving.try_recv() {
             Ok(None) => {}
-            Ok(Some(Err(e))) => {
-                self.save.error = Some(e);
+            Ok(Some(Err(error))) => {
+                self.save.error = Some(error);
                 cx.notify();
                 return;
             }
@@ -139,8 +139,8 @@ impl AddServerForm {
             // may be gone by now.
             let _ = this.update(cx, |form, cx| {
                 form.save.is_running = false;
-                if let Ok(Err(e)) = saved {
-                    form.save.error = Some(e);
+                if let Ok(Err(error)) = saved {
+                    form.save.error = Some(error);
                     cx.notify();
                 }
             });

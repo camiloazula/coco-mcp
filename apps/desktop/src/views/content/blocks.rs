@@ -59,7 +59,11 @@ pub(super) fn content_block(
         Some("resource_link") => resource_link(block, prefix, cx),
         Some("resource") => {
             let inner = block.get("resource");
-            let field = |name: &str| inner.and_then(|r| r.get(name)).and_then(Value::as_str);
+            let field = |name: &str| {
+                inner
+                    .and_then(|resource| resource.get(name))
+                    .and_then(Value::as_str)
+            };
             let mime = field("mimeType").unwrap_or("");
             if let Some(text) = field("text") {
                 return render_text(text, mime, prefix, draw, lone, cx);
@@ -77,7 +81,7 @@ pub(super) fn content_block(
 /// A link to a resource the server did not embed: where it is and what it
 /// is, with the URI to copy.
 pub(super) fn resource_link(block: &Value, prefix: &str, cx: &App) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let uri = text_field(block, "uri").unwrap_or_default().to_owned();
     let facts: Vec<&str> = [text_field(block, "name"), text_field(block, "mimeType")]
         .into_iter()
@@ -92,10 +96,13 @@ pub(super) fn resource_link(block: &Value, prefix: &str, cx: &App) -> AnyElement
     );
     let body = v_flex()
         .gap(px(2.))
-        .child(div().text_color(t.fg).child(uri))
-        .children(text_field(block, "description").map(|d| muted(cx, 12., d.to_owned())))
-        .when(!facts.is_empty(), |el| {
-            el.child(muted(cx, 11., facts.join(" · ")))
+        .child(div().text_color(theme.fg).child(uri))
+        .children(
+            text_field(block, "description")
+                .map(|description| muted(cx, 12., description.to_owned())),
+        )
+        .when(!facts.is_empty(), |element| {
+            element.child(muted(cx, 11., facts.join(" · ")))
         })
         .into_any_element();
     labelled(cx, "Resource link", copy, body).into_any_element()
@@ -122,7 +129,7 @@ pub(super) fn render_text(
     lone: bool,
     cx: &App,
 ) -> (AnyElement, bool) {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     if is_json_text(text, mime)
         && let Some(value) = draw.decoded.json(prefix, text)
     {
@@ -173,7 +180,7 @@ pub(super) fn render_text(
     let area = PlainText::new(format!("{prefix}area"), shared, stamp).fill(lone);
     let body = div()
         .id(SharedString::from(format!("{prefix}txt")))
-        .text_color(t.fg)
+        .text_color(theme.fg)
         .when(lone, |block| block.flex_1().min_h_0().flex().flex_col())
         .child(area)
         .test_support()

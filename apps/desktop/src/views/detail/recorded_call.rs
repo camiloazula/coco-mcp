@@ -43,13 +43,13 @@ pub(crate) fn when_label(at: time::OffsetDateTime) -> String {
 /// The record and its result are borrowed from the model, not copied, for
 /// as long as the row stays selected.
 pub fn render(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Option<AnyElement> {
     // Both trees are keyed by the call id, so a replay keeps the folds.
-    let toggle = ws.collapse_toggle(cx);
-    let state = ws.state.read(cx);
+    let toggle = workspace.collapse_toggle(cx);
+    let state = workspace.state.read(cx);
     let record = state.selected_call()?;
     // Whose call it was, when an agent made it through the gateway.
     let by_agent = record.agent.clone().map(|agent| agent_line(agent, cx));
@@ -63,11 +63,11 @@ pub fn render(
     };
     let prefix = format!("hist:{}", record.id);
     // Field by field, so the blob cache can be borrowed mutably beside them.
-    let folds = ws.tree_folds.with(&toggle);
+    let folds = workspace.tree_folds.with(&toggle);
     let arguments = arguments(record, &folds, cx);
     let mut draw = Draw {
         folds: &folds,
-        decoded: &mut ws.decoded,
+        decoded: &mut workspace.decoded,
     };
     let open = state.response_open;
     let response = response::render(shown, &prefix, &mut draw, open, cx);
@@ -88,7 +88,14 @@ pub fn render(
             .child(header)
             .children(by_agent)
             .child(toolbar)
-            .child(split::render(ws, key, input, Some(panel), window, cx))
+            .child(split::render(
+                workspace,
+                key,
+                input,
+                Some(panel),
+                window,
+                cx,
+            ))
             .into_any_element(),
     )
 }

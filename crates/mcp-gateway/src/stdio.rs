@@ -48,8 +48,8 @@ impl Connector for StdioConnector {
         if let Some(dir) = &self.cwd {
             command.current_dir(dir);
         }
-        let mut child = command.spawn().map_err(|e| {
-            UpstreamError::Failed(format!("failed to start `{}`: {e}", self.command))
+        let mut child = command.spawn().map_err(|error| {
+            UpstreamError::Failed(format!("failed to start `{}`: {error}", self.command))
         })?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(UpstreamError::Failed("the process has no pipes".into()));
@@ -116,7 +116,7 @@ impl Upstream for Process {
         // One message to a line: a message the agent pretty-printed is
         // written compact.
         let mut line = serde_json::to_vec(&frame.value)
-            .map_err(|e| UpstreamError::Failed(format!("cannot write the message: {e}")))?;
+            .map_err(|error| UpstreamError::Failed(format!("cannot write the message: {error}")))?;
         line.push(b'\n');
         let mut writer = self.writer.lock().await;
         writer
@@ -149,7 +149,9 @@ async fn read_messages<R: AsyncRead + Unpin>(reader: R, tx: mpsc::Sender<Value>)
                             break;
                         }
                     }
-                    Err(e) => tracing::warn!("a stdio server wrote a line that is not JSON: {e}"),
+                    Err(error) => {
+                        tracing::warn!("a stdio server wrote a line that is not JSON: {error}");
+                    }
                 }
             }
             Err(LinesCodecError::MaxLineLengthExceeded) => {

@@ -23,7 +23,7 @@ impl Authorizer for KeyringBearer {
         let (secrets, key) = (self.secrets.clone(), self.key.clone());
         let token = tokio::task::spawn_blocking(move || secrets.get(&key))
             .await
-            .map_err(|e| e.to_string())??;
+            .map_err(|error| error.to_string())??;
         match token {
             Some(token) => Ok(Some(format!("Bearer {token}"))),
             None => Err("no token is stored for this server; edit it in Coco and enter one".into()),
@@ -43,7 +43,7 @@ impl Authorizer for StoredOAuth {
             Err(mcp_auth::Error::MissingSecret(_)) => {
                 Err("this server is not signed in: connect it in Coco first".into())
             }
-            Err(e) => Err(e.to_string()),
+            Err(error) => Err(error.to_string()),
         }
     }
 }
@@ -79,12 +79,12 @@ pub(super) fn connector(
                 };
             let client = mcp_core::transport::http_client_builder(url)
                 .build()
-                .map_err(|e| format!("{}: {e}", record.name))?;
+                .map_err(|error| format!("{}: {error}", record.name))?;
             Ok(Arc::new(HttpConnector {
                 url: url.clone(),
                 headers: headers
                     .iter()
-                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .map(|(name, value)| (name.clone(), value.clone()))
                     .collect(),
                 authorizer,
                 client,

@@ -21,11 +21,11 @@ pub(super) enum Deletion {
 /// A destructive action waiting for the person to confirm it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Confirm {
-    /// Delete server `ix`, with its history, snapshots and stored secret.
+    /// Delete server `index`, with its history, snapshots and stored secret.
     Delete(usize),
-    /// Delete server `ix`'s recorded calls.
+    /// Delete server `index`'s recorded calls.
     ClearHistory(usize),
-    /// Remove server `ix`'s stored bearer token or OAuth credentials.
+    /// Remove server `index`'s stored bearer token or OAuth credentials.
     ForgetCredentials(usize),
 }
 
@@ -33,16 +33,18 @@ impl Confirm {
     /// The index of the server the action is for.
     pub fn server(self) -> usize {
         match self {
-            Self::Delete(ix) | Self::ClearHistory(ix) | Self::ForgetCredentials(ix) => ix,
+            Self::Delete(index) | Self::ClearHistory(index) | Self::ForgetCredentials(index) => {
+                index
+            }
         }
     }
 
-    /// The same action for the server now at `ix`.
-    pub(super) fn for_server(self, ix: usize) -> Self {
+    /// The same action for the server now at `index`.
+    pub(super) fn for_server(self, index: usize) -> Self {
         match self {
-            Self::Delete(_) => Self::Delete(ix),
-            Self::ClearHistory(_) => Self::ClearHistory(ix),
-            Self::ForgetCredentials(_) => Self::ForgetCredentials(ix),
+            Self::Delete(_) => Self::Delete(index),
+            Self::ClearHistory(_) => Self::ClearHistory(index),
+            Self::ForgetCredentials(_) => Self::ForgetCredentials(index),
         }
     }
 }
@@ -64,17 +66,17 @@ impl AppState {
     pub fn request_forget_credentials(&mut self, cx: &mut Context<Self>) {
         if self
             .server()
-            .is_some_and(|s| keyring_id(&s.record.spec).is_some())
+            .is_some_and(|server| keyring_id(&server.record.spec).is_some())
         {
             self.request_confirm(Confirm::ForgetCredentials, cx);
         }
     }
 
     fn request_confirm(&mut self, action: fn(usize) -> Confirm, cx: &mut Context<Self>) {
-        if let Some(ix) = self.selected_server
-            && ix < self.servers.len()
+        if let Some(index) = self.selected_server
+            && index < self.servers.len()
         {
-            self.confirm = Some(action(ix));
+            self.confirm = Some(action(index));
             self.changed(cx);
         }
     }
@@ -89,9 +91,9 @@ impl AppState {
     /// Do what the confirmation was opened for.
     pub fn confirm(&mut self, cx: &mut Context<Self>) {
         match self.confirm.take() {
-            Some(Confirm::Delete(ix)) => self.delete_server(ix, cx),
-            Some(Confirm::ClearHistory(ix)) => self.clear_history(ix, cx),
-            Some(Confirm::ForgetCredentials(ix)) => self.forget_credentials(ix, cx),
+            Some(Confirm::Delete(index)) => self.delete_server(index, cx),
+            Some(Confirm::ClearHistory(index)) => self.clear_history(index, cx),
+            Some(Confirm::ForgetCredentials(index)) => self.forget_credentials(index, cx),
             None => {}
         }
     }
@@ -102,8 +104,8 @@ impl AppState {
     /// the sidebar only once it is gone, so a failed delete cannot come back
     /// on the next launch. The secret is removed only after the row, so a
     /// server that stays can still connect.
-    pub fn delete_server(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let Some(entry) = self.servers.get(ix) else {
+    pub fn delete_server(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(entry) = self.servers.get(index) else {
             return;
         };
         let id = entry.record.id.clone();
@@ -113,10 +115,10 @@ impl AppState {
         let row = id.clone();
         self.in_background(
             move || {
-                let stored = store.map(|s| {
+                let stored = store.map(|store| {
                     // The roots offered to it are a setting, not a row of its own.
-                    let _ = s.delete_setting(&roots_setting(&row));
-                    s.delete_server(&row).map_err(|e| e.to_string())
+                    let _ = store.delete_setting(&roots_setting(&row));
+                    store.delete_server(&row).map_err(|error| error.to_string())
                 });
                 let keyring = match (&stored, key) {
                     (None | Some(Ok(_)), Some(key)) => Some(secrets.delete(&key)),
@@ -150,49 +152,51 @@ impl AppState {
         stored: Option<Result<bool, String>>,
         keyring: Option<Result<(), String>>,
     ) -> Deletion {
-        let Some(ix) = self.server_index(id) else {
+        let Some(index) = self.server_index(id) else {
             return Deletion::Unknown;
         };
-        let name = self.servers[ix].record.name.clone();
-        if let Some(Err(e)) = stored {
-            self.note_failure(&format!("`{name}` was not deleted"), e);
+        let name = self.servers[index].record.name.clone();
+        if let Some(Err(error)) = stored {
+            self.note_failure(&format!("`{name}` was not deleted"), error);
             return Deletion::Kept;
         }
-        let entry = self.servers.remove(ix);
+        let entry = self.servers.remove(index);
         if let Some(session) = entry.session {
             session.close();
         }
         // Nothing the server owned outlives it: its responses, and the
         // requests it was waiting on, which dropping cancels.
         self.responses.forget_server(id);
-        self.pending.retain(|p| p.server_id != id);
+        self.pending.retain(|request| request.server_id != id);
         // The delete ran in the background: indices taken before it may now
         // point one row too far, or at the server that is gone.
         self.selected_server = match self.selected_server {
-            Some(s) if s == ix => {
+            Some(selected) if selected == index => {
                 self.listing.selected = None;
                 self.log_view.expanded.clear();
-                (!self.servers.is_empty()).then(|| ix.min(self.servers.len() - 1))
+                (!self.servers.is_empty()).then(|| index.min(self.servers.len() - 1))
             }
-            Some(s) if s > ix => Some(s - 1),
+            Some(selected) if selected > index => Some(selected - 1),
             other => other,
         };
         self.confirm = match self.confirm {
-            Some(c) if c.server() == ix => None,
-            Some(c) if c.server() > ix => Some(c.for_server(c.server() - 1)),
+            Some(confirm) if confirm.server() == index => None,
+            Some(confirm) if confirm.server() > index => {
+                Some(confirm.for_server(confirm.server() - 1))
+            }
             other => other,
         };
         // The form keeps its own copy of the index it edits: close it rather
         // than let it save over another server.
-        if self.form.editing.is_some_and(|e| e >= ix) {
+        if self.form.editing.is_some_and(|editing| editing >= index) {
             self.form.editing = None;
             if self.form.screen == Screen::AddServer {
                 self.form.screen = Screen::Detail;
             }
         }
-        if let Some(Err(e)) = keyring {
+        if let Some(Err(error)) = keyring {
             let what = format!("stored token of `{name}` was not removed from the keyring");
-            self.note_failure(&what, e);
+            self.note_failure(&what, error);
         }
         Deletion::Removed(Gone::Server {
             id: id.to_owned(),
@@ -200,11 +204,11 @@ impl AppState {
         })
     }
 
-    /// Remove server `ix`'s stored bearer token or OAuth credentials from the
+    /// Remove server `index`'s stored bearer token or OAuth credentials from the
     /// keyring. The server stays and asks for credentials on its next
     /// connect; a session already open is not affected.
-    pub fn forget_credentials(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let Some(entry) = self.servers.get(ix) else {
+    pub fn forget_credentials(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(entry) = self.servers.get(index) else {
             return;
         };
         let Some(key) = keyring_id(&entry.record.spec) else {
@@ -213,11 +217,11 @@ impl AppState {
         let what = format!("credentials of `{}` were not removed", entry.record.name);
         let secrets = self.secrets.clone();
         self.in_background(
-            move || mcp_auth::forget(&*secrets, &key).map_err(|e| e.to_string()),
+            move || mcp_auth::forget(&*secrets, &key).map_err(|error| error.to_string()),
             move |state, forgot, cx| {
                 match forgot {
                     Some(Ok(())) => {}
-                    Some(Err(e)) => state.note_failure(&what, e),
+                    Some(Err(error)) => state.note_failure(&what, error),
                     None => state.note_failure(&what, "keyring task failed"),
                 }
                 state.changed(cx);

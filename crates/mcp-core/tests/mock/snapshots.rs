@@ -18,7 +18,7 @@ async fn snapshot_lists_everything() {
     assert!(snap.has_capability("prompts"));
     assert!(snap.instructions.as_deref().unwrap().contains("schema v1"));
 
-    let tool_names: Vec<&str> = snap.tools.iter().map(|t| t.name.as_str()).collect();
+    let tool_names: Vec<&str> = snap.tools.iter().map(|tool| tool.name.as_str()).collect();
     for expected in [
         "echo", "add", "fail", "sleep", "complex", "bump", "log", "elicit", "sample", "roots",
         "rows",
@@ -44,13 +44,13 @@ async fn snapshot_lists_everything() {
         summarize
             .arguments
             .iter()
-            .any(|a| a.name == "text" && a.required == Some(true))
+            .any(|argument| argument.name == "text" && argument.required == Some(true))
     );
     assert!(
         summarize
             .arguments
             .iter()
-            .any(|a| a.name == "style" && a.required != Some(true))
+            .any(|argument| argument.name == "style" && argument.required != Some(true))
     );
 
     assert_eq!(snap.digest().len(), 64);
@@ -64,29 +64,29 @@ async fn snapshot_lists_everything() {
 
 #[tokio::test]
 async fn schemas_differ() {
-    let a = connect(Schema::V1, SessionOptions::default())
+    let before = connect(Schema::V1, SessionOptions::default())
         .await
         .snapshot()
         .await
         .unwrap();
-    let b = connect(Schema::V2, SessionOptions::default())
+    let after = connect(Schema::V2, SessionOptions::default())
         .await
         .snapshot()
         .await
         .unwrap();
-    assert_ne!(a.digest(), b.digest());
-    assert!(a.tool("echo").is_some() && b.tool("echo").is_none());
-    assert!(a.tool("multiply").is_none() && b.tool("multiply").is_some());
-    let required = |s: &mcp_core::Snapshot| -> Vec<String> {
-        s.tool("add").unwrap().input_schema["required"]
+    assert_ne!(before.digest(), after.digest());
+    assert!(before.tool("echo").is_some() && after.tool("echo").is_none());
+    assert!(before.tool("multiply").is_none() && after.tool("multiply").is_some());
+    let required = |snapshot: &mcp_core::Snapshot| -> Vec<String> {
+        snapshot.tool("add").unwrap().input_schema["required"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|v| v.as_str().unwrap().to_owned())
+            .map(|value| value.as_str().unwrap().to_owned())
             .collect()
     };
-    assert!(!required(&a).contains(&"precision".to_string()));
-    assert!(required(&b).contains(&"precision".to_string()));
+    assert!(!required(&before).contains(&"precision".to_string()));
+    assert!(required(&after).contains(&"precision".to_string()));
 }
 
 /// A server whose resources are broken and which never implemented templates
@@ -179,7 +179,7 @@ async fn a_list_that_times_out_is_the_last_one_requested() {
     let failed: Vec<&str> = snap
         .list_failures
         .iter()
-        .map(|f| f.method.as_str())
+        .map(|failure| failure.method.as_str())
         .collect();
     assert_eq!(
         failed,
@@ -220,7 +220,7 @@ async fn a_changed_list_is_read_again_in_place() {
     assert!(
         events
             .iter()
-            .any(|k| matches!(k, EventKind::ListChanged(ListKind::Resources))),
+            .any(|kind| matches!(kind, EventKind::ListChanged(ListKind::Resources))),
         "the server announced it"
     );
     let after = session.relist(&before, ListKind::Resources).await.unwrap();

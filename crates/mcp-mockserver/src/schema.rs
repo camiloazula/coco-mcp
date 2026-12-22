@@ -21,8 +21,8 @@ impl Schema {
     }
 
     /// Parse `v1`/`v2`, with a bare `1`/`2` accepted (case-insensitive).
-    pub fn parse(s: &str) -> Option<Self> {
-        match s.trim().to_ascii_lowercase().as_str() {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
             "v1" | "1" => Some(Self::V1),
             "v2" | "2" => Some(Self::V2),
             _ => None,
@@ -33,7 +33,7 @@ impl Schema {
     pub fn from_env() -> Self {
         std::env::var("MCP_MOCK_SCHEMA")
             .ok()
-            .and_then(|v| Self::parse(&v))
+            .and_then(|value| Self::parse(&value))
             .unwrap_or_default()
     }
 }

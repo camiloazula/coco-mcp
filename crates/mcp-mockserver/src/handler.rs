@@ -88,7 +88,7 @@ impl ServerHandler for MockServer {
         if !self.faults.paged_resources {
             return Ok(ListResourcesResult::with_all_items(all));
         }
-        let start = match request.and_then(|r| r.cursor) {
+        let start = match request.and_then(|request| request.cursor) {
             None => 0,
             Some(cursor) => cursor.parse::<usize>().map_err(|_| {
                 ErrorData::invalid_params(format!("unknown cursor `{cursor}`"), None)
@@ -230,10 +230,11 @@ impl ServerHandler for MockServer {
         let typed = request.argument.value.to_lowercase();
         let values = candidates
             .iter()
-            .filter(|c| c.to_lowercase().starts_with(&typed))
-            .map(|c| (*c).to_owned())
+            .filter(|choice| choice.to_lowercase().starts_with(&typed))
+            .map(|choice| (*choice).to_owned())
             .collect();
-        let info = CompletionInfo::new(values).map_err(|e| ErrorData::internal_error(e, None))?;
+        let info =
+            CompletionInfo::new(values).map_err(|error| ErrorData::internal_error(error, None))?;
         Ok(CompleteResult::new(info))
     }
 }

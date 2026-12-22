@@ -31,7 +31,8 @@ pub(super) fn search_field(
         |this, input, event: &InputEvent, _window, cx| {
             if matches!(event, InputEvent::Change) {
                 let text = input.read(cx).value().to_string();
-                this.state.update(cx, |s, cx| s.set_log_query(text, cx));
+                this.state
+                    .update(cx, |state, cx| state.set_log_query(text, cx));
             }
         },
     );
@@ -48,9 +49,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.close_palette(window, cx);
-        self.state.update(cx, |s, cx| {
-            if !s.log_view.is_open {
-                s.toggle_drawer(cx);
+        self.state.update(cx, |state, cx| {
+            if !state.log_view.is_open {
+                state.toggle_drawer(cx);
             }
         });
         // Once this turn is over: the palette, when the action came from
@@ -141,13 +142,13 @@ fn body(row: &LogRow, needle: &str) -> Option<Marked> {
 }
 
 /// `text` with `hit` in the accent, the way a selection is filled.
-pub(super) fn marked(text: SharedString, hit: Option<Range<usize>>, t: &Tokens) -> AnyElement {
+pub(super) fn marked(text: SharedString, hit: Option<Range<usize>>, theme: &Tokens) -> AnyElement {
     let Some(hit) = hit else {
         return text.into_any_element();
     };
     let style = HighlightStyle {
-        color: Some(t.on_accent),
-        background_color: Some(t.accent),
+        color: Some(theme.on_accent),
+        background_color: Some(theme.accent),
         ..Default::default()
     };
     StyledText::new(text)
@@ -158,8 +159,8 @@ pub(super) fn marked(text: SharedString, hit: Option<Range<usize>>, t: &Tokens) 
 /// The filter's field, between the count and the kind filters. It gives way
 /// to them in a narrow window, and a click in it does not reach the header's
 /// toggle.
-pub(super) fn field(ws: &Workspace, cx: &Context<Workspace>) -> AnyElement {
-    let t = *tokens(cx);
+pub(super) fn field(workspace: &Workspace, cx: &Context<Workspace>) -> AnyElement {
+    let theme = *tokens(cx);
     div()
         .id("log-search")
         .w(px(200.))
@@ -167,14 +168,14 @@ pub(super) fn field(ws: &Workspace, cx: &Context<Workspace>) -> AnyElement {
         .flex_shrink(1.)
         .on_click(|_, _, cx| cx.stop_propagation())
         .child(
-            Input::new(&ws.log_drawer.search)
+            Input::new(&workspace.log_drawer.search)
                 .id("log-filter")
                 .xsmall()
                 .cleanable(true)
                 .prefix(
                     Icon::new(IconName::Search)
                         .with_size(px(12.))
-                        .text_color(t.muted),
+                        .text_color(theme.muted),
                 ),
         )
         .into_any_element()

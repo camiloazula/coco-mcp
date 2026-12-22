@@ -228,7 +228,7 @@ pub(crate) struct InputBody {
 ///
 /// While there is no response the input is alone and fills the pane.
 pub(crate) fn render(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     key: Option<ResponseKey>,
     input: InputBody,
     response: Option<Panel>,
@@ -258,7 +258,7 @@ pub(crate) fn render(
             .child(response)
             .into_any_element();
     }
-    let split = ws.splits.of(key, cx);
+    let split = workspace.splits.of(key, cx);
     fit(&split, window, cx);
     let input = input_view(input, Some(split.input.clone()));
     // The input can be dragged down to where the response keeps its header
@@ -309,8 +309,8 @@ mod tests {
             server_id: "a".into(),
             before: 9,
         };
-        for k in [&tool, &call, &other, &same_name] {
-            assert!(keeps(k, &rows), "log rows own no split");
+        for key in [&tool, &call, &other, &same_name] {
+            assert!(keeps(key, &rows), "log rows own no split");
         }
         let cleared = Gone::Calls {
             calls: vec!["call-2".into()],

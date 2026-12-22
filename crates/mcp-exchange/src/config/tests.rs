@@ -18,7 +18,7 @@ fn the_gateway_config_never_carries_the_token() {
     // with no token, which is what it is.
     let back = read_client_config(&config.text()).unwrap();
     assert_eq!(back.servers.len(), 2);
-    assert!(back.servers.iter().all(|s| s.token.is_none()));
+    assert!(back.servers.iter().all(|server| server.token.is_none()));
 }
 
 use super::*;

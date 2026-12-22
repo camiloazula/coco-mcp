@@ -129,7 +129,7 @@ impl Tool {
             .or_else(|| {
                 self.annotations
                     .as_ref()
-                    .and_then(|a| a.get("title"))
+                    .and_then(|annotations| annotations.get("title"))
                     .and_then(Value::as_str)
             })
             .unwrap_or(&self.name)
@@ -233,13 +233,17 @@ impl Snapshot {
 
     /// Whether the server declared a capability (`tools`, `resources`, `prompts`, ...).
     pub fn has_capability(&self, name: &str) -> bool {
-        self.capabilities.get(name).is_some_and(|v| !v.is_null())
+        self.capabilities
+            .get(name)
+            .is_some_and(|value| !value.is_null())
     }
 
     /// Whether `method` (`tools/list`, `resources/list`, ...) failed, so its
     /// list is empty for want of an answer rather than by the server's word.
     pub fn list_failed(&self, method: &str) -> bool {
-        self.list_failures.iter().any(|f| f.method == method)
+        self.list_failures
+            .iter()
+            .any(|failure| failure.method == method)
     }
 
     /// The digest-relevant content: what the server advertises, without
@@ -262,17 +266,17 @@ impl Snapshot {
 
     /// Find a tool by name.
     pub fn tool(&self, name: &str) -> Option<&Tool> {
-        self.tools.iter().find(|t| t.name == name)
+        self.tools.iter().find(|tool| tool.name == name)
     }
 
     /// Find a prompt by name.
     pub fn prompt(&self, name: &str) -> Option<&Prompt> {
-        self.prompts.iter().find(|p| p.name == name)
+        self.prompts.iter().find(|prompt| prompt.name == name)
     }
 
     /// Find a resource by URI.
     pub fn resource(&self, uri: &str) -> Option<&Resource> {
-        self.resources.iter().find(|r| r.uri == uri)
+        self.resources.iter().find(|resource| resource.uri == uri)
     }
 }
 
@@ -284,11 +288,11 @@ pub fn canonicalize(value: Value) -> Value {
     match value {
         Value::Object(map) => {
             let mut entries: Vec<(String, Value)> = map.into_iter().collect();
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            entries.sort_by(|left, right| left.0.cmp(&right.0));
             Value::Object(
                 entries
                     .into_iter()
-                    .map(|(k, v)| (k, canonicalize(v)))
+                    .map(|(key, value)| (key, canonicalize(value)))
                     .collect(),
             )
         }

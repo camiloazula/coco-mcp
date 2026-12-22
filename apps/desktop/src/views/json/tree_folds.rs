@@ -62,8 +62,8 @@ impl Workspace {
     pub fn collapse_toggle(&self, cx: &Context<Self>) -> Toggle {
         let this = cx.entity();
         Rc::new(move |key: String, open: bool, _window, cx| {
-            this.update(cx, |ws, cx| {
-                ws.tree_folds.flip(key, open);
+            this.update(cx, |workspace, cx| {
+                workspace.tree_folds.flip(key, open);
                 cx.notify();
             });
         })
@@ -83,7 +83,7 @@ impl Workspace {
         self.state
             .read(cx)
             .server()
-            .map_or_else(|| "none".to_owned(), |s| s.record.id.clone())
+            .map_or_else(|| "none".to_owned(), |server| server.record.id.clone())
     }
 
     /// Tree prefix of the response under the current selection. Keyed by the
@@ -122,5 +122,5 @@ fn retain_live(keys: &mut HashSet<String>, gone: &Gone) {
 fn of_calls(key: &str, calls: &[String]) -> bool {
     key.strip_prefix("hist:")
         .or_else(|| key.strip_prefix("args:"))
-        .is_some_and(|rest| calls.iter().any(|c| rest.starts_with(c.as_str())))
+        .is_some_and(|rest| calls.iter().any(|call| rest.starts_with(call.as_str())))
 }

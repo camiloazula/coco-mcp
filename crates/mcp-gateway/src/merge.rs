@@ -37,13 +37,13 @@ pub(crate) fn split<'a>(
 /// every server agreed to it, else the oldest any server settled on, which
 /// every one of them speaks.
 pub(crate) fn negotiated(requested: &str, servers: &[&str]) -> String {
-    if servers.iter().all(|v| *v == requested) {
+    if servers.iter().all(|version| *version == requested) {
         return requested.to_owned();
     }
     servers
         .iter()
         .min()
-        .map_or_else(|| requested.to_owned(), |v| (*v).to_owned())
+        .map_or_else(|| requested.to_owned(), |version| (*version).to_owned())
 }
 
 /// Whether `uri` is what `template` (RFC 6570) expands to for some values.
@@ -103,7 +103,7 @@ pub(crate) fn uris_in_result(result: &Value) -> Vec<String> {
             Some("resource") => {
                 if let Some(uri) = block
                     .get("resource")
-                    .and_then(|r| r.get("uri"))
+                    .and_then(|resource| resource.get("uri"))
                     .and_then(Value::as_str)
                 {
                     found.push(uri.to_owned());
@@ -208,7 +208,7 @@ impl Owners {
             && let Some(first) = order
                 .iter()
                 .copied()
-                .find(|n| owners.iter().any(|o| o == n))
+                .find(|n| owners.iter().any(|owner| owner == n))
         {
             return Some(first);
         }

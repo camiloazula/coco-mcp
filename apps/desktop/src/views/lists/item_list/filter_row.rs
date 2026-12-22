@@ -16,12 +16,12 @@ use crate::views::{Workspace, mono};
 
 /// Draws the filter with the count and the actions of the shown list.
 pub(super) fn filter_row(
-    ws: &Workspace,
+    workspace: &Workspace,
     filter: &Entity<InputState>,
     cx: &Context<Workspace>,
 ) -> impl IntoElement {
     let theme = *tokens(cx);
-    let state = ws.state.read(cx);
+    let state = workspace.state.read(cx);
     // The History list clears from where it is read, not only from the menu.
     let is_clearable =
         state.listing.mode == Mode::History && !state.history_reading() && state.items_total() > 0;

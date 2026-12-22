@@ -20,7 +20,7 @@ pub(super) fn overview(out: &mut String, snapshot: &Snapshot, sections: Sections
         let failed = snapshot
             .list_failures
             .iter()
-            .any(|f| f.method == part.method);
+            .any(|failure| failure.method == part.method);
         if part.entries.is_empty() && !failed {
             continue;
         }
@@ -57,24 +57,24 @@ pub(super) fn overview(out: &mut String, snapshot: &Snapshot, sections: Sections
 /// What the server declared it can do, as a row of short chips.
 fn capabilities(snapshot: &Snapshot) -> String {
     let mut chips = String::new();
-    for cap in crate::caps::capabilities(snapshot) {
-        let title = cap
+    for capability in crate::capabilities::capabilities(snapshot) {
+        let title = capability
             .flags
             .iter()
-            .map(|f| crate::caps::flag_meaning(f))
+            .map(|flag| crate::capabilities::flag_meaning(flag))
             .collect::<Vec<_>>()
             .join("; ");
         let _ = write!(
             chips,
             "<li title=\"{}\">{}",
             escape(&title),
-            escape(&cap.name)
+            escape(&capability.name)
         );
-        if !cap.flags.is_empty() {
+        if !capability.flags.is_empty() {
             let _ = write!(
                 chips,
                 " <span class=\"flags\">{}</span>",
-                escape(&cap.flags.join(", "))
+                escape(&capability.flags.join(", "))
             );
         }
         chips.push_str("</li>");

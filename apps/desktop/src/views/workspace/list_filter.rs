@@ -23,7 +23,8 @@ impl ListFilter {
             |this, input, event: &InputEvent, _window, cx| {
                 if matches!(event, InputEvent::Change) {
                     let text = input.read(cx).value().to_string();
-                    this.state.update(cx, |s, cx| s.set_filter(text, cx));
+                    this.state
+                        .update(cx, |state, cx| state.set_filter(text, cx));
                 }
             },
         );

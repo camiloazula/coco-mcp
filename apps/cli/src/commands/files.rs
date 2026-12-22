@@ -17,15 +17,15 @@ pub(super) async fn snapshot(
 ) -> Result<(), String> {
     let snapshot = ctx.load_snapshot(source, trailing).await?;
     super::warn_list_failures(&snapshot, None);
-    let mut value = serde_json::to_value(&snapshot).map_err(|e| e.to_string())?;
+    let mut value = serde_json::to_value(&snapshot).map_err(|error| error.to_string())?;
     if let Some(members) = value.as_object_mut() {
         members.insert("digest".into(), Value::String(snapshot.digest()));
     }
     let Some(path) = out else {
         return ctx.print(&value);
     };
-    let text = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?;
+    std::fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))?;
     style::status(
         "Wrote",
         format!(
@@ -64,7 +64,7 @@ pub(super) async fn docs(
     if files.is_empty() {
         return Err("--format names no file to write".into());
     }
-    mcp_docs::write(folder, &files).map_err(|e| format!("{}: {e}", folder.display()))?;
+    mcp_docs::write(folder, &files).map_err(|error| format!("{}: {error}", folder.display()))?;
     let ready = mcp_docs::readiness(&snapshot, options.sections);
     let names: Vec<&str> = files.iter().map(|file| file.name).collect();
     style::status(

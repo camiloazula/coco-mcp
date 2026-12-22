@@ -21,19 +21,19 @@ impl std::fmt::Display for ValidationIssue {
 /// that cannot be compiled yields a single issue at the root.
 pub fn validate(schema: &Value, instance: &Value) -> Vec<ValidationIssue> {
     let validator = match jsonschema::validator_for(schema) {
-        Ok(v) => v,
-        Err(e) => {
+        Ok(validator) => validator,
+        Err(error) => {
             return vec![ValidationIssue {
                 path: "$".into(),
-                message: format!("invalid schema: {e}"),
+                message: format!("invalid schema: {error}"),
             }];
         }
     };
     validator
         .iter_errors(instance)
-        .map(|e| ValidationIssue {
-            path: dollar_path(&e.instance_path().to_string()),
-            message: e.to_string(),
+        .map(|error| ValidationIssue {
+            path: dollar_path(&error.instance_path().to_string()),
+            message: error.to_string(),
         })
         .collect()
 }
@@ -43,7 +43,7 @@ fn dollar_path(pointer: &str) -> String {
     let mut out = String::from("$");
     for segment in pointer.split('/').skip(1) {
         let segment = segment.replace("~1", "/").replace("~0", "~");
-        if segment.chars().all(|c| c.is_ascii_digit()) && !segment.is_empty() {
+        if segment.chars().all(|character| character.is_ascii_digit()) && !segment.is_empty() {
             out.push('[');
             out.push_str(&segment);
             out.push(']');

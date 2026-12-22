@@ -46,7 +46,7 @@ pub(crate) fn tolerant_connect_flow() {
             cx.new(|cx| Root::new(workspace, window, cx))
         })
         .unwrap();
-    cx.update(|cx| state.update(cx, |s, cx| s.connect(0, cx)));
+    cx.update(|cx| state.update(cx, |state, cx| state.connect(0, cx)));
     let mut connected = false;
     for _ in 0..200 {
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -56,20 +56,20 @@ pub(crate) fn tolerant_connect_flow() {
             connected = true;
             break;
         }
-        if let Status::Error(e) = status {
-            panic!("a failing list failed the connect: {e}");
+        if let Status::Error(error) = status {
+            panic!("a failing list failed the connect: {error}");
         }
     }
     assert!(connected, "the server connects");
     cx.update(|cx| {
-        let s = state.read(cx);
-        let failures = s.list_failures(Mode::Resources);
+        let state = state.read(cx);
+        let failures = state.list_failures(Mode::Resources);
         assert_eq!(failures.len(), 1, "{failures:?}");
         assert_eq!(failures[0].method, "resources/list");
-        assert!(s.list_failures(Mode::Tools).is_empty());
-        let status = s.status_text(false);
+        assert!(state.list_failures(Mode::Tools).is_empty());
+        let status = state.status_text(false);
         assert!(status.contains("resources/list failed"), "{status}");
-        assert_eq!(s.persistence, Persistence::Saved);
+        assert_eq!(state.persistence, Persistence::Saved);
     });
     assert!(
         store.list_snapshots(&record.id, 10).unwrap().is_empty(),
@@ -126,7 +126,7 @@ pub(crate) fn failed_list_beside_items_flow() {
         env: BTreeMap::default(),
         cwd: None,
     };
-    let ix = model.add_demo_server("files", spec, Status::Connected);
+    let index = model.add_demo_server("files", spec, Status::Connected);
     let snapshot = serde_json::from_value(json!({
         "protocolVersion": "2025-06-18",
         "serverInfo": {"name": "files", "version": "1.0.0"},
@@ -136,7 +136,7 @@ pub(crate) fn failed_list_beside_items_flow() {
         "takenAt": "2026-09-11T12:00:00Z"
     }))
     .unwrap();
-    model.servers[ix].set_snapshot(Some(snapshot));
+    model.servers[index].set_snapshot(Some(snapshot));
     let mut cx = context();
     let state = cx.update(|cx| cx.new(|_| model));
     let state_for_window = state.clone();
@@ -209,10 +209,10 @@ pub(crate) fn failed_connect_keeps_its_log_flow() {
             cx.new(|cx| Root::new(workspace, window, cx))
         })
         .unwrap();
-    cx.update(|cx| state.update(cx, |s, cx| s.connect(0, cx)));
+    cx.update(|cx| state.update(cx, |state, cx| state.connect(0, cx)));
     let first = wait_for_failed_start(&mut cx, &state, 0);
     assert!(
-        first.iter().all(|r| !r.session_break),
+        first.iter().all(|row| !row.session_break),
         "a first connect has nothing to separate"
     );
 
@@ -314,27 +314,38 @@ pub(crate) fn http_bearer_flow() {
         let status = cx
             .update_window(handle.into(), |_, window, cx| {
                 window.render_frame(cx);
-                state.read(cx).servers.first().map(|s| s.status.clone())
+                state
+                    .read(cx)
+                    .servers
+                    .first()
+                    .map(|server| server.status.clone())
             })
             .unwrap();
         if status == Some(Status::Connected) {
             connected = true;
             break;
         }
-        if let Some(Status::Error(e)) = status {
-            panic!("connect failed: {e}");
+        if let Some(Status::Error(error)) = status {
+            panic!("connect failed: {error}");
         }
     }
     assert!(connected, "http bearer server should connect");
     cx.update(|cx| {
-        let s = state.read(cx);
+        let state = state.read(cx);
         assert!(
-            s.secrets
-                .get(&secret_key(&s.servers[0].record.spec))
+            state
+                .secrets
+                .get(&secret_key(&state.servers[0].record.spec))
                 .unwrap()
                 .is_some()
         );
-        assert!(s.servers[0].snapshot().unwrap().tool("multiply").is_some());
+        assert!(
+            state.servers[0]
+                .snapshot()
+                .unwrap()
+                .tool("multiply")
+                .is_some()
+        );
     });
     cx.capture_screenshot(handle.into())
         .unwrap()

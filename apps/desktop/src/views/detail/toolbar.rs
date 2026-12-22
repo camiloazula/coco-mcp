@@ -23,20 +23,20 @@ pub(super) enum Tabs {
 
 /// Toolbar: the tabs at left, `⌘⏎` + action button at right.
 pub(super) fn toolbar(
-    ws: &Workspace,
+    workspace: &Workspace,
     cx: &mut Context<Workspace>,
     tabs: Tabs,
     action: &'static str,
 ) -> Div {
-    let t = *tokens(cx);
-    let schema_tab = ws.selection.schema_tab;
+    let theme = *tokens(cx);
+    let schema_tab = workspace.selection.schema_tab;
     let raw = !schema_tab
-        && ws
+        && workspace
             .selection
             .form
             .as_ref()
-            .is_some_and(|f| f.read(cx).raw_mode);
-    let pending = ws.state.read(cx).response_pending();
+            .is_some_and(|form| form.read(cx).raw_mode);
+    let pending = workspace.state.read(cx).response_pending();
     h_flex()
         .h(px(36.))
         .flex_none()
@@ -44,47 +44,49 @@ pub(super) fn toolbar(
         .justify_between()
         .border_t_1()
         .border_b_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .child(
             h_flex()
                 .gap(px(16.))
-                .when(tabs == Tabs::Declared, |el| {
-                    el.child(
-                        text_tab(cx, "Detail", !schema_tab)
-                            .id("tab-detail")
-                            .on_click(cx.listener(|this, _, _, cx| this.set_detail_tab(cx)))
-                            .test_support(),
-                    )
-                    .child(
-                        text_tab(cx, "Schema", schema_tab)
-                            .id("tab-schema")
-                            .on_click(cx.listener(|this, _, _, cx| this.set_schema_tab(cx)))
-                            .test_support(),
-                    )
+                .when(tabs == Tabs::Declared, |element| {
+                    element
+                        .child(
+                            text_tab(cx, "Detail", !schema_tab)
+                                .id("tab-detail")
+                                .on_click(cx.listener(|this, _, _, cx| this.set_detail_tab(cx)))
+                                .test_support(),
+                        )
+                        .child(
+                            text_tab(cx, "Schema", schema_tab)
+                                .id("tab-schema")
+                                .on_click(cx.listener(|this, _, _, cx| this.set_schema_tab(cx)))
+                                .test_support(),
+                        )
                 })
-                .when(tabs == Tabs::Tool, |el| {
-                    el.child(
-                        text_tab(cx, "Form", !raw && !schema_tab)
-                            .id("tab-form")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.set_raw(false, window, cx)),
-                            )
-                            .test_support(),
-                    )
-                    .child(
-                        text_tab(cx, "Raw", raw)
-                            .id("tab-raw")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.set_raw(true, window, cx)),
-                            )
-                            .test_support(),
-                    )
-                    .child(
-                        text_tab(cx, "Schema", schema_tab)
-                            .id("tab-schema")
-                            .on_click(cx.listener(|this, _, _, cx| this.set_schema_tab(cx)))
-                            .test_support(),
-                    )
+                .when(tabs == Tabs::Tool, |element| {
+                    element
+                        .child(
+                            text_tab(cx, "Form", !raw && !schema_tab)
+                                .id("tab-form")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.set_raw(false, window, cx);
+                                }))
+                                .test_support(),
+                        )
+                        .child(
+                            text_tab(cx, "Raw", raw)
+                                .id("tab-raw")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.set_raw(true, window, cx);
+                                }))
+                                .test_support(),
+                        )
+                        .child(
+                            text_tab(cx, "Schema", schema_tab)
+                                .id("tab-schema")
+                                .on_click(cx.listener(|this, _, _, cx| this.set_schema_tab(cx)))
+                                .test_support(),
+                        )
                 }),
         )
         .child(
@@ -107,7 +109,7 @@ pub(super) fn toolbar(
                 .child(
                     accent_button(cx, action, 24.)
                         .id("call")
-                        .when(pending, |el| el.opacity(0.5))
+                        .when(pending, |element| element.opacity(0.5))
                         .on_click(cx.listener(|this, _, window, cx| this.perform_call(window, cx)))
                         .test_support(),
                 ),

@@ -27,7 +27,9 @@ fn a_second_request_waits_for_the_first() {
     assert!(responses.begin(key(), "tools/call").is_none());
     assert!(responses.is_pending(&key()), "still waiting for the first");
     assert_eq!(
-        responses.get(&key()).map(|r| r.status.clone()),
+        responses
+            .get(&key())
+            .map(|response| response.status.clone()),
         Some(ResponseStatus::Pending)
     );
 
@@ -57,7 +59,9 @@ fn a_late_answer_does_not_overwrite_a_newer_one() {
     );
     assert!(responses.is_pending(&key()));
     assert_eq!(
-        responses.get(&key()).map(|r| r.status.clone()),
+        responses
+            .get(&key())
+            .map(|response| response.status.clone()),
         Some(ResponseStatus::Pending)
     );
 

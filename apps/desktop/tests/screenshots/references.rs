@@ -52,15 +52,16 @@ pub(crate) fn compare_with_references() {
             continue;
         }
         let (mut edges, mut changes) = (0_usize, 0_usize);
-        for (a, b) in want.pixels().zip(got.pixels()) {
-            let most =
-                a.0.iter()
-                    .zip(b.0.iter())
-                    .map(|(x, y)| x.abs_diff(*y))
-                    .max();
+        for (wanted, drawn) in want.pixels().zip(got.pixels()) {
+            let most = wanted
+                .0
+                .iter()
+                .zip(drawn.0.iter())
+                .map(|(x, y)| x.abs_diff(*y))
+                .max();
             match most {
                 Some(0) | None => {}
-                Some(d) if d <= EDGE_TOLERANCE => edges += 1,
+                Some(difference) if difference <= EDGE_TOLERANCE => edges += 1,
                 Some(_) => changes += 1,
             }
         }

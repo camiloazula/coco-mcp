@@ -1,7 +1,7 @@
 //! What the update file keeps, when a check is due and what is offered.
 
 use super::*;
-use crate::{Manager, Scope};
+use crate::{PackageManager, Scope};
 
 const HOUR: i64 = 60 * 60;
 const PUBLISHED: i64 = 1_791_000_000;
@@ -78,7 +78,7 @@ fn versions_compare_as_numbers() {
 #[test]
 fn packages_get_two_hours_to_follow_the_release() {
     let state = found("0.5.0");
-    let npm = Channel::Js(Manager::Npm, Scope::Global);
+    let npm = Channel::Js(PackageManager::Npm, Scope::Global);
     assert_eq!(state.notice("0.4.0", npm, PUBLISHED + HOUR), None);
     assert!(state.notice("0.4.0", npm, PUBLISHED + 2 * HOUR).is_some());
     assert!(
@@ -119,8 +119,8 @@ fn the_file_round_trips_and_keeps_what_another_process_wrote() {
     let path = dir.join("nested").join(FILE);
     assert_eq!(State::load(&path), State::default(), "missing");
 
-    State::update(&path, |s| s.skipped = Some("0.5.0".into())).unwrap();
-    let written = State::update(&path, |s| s.checked_at = Some(PUBLISHED)).unwrap();
+    State::update(&path, |state| state.skipped = Some("0.5.0".into())).unwrap();
+    let written = State::update(&path, |state| state.checked_at = Some(PUBLISHED)).unwrap();
     assert_eq!(written.skipped.as_deref(), Some("0.5.0"), "kept");
     assert_eq!(State::load(&path), written);
 
@@ -138,9 +138,9 @@ fn writes_from_many_threads_keep_every_field() {
             let path = path.clone();
             std::thread::spawn(move || {
                 if i == 7 {
-                    State::update(&path, |s| s.skipped = Some("0.5.0".into())).unwrap();
+                    State::update(&path, |state| state.skipped = Some("0.5.0".into())).unwrap();
                 } else {
-                    State::update(&path, |s| s.checked_at = Some(i)).unwrap();
+                    State::update(&path, |state| state.checked_at = Some(i)).unwrap();
                 }
             })
         })

@@ -34,7 +34,7 @@ impl Workspace {
             .selection
             .completion
             .chosen
-            .take_if(|(a, v)| a == arg && *v == typed)
+            .take_if(|(argument, value)| argument == arg && *value == typed)
             .is_some()
         {
             return;
@@ -49,7 +49,7 @@ impl Workspace {
                 }
                 _ => None,
             };
-            let session = state.server().and_then(|s| s.session.clone());
+            let session = state.server().and_then(|server| server.session.clone());
             match (offered, target, session, state.bridge.clone()) {
                 (true, Some(target), Some(session), Some(bridge)) => {
                     Some((target, session, bridge))
@@ -77,19 +77,20 @@ impl Workspace {
             bridge.run(async move { session.complete(&target, &name, &typed, &filled).await });
         cx.spawn(async move |this, cx| {
             let answer = run.await;
-            let _ = this.update(cx, |ws, cx| {
-                if ws.selection.key != key || ws.selection.completion.asked != seq {
+            let _ = this.update(cx, |workspace, cx| {
+                if workspace.selection.key != key || workspace.selection.completion.asked != seq {
                     return;
                 }
                 match answer {
                     Some(Ok(completion)) if !completion.values.is_empty() => {
-                        ws.selection
+                        workspace
+                            .selection
                             .completion
                             .suggestions
                             .insert(arg, completion.values);
                     }
                     _ => {
-                        ws.selection.completion.suggestions.remove(&arg);
+                        workspace.selection.completion.suggestions.remove(&arg);
                     }
                 }
                 cx.notify();

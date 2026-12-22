@@ -279,7 +279,7 @@ fn the_expanded_log_row_keeps_its_id_until_its_row_leaves() {
         .log
         .rows()
         .iter()
-        .map(|r| r.row_id)
+        .map(|row| row.row_id)
         .collect();
     assert_eq!(ids, (0..MAX_LOG_ROWS as u64).collect::<Vec<_>>());
     state.log_view.expanded = [10].into();
@@ -375,7 +375,7 @@ fn a_burst_of_events_is_one_change() {
     );
     let methods: Vec<&str> = state.servers[0].log.rows()[50..]
         .iter()
-        .map(|r| r.method.as_str())
+        .map(|row| row.method.as_str())
         .collect();
     assert_eq!(methods, ["failed", "stderr", "stderr"]);
 
@@ -413,11 +413,13 @@ fn rows_a_burst_pushes_out_are_announced_to_the_views() {
             .collect()
     };
 
-    state.update(&mut cx, |s, cx| s.push_events(&id, 0, lines(10), cx));
+    state.update(&mut cx, |state, cx| {
+        state.push_events(&id, 0, lines(10), cx);
+    });
     assert!(seen.borrow().is_empty(), "no row left under the cap");
 
-    state.update(&mut cx, |s, cx| {
-        s.push_events(&id, 0, lines(MAX_LOG_ROWS), cx);
+    state.update(&mut cx, |state, cx| {
+        state.push_events(&id, 0, lines(MAX_LOG_ROWS), cx);
     });
     assert_eq!(
         *seen.borrow(),
@@ -432,23 +434,25 @@ fn rows_a_burst_pushes_out_are_announced_to_the_views() {
 #[test]
 fn a_separator_that_pushes_rows_out_names_them() {
     let mut state = AppState::new(None, None);
-    let ix = state.add_demo_server("s", stdio("s"), Status::Off);
+    let index = state.add_demo_server("s", stdio("s"), Status::Off);
     for i in 0..MAX_LOG_ROWS {
-        state.servers[ix].log.push(stderr_row(&format!("line {i}")));
+        state.servers[index]
+            .log
+            .push(stderr_row(&format!("line {i}")));
     }
-    let id = state.servers[ix].record.id.clone();
+    let id = state.servers[index].record.id.clone();
     assert_eq!(
-        state.open_session_log(ix),
+        state.open_session_log(index),
         Some(Gone::LogRows {
             server_id: id,
             before: 1
         })
     );
-    let log = state.servers[ix].log.rows();
+    let log = state.servers[index].log.rows();
     assert_eq!(log.len(), MAX_LOG_ROWS);
     assert!(log.last().is_some_and(|row| row.session_break));
     assert_eq!(
-        state.open_session_log(ix),
+        state.open_session_log(index),
         None,
         "a session that logged nothing adds no second separator"
     );

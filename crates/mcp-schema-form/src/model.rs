@@ -220,9 +220,11 @@ impl FormModel {
     pub fn has_unknown(&self) -> bool {
         match self {
             Self::Unknown { .. } => true,
-            Self::Object { fields, .. } => fields.iter().any(|f| f.model.has_unknown()),
+            Self::Object { fields, .. } => fields.iter().any(|field| field.model.has_unknown()),
             Self::Array { items, .. } => items.has_unknown(),
-            Self::OneOf { variants, .. } => variants.iter().any(|v| v.model.has_unknown()),
+            Self::OneOf { variants, .. } => {
+                variants.iter().any(|variant| variant.model.has_unknown())
+            }
             _ => false,
         }
     }
@@ -230,7 +232,7 @@ impl FormModel {
     /// Look up a field of an object model by name.
     pub fn field(&self, name: &str) -> Option<&Field> {
         match self {
-            Self::Object { fields, .. } => fields.iter().find(|f| f.name == name),
+            Self::Object { fields, .. } => fields.iter().find(|field| field.name == name),
             _ => None,
         }
     }

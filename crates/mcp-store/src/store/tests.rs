@@ -5,21 +5,21 @@ use mcp_core::AuthRef;
 use serde_json::json;
 use std::collections::BTreeMap;
 
-fn stdio(cmd: &str) -> ServerSpec {
+fn stdio(command: &str) -> ServerSpec {
     ServerSpec::Stdio {
-        command: cmd.into(),
+        command: command.into(),
         args: vec![],
         env: BTreeMap::new(),
         cwd: None,
     }
 }
 
-fn snapshot(desc: &str) -> Snapshot {
+fn snapshot(description: &str) -> Snapshot {
     serde_json::from_value(json!({
         "protocolVersion": "2025-11-25",
         "serverInfo": {"name": "mock", "version": "1"},
         "capabilities": {"tools": {}},
-        "tools": [{"name": "echo", "description": desc, "inputSchema": {"type": "object"}}],
+        "tools": [{"name": "echo", "description": description, "inputSchema": {"type": "object"}}],
         "takenAt": "2026-09-11T12:00:00Z"
     }))
     .unwrap()
@@ -136,7 +136,7 @@ fn the_protocol_mode_round_trips() {
         .list_servers()
         .unwrap()
         .into_iter()
-        .map(|s| (s.name, s.protocol))
+        .map(|server| (server.name, server.protocol))
         .collect();
     assert_eq!(
         listed,
@@ -310,14 +310,14 @@ fn agent_call(server: &ServerRecord, name: &str) -> NewCall {
 #[test]
 fn a_call_is_read_back_as_it_was_recorded() {
     let store = Store::open_in_memory().unwrap();
-    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
-    let b = store.get_or_add_server("b", &stdio("b")).unwrap();
+    let first = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let second = store.get_or_add_server("b", &stdio("b")).unwrap();
     let ok = store
         .record_call(NewCall {
             args: json!({"text": "hi"}),
             result: Some(json!({"content": []})),
             elapsed_ms: 12,
-            ..tool_call(&a, "echo")
+            ..tool_call(&first, "echo")
         })
         .unwrap();
     store
@@ -325,16 +325,16 @@ fn a_call_is_read_back_as_it_was_recorded() {
             kind: CallKind::Resource,
             status: CallStatus::Failed,
             error: Some("boom".into()),
-            ..tool_call(&b, "mock://x")
+            ..tool_call(&second, "mock://x")
         })
         .unwrap();
     assert_eq!(store.list_calls(None, 10).unwrap().len(), 2);
     assert_eq!(
-        store.list_calls(Some(&a.id), 10).unwrap(),
+        store.list_calls(Some(&first.id), 10).unwrap(),
         std::slice::from_ref(&ok)
     );
     assert_eq!(store.get_call(&ok.id).unwrap().unwrap().args["text"], "hi");
-    let failed = &store.list_calls(Some(&b.id), 10).unwrap()[0];
+    let failed = &store.list_calls(Some(&second.id), 10).unwrap()[0];
     assert_eq!(failed.status, CallStatus::Failed);
     assert_eq!(failed.error.as_deref(), Some("boom"));
 }
@@ -342,16 +342,16 @@ fn a_call_is_read_back_as_it_was_recorded() {
 #[test]
 fn a_call_goes_alone_or_with_its_server_s_or_with_all() {
     let store = Store::open_in_memory().unwrap();
-    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
-    let b = store.get_or_add_server("b", &stdio("b")).unwrap();
-    store.record_call(tool_call(&a, "echo")).unwrap();
-    store.record_call(tool_call(&b, "echo")).unwrap();
-    let extra = store.record_call(tool_call(&a, "extra")).unwrap();
+    let first = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let second = store.get_or_add_server("b", &stdio("b")).unwrap();
+    store.record_call(tool_call(&first, "echo")).unwrap();
+    store.record_call(tool_call(&second, "echo")).unwrap();
+    let extra = store.record_call(tool_call(&first, "extra")).unwrap();
     assert!(store.delete_call(&extra.id).unwrap());
     assert!(store.get_call(&extra.id).unwrap().is_none());
     assert!(!store.delete_call(&extra.id).unwrap(), "already gone");
-    assert_eq!(store.list_calls(Some(&a.id), 10).unwrap().len(), 1);
-    assert_eq!(store.clear_calls(Some(&a.id)).unwrap(), 1);
+    assert_eq!(store.list_calls(Some(&first.id), 10).unwrap().len(), 1);
+    assert_eq!(store.clear_calls(Some(&first.id)).unwrap(), 1);
     assert_eq!(store.clear_calls(None).unwrap(), 1);
     assert!(store.list_calls(None, 10).unwrap().is_empty());
 }
@@ -359,9 +359,9 @@ fn a_call_goes_alone_or_with_its_server_s_or_with_all() {
 #[test]
 fn an_agent_s_call_keeps_the_name_it_gave() {
     let store = Store::open_in_memory().unwrap();
-    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
-    let own = store.record_call(tool_call(&a, "echo")).unwrap();
-    let by_agent = store.record_call(agent_call(&a, "echo")).unwrap();
+    let first = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let own = store.record_call(tool_call(&first, "echo")).unwrap();
+    let by_agent = store.record_call(agent_call(&first, "echo")).unwrap();
     assert_eq!(by_agent.agent.as_deref(), Some("some-agent"));
     let read = store.get_call(&by_agent.id).unwrap().unwrap();
     assert_eq!(read.agent.as_deref(), Some("some-agent"));
@@ -373,23 +373,25 @@ fn an_agent_s_call_keeps_the_name_it_gave() {
 #[test]
 fn only_an_agent_s_calls_are_pruned_and_the_newest_kept() {
     let store = Store::open_in_memory().unwrap();
-    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
-    let b = store.get_or_add_server("b", &stdio("b")).unwrap();
-    let own = store.record_call(tool_call(&a, "echo")).unwrap();
+    let first = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let second = store.get_or_add_server("b", &stdio("b")).unwrap();
+    let own = store.record_call(tool_call(&first, "echo")).unwrap();
     for n in 0..6 {
-        store.record_call(agent_call(&a, &format!("t{n}"))).unwrap();
+        store
+            .record_call(agent_call(&first, &format!("t{n}")))
+            .unwrap();
     }
-    assert_eq!(store.prune_agent_calls(&a.id, 2).unwrap(), 4, "of six");
+    assert_eq!(store.prune_agent_calls(&first.id, 2).unwrap(), 4, "of six");
     let agents: Vec<String> = store
-        .list_calls(Some(&a.id), 20)
+        .list_calls(Some(&first.id), 20)
         .unwrap()
         .into_iter()
         .filter(|call| call.agent.is_some())
         .map(|call| call.name)
         .collect();
     assert_eq!(agents, ["t5", "t4"], "the newest two");
-    assert_eq!(store.prune_agent_calls(&b.id, 0).unwrap(), 0);
-    store.prune_agent_calls(&a.id, 0).unwrap();
+    assert_eq!(store.prune_agent_calls(&second.id, 0).unwrap(), 0);
+    store.prune_agent_calls(&first.id, 0).unwrap();
     let left = store.list_calls(None, 10).unwrap();
     assert_eq!(left, [own], "Coco's own is kept");
 }
@@ -397,7 +399,7 @@ fn only_an_agent_s_calls_are_pruned_and_the_newest_kept() {
 #[test]
 fn calls_order_by_time_not_text() {
     let store = Store::open_in_memory().unwrap();
-    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let first = store.get_or_add_server("a", &stdio("a")).unwrap();
     // Within one second RFC 3339 fractions differ in width, and as text
     // `.1Z` sorts after `.125Z`.
     let mut ids = Vec::new();
@@ -408,7 +410,7 @@ fn calls_order_by_time_not_text() {
     ] {
         let call = store
             .record_call(NewCall {
-                server_id: a.id.clone(),
+                server_id: first.id.clone(),
                 kind: CallKind::Tool,
                 name: at.into(),
                 args: Value::Null,
@@ -431,7 +433,7 @@ fn calls_order_by_time_not_text() {
     }
     ids.reverse();
     let listed: Vec<String> = store
-        .list_calls(Some(&a.id), 10)
+        .list_calls(Some(&first.id), 10)
         .unwrap()
         .into_iter()
         .map(|call| call.id)

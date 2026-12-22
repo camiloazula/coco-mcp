@@ -58,7 +58,10 @@ impl AppState {
     /// The two newest start picked, so their diff shows without a click.
     fn read_snapshots(&mut self, cx: &mut Context<Self>) {
         let store = self.store.clone();
-        let Some(entry) = self.selected_server.and_then(|ix| self.servers.get_mut(ix)) else {
+        let Some(entry) = self
+            .selected_server
+            .and_then(|index| self.servers.get_mut(index))
+        else {
             return;
         };
         if entry.stored_snapshots.listed.is_some() {
@@ -74,28 +77,28 @@ impl AppState {
             move || {
                 store
                     .list_snapshots(&row, MAX_SNAPSHOTS)
-                    .map_err(|e| e.to_string())
+                    .map_err(|error| error.to_string())
             },
             move |state, listed, cx| {
-                let Some(pos) = state.server_index(&id) else {
+                let Some(position) = state.server_index(&id) else {
                     return;
                 };
                 match listed.unwrap_or_else(|| Err("snapshot task failed".into())) {
                     Ok(listed) => {
-                        let entry = &mut state.servers[pos];
+                        let entry = &mut state.servers[position];
                         entry.stored_snapshots.picked = Picked {
                             older: listed.get(1).map(|stored| stored.id.clone()),
                             newer: listed.first().map(|stored| stored.id.clone()),
                         };
                         entry.stored_snapshots.listed = Some(listed);
-                        state.diff_snapshots(pos, cx);
+                        state.diff_snapshots(position, cx);
                     }
-                    Err(e) => {
+                    Err(error) => {
                         let what = format!(
                             "snapshots of `{}` could not be read",
-                            state.servers[pos].record.name
+                            state.servers[position].record.name
                         );
-                        state.note_failure(&what, e);
+                        state.note_failure(&what, error);
                     }
                 }
                 state.changed(cx);
@@ -106,10 +109,10 @@ impl AppState {
 
     /// Picks stored snapshot `id` for `side`, and compares again.
     pub fn pick_snapshot(&mut self, side: Side, id: String, cx: &mut Context<Self>) {
-        let Some(ix) = self.selected_server else {
+        let Some(index) = self.selected_server else {
             return;
         };
-        let Some(entry) = self.servers.get_mut(ix) else {
+        let Some(entry) = self.servers.get_mut(index) else {
             return;
         };
         let picked = &mut entry.stored_snapshots.picked;
@@ -117,14 +120,14 @@ impl AppState {
             Side::Older => picked.older = Some(id),
             Side::Newer => picked.newer = Some(id),
         }
-        self.diff_snapshots(ix, cx);
+        self.diff_snapshots(index, cx);
         self.changed(cx);
     }
 
-    /// Diff server `ix`'s two picked snapshots, read off the GPUI thread.
-    fn diff_snapshots(&mut self, ix: usize, cx: &mut Context<Self>) {
+    /// Diff server `index`'s two picked snapshots, read off the GPUI thread.
+    fn diff_snapshots(&mut self, index: usize, cx: &mut Context<Self>) {
         let store = self.store.clone();
-        let Some(entry) = self.servers.get_mut(ix) else {
+        let Some(entry) = self.servers.get_mut(index) else {
             return;
         };
         entry.stored_snapshots.diff = None;
@@ -140,7 +143,7 @@ impl AppState {
                 let read = |id: &str| -> Result<mcp_store::SnapshotRecord, String> {
                     store
                         .get_snapshot(id)
-                        .map_err(|e| e.to_string())?
+                        .map_err(|error| error.to_string())?
                         .ok_or_else(|| format!("snapshot {id} is no longer stored"))
                 };
                 let (older, newer) = (read(&older)?, read(&newer)?);

@@ -19,7 +19,7 @@ use crate::views::log::log_menu::row_entries;
 /// A row as the drawer draws it.
 pub(super) struct Drawn<'a> {
     /// Its index in its server's log.
-    pub(super) ix: usize,
+    pub(super) index: usize,
     pub(super) row: &'a LogRow,
     /// Whether its payload is open under it.
     pub(super) expanded: bool,
@@ -39,7 +39,7 @@ pub(super) struct Drawn<'a> {
 pub(super) fn row(
     drawn: Drawn<'_>,
     server: &SharedString,
-    ws: &Workspace,
+    workspace: &Workspace,
     cx: &Context<Workspace>,
 ) -> AnyElement {
     let theme = *tokens(cx);
@@ -47,11 +47,11 @@ pub(super) fn row(
     let is_expanded = drawn.expanded;
     // Keyed by the row's id, not its index: the cap shifts indices.
     let id = row.row_id;
-    let entity = ws.state.clone();
-    let state = ws.state.clone();
+    let entity = workspace.state.clone();
+    let state = workspace.state.clone();
     let server_id = server.clone();
     let line = h_flex()
-        .id(("log-row", drawn.ix))
+        .id(("log-row", drawn.index))
         .w_full()
         .h(px(24.))
         .px(px(12.))
@@ -83,10 +83,10 @@ pub(super) fn row(
     if !is_expanded {
         return line.into_any_element();
     }
-    let toggle = ws.collapse_toggle(cx);
+    let toggle = workspace.collapse_toggle(cx);
     let payload = json_tree(
         &row.payload,
-        &ws.folds(&toggle),
+        &workspace.folds(&toggle),
         &fold_prefix(server, id),
         Fit::Rows,
         cx,

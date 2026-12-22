@@ -16,13 +16,13 @@ const MAX_SUGGESTIONS: usize = 8;
 /// An argument input with the server's suggestions for it underneath; a
 /// suggestion clicked fills the input.
 pub(super) fn with_suggestions(
-    ws: &Workspace,
+    workspace: &Workspace,
     arg: &str,
     control: AnyElement,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let t = *tokens(cx);
-    let values = ws
+    let theme = *tokens(cx);
+    let values = workspace
         .selection
         .completion
         .suggestions
@@ -42,11 +42,11 @@ pub(super) fn with_suggestions(
             let arg = arg.to_owned();
             mono(cx, 12., value.clone())
                 .id(SharedString::from(format!("suggest-{arg}-{i}")))
-                .text_color(t.muted)
-                .hover(|s| s.text_color(t.fg))
+                .text_color(theme.muted)
+                .hover(|style| style.text_color(theme.fg))
                 .cursor_pointer()
-                .on_click(cx.listener(move |ws, _, window, cx| {
-                    ws.choose_suggestion(&arg, value.clone(), window, cx);
+                .on_click(cx.listener(move |workspace, _, window, cx| {
+                    workspace.choose_suggestion(&arg, value.clone(), window, cx);
                 }))
                 .test_support()
                 .into_any_element()
@@ -55,8 +55,8 @@ pub(super) fn with_suggestions(
     v_flex()
         .gap(px(4.))
         .child(control)
-        .when(!chips.is_empty(), |el| {
-            el.child(h_flex().gap(px(12.)).flex_wrap().children(chips))
+        .when(!chips.is_empty(), |element| {
+            element.child(h_flex().gap(px(12.)).flex_wrap().children(chips))
         })
         .into_any_element()
 }
@@ -67,7 +67,7 @@ pub(super) fn arg_row(
     required: bool,
     control: AnyElement,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     h_flex()
         .gap(px(16.))
         .child(
@@ -75,9 +75,9 @@ pub(super) fn arg_row(
                 .w(px(140.))
                 .flex_none()
                 .gap(px(4.))
-                .child(mono(cx, 12., name.to_owned()).text_color(t.muted))
-                .when(required, |el| {
-                    el.child(div().text_size(px(12.)).text_color(t.accent).child("*"))
+                .child(mono(cx, 12., name.to_owned()).text_color(theme.muted))
+                .when(required, |element| {
+                    element.child(div().text_size(px(12.)).text_color(theme.accent).child("*"))
                 }),
         )
         .child(div().flex_1().min_w_0().child(control))

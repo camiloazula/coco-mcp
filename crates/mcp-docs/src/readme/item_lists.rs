@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use super::field_table::table;
 use super::markup::{code, inline, prose};
-use crate::caps::{hints, size_label};
+use crate::capabilities::{hints, size_label};
 use crate::schema::{Param, example_value, params};
 
 /// Writes one tool: its hints, its parameters, its result, and a call.

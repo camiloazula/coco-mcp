@@ -13,49 +13,73 @@ use crate::state::Confirm;
 use crate::theme::tokens;
 use crate::views::{Workspace, muted};
 
+/// What the dialog says before something that cannot be undone.
+struct Warning {
+    /// The heading.
+    title: &'static str,
+    /// The question the two buttons answer.
+    question: String,
+    /// What is lost and what stays.
+    consequence: &'static str,
+    /// The word on the button that goes ahead.
+    action: &'static str,
+}
+
+impl Warning {
+    /// Returns the words for `confirm` on the server called `name`.
+    fn of(confirm: Confirm, name: &str) -> Self {
+        match confirm {
+            Confirm::Delete(_) => Self {
+                title: "Delete server",
+                question: format!("Are you sure you want to delete the MCP server “{name}”?"),
+                consequence: "Its call history, snapshots and stored secret are deleted too. This cannot be undone.",
+                action: "Delete",
+            },
+            Confirm::ClearHistory(_) => Self {
+                title: "Clear history",
+                question: format!("Delete every recorded call of “{name}”?"),
+                consequence: "The server, its snapshots and its credentials stay. This cannot be undone.",
+                action: "Clear",
+            },
+            Confirm::ForgetCredentials(_) => Self {
+                title: "Forget credentials",
+                question: format!("Remove the stored credentials of “{name}”?"),
+                consequence: "The server stays; it asks for a token or an authorization on its next connect.",
+                action: "Forget",
+            },
+        }
+    }
+}
+
 /// The overlay, when a confirmation is pending.
 pub(crate) fn render(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     _window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Option<AnyElement> {
-    let t = *tokens(cx);
-    let (title, question, consequence, action) = {
-        let state = ws.state.read(cx);
+    let theme = *tokens(cx);
+    let Warning {
+        title,
+        question,
+        consequence,
+        action,
+    } = {
+        let state = workspace.state.read(cx);
         let confirm = state.confirm?;
-        let name = state.servers.get(confirm.server())?.record.name.clone();
-        match confirm {
-            Confirm::Delete(_) => (
-                "Delete server",
-                format!("Are you sure you want to delete the MCP server “{name}”?"),
-                "Its call history, snapshots and stored secret are deleted too. This cannot be undone.",
-                "Delete",
-            ),
-            Confirm::ClearHistory(_) => (
-                "Clear history",
-                format!("Delete every recorded call of “{name}”?"),
-                "The server, its snapshots and its credentials stay. This cannot be undone.",
-                "Clear",
-            ),
-            Confirm::ForgetCredentials(_) => (
-                "Forget credentials",
-                format!("Remove the stored credentials of “{name}”?"),
-                "The server stays; it asks for a token or an authorization on its next connect.",
-                "Forget",
-            ),
-        }
+        let name = &state.servers.get(confirm.server())?.record.name;
+        Warning::of(confirm, name)
     };
     let card = v_flex()
         .id("confirm-dialog")
         .key_context(DIALOG)
-        .track_focus(&ws.keyboard.dialog)
+        .track_focus(&workspace.keyboard.dialog)
         .on_action(cx.listener(|this, _: &DialogAccept, _, cx| {
             this.state.update(cx, crate::state::AppState::confirm);
         }))
         .w(px(440.))
-        .bg(t.bg)
+        .bg(theme.bg)
         .border_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .rounded(px(3.))
         .child(
             h_flex()
@@ -63,12 +87,12 @@ pub(crate) fn render(
                 .flex_none()
                 .px(px(16.))
                 .border_b_1()
-                .border_color(t.hair)
+                .border_color(theme.hair)
                 .child(
                     div()
                         .text_size(px(13.))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(t.fg)
+                        .text_color(theme.fg)
                         .child(title),
                 ),
         )
@@ -77,7 +101,12 @@ pub(crate) fn render(
                 .px(px(16.))
                 .py(px(12.))
                 .gap(px(6.))
-                .child(div().text_size(px(13.)).text_color(t.fg).child(question))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(theme.fg)
+                        .child(question),
+                )
                 .child(muted(cx, 12., consequence)),
         )
         .child(
@@ -88,13 +117,13 @@ pub(crate) fn render(
                 .gap(px(16.))
                 .justify_end()
                 .border_t_1()
-                .border_color(t.hair)
+                .border_color(theme.hair)
                 .child(
                     div()
                         .id("confirm-cancel")
                         .text_size(px(12.))
-                        .text_color(t.muted)
-                        .hover(|s| s.text_color(t.fg))
+                        .text_color(theme.muted)
+                        .hover(|style| style.text_color(theme.fg))
                         .cursor_pointer()
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.state
@@ -109,8 +138,8 @@ pub(crate) fn render(
                         .h(px(24.))
                         .px(px(12.))
                         .rounded(px(3.))
-                        .bg(t.err)
-                        .text_color(t.on_accent)
+                        .bg(theme.err)
+                        .text_color(theme.on_accent)
                         .text_size(px(12.))
                         .font_weight(FontWeight::MEDIUM)
                         .cursor_pointer()

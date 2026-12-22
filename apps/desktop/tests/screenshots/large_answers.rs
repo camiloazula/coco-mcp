@@ -112,8 +112,8 @@ fn large_result_folds(live: &mut Live, large_row: usize) {
         .0;
     let path = entries
         .iter()
-        .find(|e| e.label == "Copy path")
-        .map(|e| e.text.clone());
+        .find(|entry| entry.label == "Copy path")
+        .map(|entry| entry.text.clone());
     assert_eq!(path.as_deref(), Some("$.rows"));
     live.cx.update(coco_mcp::clip::close_menu);
 }
@@ -207,7 +207,7 @@ pub(crate) fn live_large_result_flow() {
             cx.new(|cx| Root::new(view, window, cx))
         })
         .unwrap();
-    cx.update(|cx| state.update(cx, |s, cx| s.connect(0, cx)));
+    cx.update(|cx| state.update(cx, |state, cx| state.connect(0, cx)));
     for _ in 0..200 {
         std::thread::sleep(Duration::from_millis(50));
         cx.run_until_parked();
@@ -262,6 +262,6 @@ pub(crate) fn live_large_result_flow() {
         Some(20_000),
         "the header copies the whole answer"
     );
-    cx.update(|cx| state.update(cx, |s, cx| s.disconnect(0, cx)));
+    cx.update(|cx| state.update(cx, |state, cx| state.disconnect(0, cx)));
     cx.run_until_parked();
 }

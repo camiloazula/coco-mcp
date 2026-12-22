@@ -15,7 +15,7 @@ pub(crate) const INSTALL_VAR: &str = "COCO_INSTALL";
 
 /// The package manager behind a JavaScript install.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Manager {
+pub enum PackageManager {
     /// npm, and npx.
     Npm,
     /// pnpm, and `pnpm dlx`.
@@ -43,7 +43,7 @@ pub enum Channel {
     /// The Homebrew formula.
     Homebrew,
     /// One of the npm packages, through a JavaScript package manager.
-    Js(Manager, Scope),
+    Js(PackageManager, Scope),
     /// `cargo install` from the repository.
     Cargo,
     /// A release archive, a build from source, or anything not recognised.
@@ -71,18 +71,22 @@ impl Channel {
         };
         let parts: Vec<_> = exe
             .components()
-            .map(|c| c.as_os_str().to_string_lossy())
+            .map(|component| component.as_os_str().to_string_lossy())
             .collect();
-        let has = |a: &str, b: &str| parts.windows(2).any(|w| w[0] == a && w[1] == b);
+        let has = |first: &str, second: &str| {
+            parts
+                .windows(2)
+                .any(|pair| pair[0] == first && pair[1] == second)
+        };
         if has("Cellar", "coco-mcp") {
             Self::Homebrew
         } else if has(".cargo", "bin") {
             Self::Cargo
-        } else if parts.iter().any(|p| p == "_npx") {
-            Self::Js(Manager::Npm, Scope::Exec)
-        } else if parts.iter().any(|p| p == "node_modules") {
+        } else if parts.iter().any(|part| part == "_npx") {
+            Self::Js(PackageManager::Npm, Scope::Exec)
+        } else if parts.iter().any(|part| part == "node_modules") {
             // The shim would have said more; global is the common case.
-            Self::Js(Manager::Npm, Scope::Global)
+            Self::Js(PackageManager::Npm, Scope::Global)
         } else {
             Self::Archive
         }
@@ -98,10 +102,10 @@ impl Channel {
         }
         let (manager, scope) = value.trim().split_once('-')?;
         let manager = match manager {
-            "npm" => Manager::Npm,
-            "pnpm" => Manager::Pnpm,
-            "yarn" => Manager::Yarn,
-            "bun" => Manager::Bun,
+            "npm" => PackageManager::Npm,
+            "pnpm" => PackageManager::Pnpm,
+            "yarn" => PackageManager::Yarn,
+            "bun" => PackageManager::Bun,
             _ => return None,
         };
         let scope = match scope {
@@ -116,7 +120,7 @@ impl Channel {
     /// The command that upgrades this install, or `None` when there is
     /// none to give and the release page is the way.
     pub fn command(self) -> Option<&'static str> {
-        use Manager::{Bun, Npm, Pnpm, Yarn};
+        use PackageManager::{Bun, Npm, Pnpm, Yarn};
         use Scope::{Exec, Global, Project};
         Some(match self {
             Self::Homebrew => "brew upgrade coco-mcp",

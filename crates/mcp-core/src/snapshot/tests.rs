@@ -29,18 +29,19 @@ fn unknown_fields_survive_round_trip() {
 
 #[test]
 fn digest_ignores_taken_at_and_key_order() {
-    let a = sample();
-    let mut b = sample();
-    b.taken_at = OffsetDateTime::UNIX_EPOCH;
-    assert_eq!(a.digest(), b.digest());
+    let original = sample();
+    let mut reordered = sample();
+    reordered.taken_at = OffsetDateTime::UNIX_EPOCH;
+    assert_eq!(original.digest(), reordered.digest());
 
-    let mut c = sample();
-    c.tools[0].input_schema = json!({"properties": {"text": {"type": "string"}}, "type": "object"});
-    assert_eq!(a.digest(), c.digest());
+    let mut described = sample();
+    described.tools[0].input_schema =
+        json!({"properties": {"text": {"type": "string"}}, "type": "object"});
+    assert_eq!(original.digest(), described.digest());
 
-    let mut d = sample();
-    d.tools[0].description = Some("changed".into());
-    assert_ne!(a.digest(), d.digest());
+    let mut other = sample();
+    other.tools[0].description = Some("changed".into());
+    assert_ne!(original.digest(), other.digest());
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn helpers_find_items() {
 
 #[test]
 fn display_names_follow_the_spec_order() {
-    let tool = |v: Value| serde_json::from_value::<Tool>(v).unwrap();
+    let tool = |value: Value| serde_json::from_value::<Tool>(value).unwrap();
     let schema = json!({"type": "object"});
     let bare = tool(json!({"name": "echo", "inputSchema": schema}));
     assert_eq!(bare.display_name(), "echo");

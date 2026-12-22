@@ -10,7 +10,7 @@ fn from_path(path: &str) -> Channel {
 fn the_shim_names_the_install() {
     assert_eq!(
         Channel::from_parts(Some("pnpm-global"), None),
-        Channel::Js(Manager::Pnpm, Scope::Global)
+        Channel::Js(PackageManager::Pnpm, Scope::Global)
     );
     assert_eq!(
         Channel::from_parts(
@@ -19,7 +19,7 @@ fn the_shim_names_the_install() {
                 "/opt/homebrew/Cellar/coco-mcp/0.4.0/bin/coco-mcp"
             ))
         ),
-        Channel::Js(Manager::Npm, Scope::Exec),
+        Channel::Js(PackageManager::Npm, Scope::Exec),
         "the variable outranks the path"
     );
     assert_eq!(
@@ -54,13 +54,13 @@ fn the_path_tells_homebrew_npm_and_archives_apart() {
     );
     assert_eq!(
         from_path("/Users/me/.npm/_npx/1a2b/node_modules/coco-mcp-darwin-arm64/coco-mcp"),
-        Channel::Js(Manager::Npm, Scope::Exec)
+        Channel::Js(PackageManager::Npm, Scope::Exec)
     );
     assert_eq!(
         from_path(
             "/usr/local/lib/node_modules/coco-mcp/node_modules/coco-mcp-darwin-arm64/coco-mcp"
         ),
-        Channel::Js(Manager::Npm, Scope::Global)
+        Channel::Js(PackageManager::Npm, Scope::Global)
     );
     assert_eq!(from_path("/Users/me/.cargo/bin/coco-mcp"), Channel::Cargo);
     assert_eq!(from_path("/Users/me/bin/coco-mcp"), Channel::Archive);
@@ -76,12 +76,12 @@ fn the_path_tells_homebrew_npm_and_archives_apart() {
 fn every_install_but_an_archive_has_a_command_and_lags() {
     assert_eq!(Channel::Homebrew.command(), Some("brew upgrade coco-mcp"));
     assert_eq!(
-        Channel::Js(Manager::Npm, Scope::Exec).command(),
+        Channel::Js(PackageManager::Npm, Scope::Exec).command(),
         Some("npx coco-mcp@latest")
     );
     assert_eq!(Channel::Archive.command(), None);
     assert!(Channel::Homebrew.lags());
-    assert!(Channel::Js(Manager::Bun, Scope::Project).lags());
+    assert!(Channel::Js(PackageManager::Bun, Scope::Project).lags());
     assert!(!Channel::Archive.lags());
     assert!(!Channel::Cargo.lags(), "it builds from the repository");
 }

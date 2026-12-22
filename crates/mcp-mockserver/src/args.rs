@@ -15,18 +15,22 @@ pub struct EchoArgs {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct AddArgs {
     /// Left operand.
-    pub a: f64,
+    #[serde(rename = "a")]
+    pub left: f64,
     /// Right operand.
-    pub b: f64,
+    #[serde(rename = "b")]
+    pub right: f64,
 }
 
 /// Arguments for `add` (schema `v2`): `precision` is new and required.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct AddArgsV2 {
     /// Left operand.
-    pub a: f64,
+    #[serde(rename = "a")]
+    pub left: f64,
     /// Right operand.
-    pub b: f64,
+    #[serde(rename = "b")]
+    pub right: f64,
     /// Decimal places to round the sum to.
     pub precision: u32,
 }
@@ -304,9 +308,11 @@ pub struct SampleArgs {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct MultiplyArgs {
     /// Left factor.
-    pub a: f64,
+    #[serde(rename = "a")]
+    pub left: f64,
     /// Right factor.
-    pub b: f64,
+    #[serde(rename = "b")]
+    pub right: f64,
 }
 
 /// Arguments for the `greet` prompt.

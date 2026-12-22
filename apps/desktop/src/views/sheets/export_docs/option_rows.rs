@@ -28,38 +28,38 @@ const SECTIONS: [Pick; 6] = [
     (
         "docs-instructions",
         "Instructions",
-        |o| o.sections.instructions,
-        |o, on| o.sections.instructions = on,
+        |options| options.sections.instructions,
+        |options, on| options.sections.instructions = on,
     ),
     (
         "docs-capabilities",
         "Capabilities",
-        |o| o.sections.capabilities,
-        |o, on| o.sections.capabilities = on,
+        |options| options.sections.capabilities,
+        |options, on| options.sections.capabilities = on,
     ),
     (
         "docs-tools",
         "Tools",
-        |o| o.sections.tools,
-        |o, on| o.sections.tools = on,
+        |options| options.sections.tools,
+        |options, on| options.sections.tools = on,
     ),
     (
         "docs-resources",
         "Resources",
-        |o| o.sections.resources,
-        |o, on| o.sections.resources = on,
+        |options| options.sections.resources,
+        |options, on| options.sections.resources = on,
     ),
     (
         "docs-templates",
         "Templates",
-        |o| o.sections.templates,
-        |o, on| o.sections.templates = on,
+        |options| options.sections.templates,
+        |options, on| options.sections.templates = on,
     ),
     (
         "docs-prompts",
         "Prompts",
-        |o| o.sections.prompts,
-        |o, on| o.sections.prompts = on,
+        |options| options.sections.prompts,
+        |options, on| options.sections.prompts = on,
     ),
 ];
 
@@ -67,20 +67,20 @@ const FORMATS: [Pick; 3] = [
     (
         "docs-html",
         "HTML page",
-        |o| o.formats.html,
-        |o, on| o.formats.html = on,
+        |options| options.formats.html,
+        |options, on| options.formats.html = on,
     ),
     (
         "docs-markdown",
         "Markdown",
-        |o| o.formats.markdown,
-        |o, on| o.formats.markdown = on,
+        |options| options.formats.markdown,
+        |options, on| options.formats.markdown = on,
     ),
     (
         "docs-spec",
         "JSON spec",
-        |o| o.formats.spec,
-        |o, on| o.formats.spec = on,
+        |options| options.formats.spec,
+        |options, on| options.formats.spec = on,
     ),
 ];
 
@@ -92,12 +92,12 @@ fn row(
     control: AnyElement,
     cx: &App,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     v_flex()
         .py(px(12.))
         .gap(px(8.))
         .border_b_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .child(
             v_flex()
                 .gap(px(3.))
@@ -110,7 +110,7 @@ fn row(
 
 /// A chip that turns `pick` on or off.
 fn chip(sheet: &ExportDocs, pick: &Pick, cx: &mut Context<ExportDocs>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let (id, label, get, set) = *pick;
     let on = get(&sheet.choices.options);
     h_flex()
@@ -120,23 +120,23 @@ fn chip(sheet: &ExportDocs, pick: &Pick, cx: &mut Context<ExportDocs>) -> AnyEle
         .gap(px(6.))
         .rounded(px(13.))
         .border_1()
-        .border_color(if on { t.accent } else { t.hair })
+        .border_color(if on { theme.accent } else { theme.hair })
         .text_size(px(12.))
-        .text_color(if on { t.accent } else { t.muted })
-        .hover(move |s| s.text_color(if on { t.accent } else { t.fg }))
+        .text_color(if on { theme.accent } else { theme.muted })
+        .hover(move |style| style.text_color(if on { theme.accent } else { theme.fg }))
         .cursor_pointer()
         // A check when on and a plus when off: the slot is always
         // filled, so a chip keeps its width when it is toggled.
         .child(Icon::new(if on { IconName::Check } else { IconName::Plus }).with_size(px(12.)))
         .child(label)
-        .on_click(cx.listener(move |this, _, _, cx| this.change(cx, |o| set(o, !on))))
+        .on_click(cx.listener(move |this, _, _, cx| this.change(cx, |options| set(options, !on))))
         .test_support()
         .into_any_element()
 }
 
 /// What the page documents.
 pub(super) fn include_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
-    let chips: Vec<AnyElement> = SECTIONS.iter().map(|p| chip(sheet, p, cx)).collect();
+    let chips: Vec<AnyElement> = SECTIONS.iter().map(|part| chip(sheet, part, cx)).collect();
     row(
         "Include",
         "What the page documents. A list the server has nothing in is left out.",
@@ -151,7 +151,7 @@ pub(super) fn include_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> A
 
 /// Which formats are written.
 pub(super) fn formats_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
-    let chips: Vec<AnyElement> = FORMATS.iter().map(|p| chip(sheet, p, cx)).collect();
+    let chips: Vec<AnyElement> = FORMATS.iter().map(|part| chip(sheet, part, cx)).collect();
     row(
         "Formats",
         "The HTML page (index.html) needs nothing fetched, so it opens offline or from \
@@ -165,7 +165,7 @@ pub(super) fn formats_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> A
 /// Where the files go, which of them are already there, and the button
 /// that opens the folder picker.
 pub(super) fn folder_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let names = sheet.choices.options.formats.file_names();
     let writes = if names.is_empty() {
         "Choose a format to write.".to_owned()
@@ -197,9 +197,9 @@ pub(super) fn folder_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> An
                 .flex()
                 .items_center()
                 .rounded(px(3.))
-                .bg(t.field)
+                .bg(theme.field)
                 .border_1()
-                .border_color(t.hair)
+                .border_color(theme.hair)
                 .font_family(crate::theme::mono(cx))
                 .text_size(px(12.))
                 .child(
@@ -226,7 +226,7 @@ pub(super) fn folder_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> An
                 div()
                     .id("docs-writes")
                     .text_size(px(12.))
-                    .text_color(if replacing { t.fg } else { t.muted })
+                    .text_color(if replacing { theme.fg } else { theme.muted })
                     .whitespace_normal()
                     .child(writes)
                     .test_support(),

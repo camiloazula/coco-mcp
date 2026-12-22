@@ -37,8 +37,8 @@ impl Error {
     pub fn is_refusal(&self) -> bool {
         match self {
             Self::SecretInSpec(_) => true,
-            Self::Sqlite(e) => {
-                e.sqlite_extended_error_code() == Some(rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
+            Self::Sqlite(error) => {
+                error.sqlite_extended_error_code() == Some(rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
             }
             _ => false,
         }

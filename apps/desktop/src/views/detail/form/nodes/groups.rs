@@ -125,8 +125,8 @@ pub(super) fn object_node(
         .pl(px(16.))
         .border_l_1()
         .border_color(tokens(cx).hair)
-        .when(rows.is_empty(), |el| {
-            el.child(muted(cx, 12., "Empty object"))
+        .when(rows.is_empty(), |element| {
+            element.child(muted(cx, 12., "Empty object"))
         })
         .children(rows);
     v_flex()

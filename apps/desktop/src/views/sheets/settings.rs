@@ -108,7 +108,7 @@ impl Settings {
 
     /// The window holding the sheet applies the theme once the model has it.
     fn set_dark(&mut self, dark: bool, cx: &mut Context<Self>) {
-        self.state.update(cx, |s, cx| s.set_dark(dark, cx));
+        self.state.update(cx, |state, cx| state.set_dark(dark, cx));
     }
 }
 
@@ -122,7 +122,7 @@ impl Focusable for Settings {
 
 impl Render for Settings {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         let nav = Section::ALL.map(|section| {
             let chosen = section == self.section;
             h_flex()
@@ -132,10 +132,10 @@ impl Render for Settings {
                 .gap(px(10.))
                 .rounded(px(3.))
                 .text_size(px(13.))
-                .text_color(if chosen { t.fg } else { t.muted })
-                .when(chosen, |el| el.bg(t.sel))
-                .when(!chosen, |el| {
-                    el.hover(move |s| s.bg(t.hover).text_color(t.fg))
+                .text_color(if chosen { theme.fg } else { theme.muted })
+                .when(chosen, |element| element.bg(theme.sel))
+                .when(!chosen, |element| {
+                    element.hover(move |style| style.bg(theme.hover).text_color(theme.fg))
                 })
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -154,8 +154,8 @@ impl Render for Settings {
             .id("close-settings")
             .p(px(4.))
             .rounded(px(3.))
-            .text_color(t.muted)
-            .hover(move |s| s.text_color(t.fg).bg(t.hover))
+            .text_color(theme.muted)
+            .hover(move |style| style.text_color(theme.fg).bg(theme.hover))
             .cursor_pointer()
             .tooltip(|window, cx| Tooltip::new("Close  Esc").build(window, cx))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(DismissEvent)))
@@ -174,10 +174,10 @@ impl Render for Settings {
             .size_full()
             .max_w(px(MAX.0))
             .max_h(px(MAX.1))
-            .bg(t.bg)
-            .text_color(t.fg)
+            .bg(theme.bg)
+            .text_color(theme.fg)
             .border_1()
-            .border_color(t.hair)
+            .border_color(theme.hair)
             .rounded(px(3.))
             .shadow_lg()
             .child(
@@ -187,18 +187,18 @@ impl Render for Settings {
                     .h_full()
                     .p(px(8.))
                     .gap(px(2.))
-                    .bg(t.sunk)
+                    .bg(theme.sunk)
                     .rounded_tl(px(3.))
                     .rounded_bl(px(3.))
                     .border_r_1()
-                    .border_color(t.hair)
+                    .border_color(theme.hair)
                     .child(
                         div()
                             .px(px(10.))
                             .pt(px(8.))
                             .pb(px(6.))
                             .text_size(px(11.))
-                            .text_color(t.muted)
+                            .text_color(theme.muted)
                             .child("Settings"),
                     )
                     .children(nav),

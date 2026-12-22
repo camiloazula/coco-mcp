@@ -17,9 +17,9 @@ use crate::views::Workspace;
 ///
 /// Delete needs a selected server. Edit needs one whose settings are not on
 /// screen already.
-pub(super) fn server_actions(ws: &Workspace, cx: &Context<Workspace>) -> impl IntoElement {
+pub(super) fn server_actions(workspace: &Workspace, cx: &Context<Workspace>) -> impl IntoElement {
     let theme = *tokens(cx);
-    let state = ws.state.read(cx);
+    let state = workspace.state.read(cx);
     let has_selection = state.selected_server.is_some() && state.form.screen != Screen::AddServer;
     let is_editable = has_selection && state.settings_pane().is_none();
     let add = action("add-server", IconName::Plus, "Add server", theme.fg, cx)

@@ -17,14 +17,14 @@ use crate::views::muted;
 
 /// The port input, with its error when the last entry was refused.
 fn port_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let mut description = vec![note(cx, "Press Enter to apply.")];
-    if let Some(e) = sheet.gateway.port_error.clone() {
+    if let Some(error) = sheet.gateway.port_error.clone() {
         description.push(
             div()
                 .text_size(px(12.))
-                .text_color(t.err)
-                .child(e)
+                .text_color(theme.err)
+                .child(error)
                 .into_any_element(),
         );
     }
@@ -41,7 +41,7 @@ fn port_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
 
 /// The access token: its end, and what can be done with it.
 fn token_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let hint = sheet.state.read(cx).gateway.token_hint();
     let control = match hint {
         Some(hint) => h_flex()
@@ -50,7 +50,7 @@ fn token_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
                 div()
                     .font_family(crate::theme::mono(cx))
                     .text_size(px(12.))
-                    .text_color(t.fg)
+                    .text_color(theme.fg)
                     .child(hint),
             )
             .child(choice(
@@ -86,12 +86,12 @@ fn token_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
 
 /// An address, in the row's description.
 fn address(url: String, on: bool, cx: &App) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     div()
         .truncate()
         .font_family(crate::theme::mono(cx))
         .text_size(px(11.))
-        .text_color(if on { t.fg } else { t.muted })
+        .text_color(if on { theme.fg } else { theme.muted })
         .child(url)
         .into_any_element()
 }
@@ -115,7 +115,7 @@ fn root_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
             .settings
             .plan(&records)
             .iter()
-            .any(|(_, p)| p.on);
+            .any(|(_, included)| included.on);
         (
             format!("http://127.0.0.1:{}/", state.gateway.settings.port),
             any,
@@ -161,7 +161,7 @@ fn status_note(sheet: &Settings, cx: &App) -> (String, bool) {
             };
             (format!("Listening on {addr} · {who}"), false)
         }
-        GatewayStatus::Failed(e) => (e.clone(), true),
+        GatewayStatus::Failed(error) => (error.clone(), true),
     }
 }
 
@@ -171,7 +171,7 @@ pub(super) fn gateway_section(
     window: &mut Window,
     cx: &mut Context<Settings>,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let on = sheet.state.read(cx).gateway.settings.on;
     let (note, failed) = status_note(sheet, cx);
     let state = sheet.state.clone();
@@ -181,12 +181,12 @@ pub(super) fn gateway_section(
         Toggle::enabled(on),
         cx,
         move |next, _, cx| {
-            state.update(cx, |s, cx| s.gateway_set_on(next, cx));
+            state.update(cx, |state, cx| state.gateway_set_on(next, cx));
         },
     );
     let status = div()
         .text_size(px(12.))
-        .text_color(if failed { t.err } else { t.muted })
+        .text_color(if failed { theme.err } else { theme.muted })
         .whitespace_normal()
         .child(note)
         .into_any_element();
@@ -207,12 +207,12 @@ fn servers_table(
     window: &mut Window,
     cx: &mut Context<Settings>,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let (plan, port, names) = {
         let state = sheet.state.read(cx);
         let records = state.server_records();
         let plan = state.gateway.settings.plan(&records);
-        let names: Vec<String> = records.iter().map(|r| r.name.clone()).collect();
+        let names: Vec<String> = records.iter().map(|record| record.name.clone()).collect();
         (plan, state.gateway.settings.port, names)
     };
     if plan.is_empty() {
@@ -231,7 +231,7 @@ fn servers_table(
         let copied = (included.namespace.clone(), url.clone());
         let (state, included_id) = (sheet.state.clone(), id.clone());
         let mut description = vec![address(url, included.on, cx)];
-        if let Some((_, e)) = sheet
+        if let Some((_, error)) = sheet
             .gateway
             .path_error
             .clone()
@@ -240,8 +240,8 @@ fn servers_table(
             description.push(
                 div()
                     .text_size(px(12.))
-                    .text_color(t.err)
-                    .child(e)
+                    .text_color(theme.err)
+                    .child(error)
                     .into_any_element(),
             );
         }
@@ -264,8 +264,8 @@ fn servers_table(
                 Toggle::enabled(included.on),
                 cx,
                 move |next, _, cx| {
-                    state.update(cx, |s, cx| {
-                        let _ = s.gateway_set_server(&included_id, Some(next), None, cx);
+                    state.update(cx, |state, cx| {
+                        let _ = state.gateway_set_server(&included_id, Some(next), None, cx);
                     });
                 },
             ))
@@ -278,7 +278,7 @@ fn servers_table(
             div()
                 .pb(px(2.))
                 .text_size(px(11.))
-                .text_color(t.muted)
+                .text_color(theme.muted)
                 .child("Servers"),
         )
         .children(rows)

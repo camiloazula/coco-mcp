@@ -9,29 +9,29 @@ use crate::schema::Schema;
 
 #[test]
 fn tool_lists_differ_between_schemas() {
-    let a: Vec<String> = MockServer::new(Schema::V1)
+    let first: Vec<String> = MockServer::new(Schema::V1)
         .tool_router
         .list_all()
         .into_iter()
-        .map(|t| t.name.to_string())
+        .map(|tool| tool.name.to_string())
         .collect();
-    let b: Vec<String> = MockServer::new(Schema::V2)
+    let second: Vec<String> = MockServer::new(Schema::V2)
         .tool_router
         .list_all()
         .into_iter()
-        .map(|t| t.name.to_string())
+        .map(|tool| tool.name.to_string())
         .collect();
-    assert!(a.contains(&"echo".to_string()));
-    assert!(!b.contains(&"echo".to_string()));
-    assert!(b.contains(&"multiply".to_string()));
-    assert!(a.contains(&"add".to_string()) && b.contains(&"add".to_string()));
+    assert!(first.contains(&"echo".to_string()));
+    assert!(!second.contains(&"echo".to_string()));
+    assert!(second.contains(&"multiply".to_string()));
+    assert!(first.contains(&"add".to_string()) && second.contains(&"add".to_string()));
 }
 
 #[test]
 fn reads_known_resources() {
     let server = MockServer::new(Schema::V1);
-    for r in server.resources() {
-        assert!(server.read(&r.uri).is_some(), "{}", r.uri);
+    for resource in server.resources() {
+        assert!(server.read(&resource.uri).is_some(), "{}", resource.uri);
     }
     assert!(server.read("mock://item/42").is_some());
     assert!(server.read("mock://nope").is_none());
@@ -72,7 +72,7 @@ fn faults_leave_tools_and_reads_alone() {
     assert_eq!(server.faults, faults);
     assert_eq!(MockServer::new(Schema::V1).faults, Faults::default());
     let tools = server.tool_router.list_all();
-    assert!(tools.iter().any(|t| t.name == "echo"));
+    assert!(tools.iter().any(|tool| tool.name == "echo"));
     assert!(server.read("mock://text/hello").is_some());
     assert!(server.read("mock://item/42").is_some());
 }

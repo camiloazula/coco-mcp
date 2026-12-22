@@ -38,11 +38,15 @@ fn request(params: Value) -> LogRow {
 }
 
 fn labels(entries: &[MenuEntry]) -> Vec<&str> {
-    entries.iter().map(|e| e.label.as_ref()).collect()
+    entries.iter().map(|entry| entry.label.as_ref()).collect()
 }
 
 fn text<'a>(entries: &'a [MenuEntry], label: &str) -> &'a str {
-    &entries.iter().find(|e| e.label == label).unwrap().text
+    &entries
+        .iter()
+        .find(|entry| entry.label == label)
+        .unwrap()
+        .text
 }
 
 #[test]

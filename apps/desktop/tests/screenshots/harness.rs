@@ -113,16 +113,16 @@ pub(crate) fn item_index(
     })
 }
 
-/// Click row `ix` of the item list, scrolled to it first: a list drawn
+/// Click row `index` of the item list, scrolled to it first: a list drawn
 /// above the log drawer shows fewer rows than the mock server lists, and
 /// a row out of view is not built.
-pub(crate) fn click_item(window: &mut gpui_kit::Window, ix: usize, cx: &mut gpui_kit::App) {
-    if window.try_find(("item", ix)).is_none() {
-        let down = point(px(0.), px(-28. * ix as f32));
+pub(crate) fn click_item(window: &mut gpui_kit::Window, index: usize, cx: &mut gpui_kit::App) {
+    if window.try_find(("item", index)).is_none() {
+        let down = point(px(0.), px(-28. * index as f32));
         window.scroll("item-rows", gpui_kit::ScrollDelta::Pixels(down), cx);
         window.render_frame(cx);
     }
-    window.click(("item", ix), cx);
+    window.click(("item", index), cx);
 }
 
 /// Wait until the server has asked something (a dialog is open).
@@ -179,8 +179,8 @@ pub(crate) fn wait_for_failed_start(
         let rows = log.get(from..).unwrap_or_default();
         let explained = rows
             .iter()
-            .any(|r| r.method == "stderr" && r.body.contains("unknown argument"));
-        if failed && explained && rows.iter().any(|r| r.method == "failed") {
+            .any(|row| row.method == "stderr" && row.body.contains("unknown argument"));
+        if failed && explained && rows.iter().any(|row| row.method == "failed") {
             return log;
         }
     }
@@ -190,7 +190,7 @@ pub(crate) fn wait_for_failed_start(
 /// What identifies a log row across renders: its clock, method and body.
 pub(crate) fn log_lines(log: &[LogRow]) -> Vec<(String, String, String)> {
     log.iter()
-        .map(|r| (r.time.clone(), r.method.clone(), r.body.clone()))
+        .map(|row| (row.time.clone(), row.method.clone(), row.body.clone()))
         .collect()
 }
 
@@ -207,7 +207,10 @@ pub(crate) fn wait_for_response(
         let status = cx
             .update_window(handle.into(), |_, window, cx| {
                 window.render_frame(cx);
-                state.read(cx).response().map(|r| r.status.clone())
+                state
+                    .read(cx)
+                    .response()
+                    .map(|response| response.status.clone())
             })
             .unwrap();
         match status {

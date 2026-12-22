@@ -16,7 +16,7 @@ use crate::views::accent_button;
 
 /// The error, if any, and the two buttons.
 pub(super) fn footer(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let nothing = sheet.choices.options.formats.file_names().is_empty();
     // A button that cannot be pressed says why in its tooltip.
     let export_tip = if sheet.writing.is_running {
@@ -36,9 +36,11 @@ pub(super) fn footer(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyEle
         28.,
     )
     .id("export-docs-export")
-    .when(nothing || sheet.writing.is_running, |el| el.opacity(0.5))
-    .when(!nothing && !sheet.writing.is_running, |el| {
-        el.on_click(cx.listener(|this, _, _, cx| this.export(cx)))
+    .when(nothing || sheet.writing.is_running, |element| {
+        element.opacity(0.5)
+    })
+    .when(!nothing && !sheet.writing.is_running, |element| {
+        element.on_click(cx.listener(|this, _, _, cx| this.export(cx)))
     })
     .tooltip(move |window, cx| Tooltip::new(export_tip).build(window, cx))
     .test_support();
@@ -49,9 +51,9 @@ pub(super) fn footer(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyEle
         "The preview is the page: turn on HTML page under Formats"
     };
     let preview = secondary_button(cx, "export-docs-preview", "Preview in browser")
-        .when(!html, |el| el.opacity(0.5))
-        .when(html, |el| {
-            el.on_click(cx.listener(|this, _, _, cx| this.preview(cx)))
+        .when(!html, |element| element.opacity(0.5))
+        .when(html, |element| {
+            element.on_click(cx.listener(|this, _, _, cx| this.preview(cx)))
         })
         .tooltip(move |window, cx| Tooltip::new(preview_tip).build(window, cx))
         .test_support();
@@ -61,13 +63,13 @@ pub(super) fn footer(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyEle
         .px(px(28.))
         .py(px(14.))
         .border_t_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .text_size(px(12.))
-                .text_color(t.err)
+                .text_color(theme.err)
                 .children(sheet.writing.error.clone()),
         )
         .child(preview)
@@ -77,7 +79,7 @@ pub(super) fn footer(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyEle
 
 /// What the page will hold, and each gap a reader would trip on.
 pub(super) fn readiness(sheet: &ExportDocs, cx: &App) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let gaps = sheet.ready.gaps.iter().enumerate().map(|(i, gap)| {
         let failed = matches!(gap, Gap::ListFailed { .. });
         // A failed list is a warning; a missing description, a note.
@@ -89,7 +91,7 @@ pub(super) fn readiness(sheet: &ExportDocs, cx: &App) -> AnyElement {
             div()
                 .size(px(4.))
                 .rounded_full()
-                .bg(t.muted)
+                .bg(theme.muted)
                 .into_any_element()
         };
         h_flex()
@@ -97,7 +99,7 @@ pub(super) fn readiness(sheet: &ExportDocs, cx: &App) -> AnyElement {
             .items_start()
             .gap(px(8.))
             .text_size(px(12.))
-            .text_color(if failed { t.err } else { t.muted })
+            .text_color(if failed { theme.err } else { theme.muted })
             .child(
                 h_flex()
                     .flex_none()
@@ -116,23 +118,23 @@ pub(super) fn readiness(sheet: &ExportDocs, cx: &App) -> AnyElement {
         .p(px(14.))
         .gap(px(6.))
         .rounded(px(3.))
-        .bg(t.sunk)
+        .bg(theme.sunk)
         .border_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .child(
             h_flex()
                 .justify_between()
                 .child(
                     div()
                         .text_size(px(12.))
-                        .text_color(t.muted)
+                        .text_color(theme.muted)
                         .child("What the page will hold"),
                 )
-                .when(sheet.ready.gaps.is_empty(), |el| {
-                    el.child(
+                .when(sheet.ready.gaps.is_empty(), |element| {
+                    element.child(
                         div()
                             .text_size(px(12.))
-                            .text_color(t.accent)
+                            .text_color(theme.accent)
                             .child("Nothing missing"),
                     )
                 }),
@@ -155,17 +157,17 @@ pub(super) fn secondary_button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
 ) -> gpui_kit::Stateful<gpui_kit::Div> {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     h_flex()
         .id(id.into())
         .h(px(28.))
         .px(px(12.))
         .rounded(px(3.))
         .border_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .text_size(px(12.))
-        .text_color(t.fg)
-        .hover(move |s| s.bg(t.hover))
+        .text_color(theme.fg)
+        .hover(move |style| style.bg(theme.hover))
         .cursor_pointer()
         .child(label.into())
 }

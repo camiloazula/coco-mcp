@@ -87,9 +87,9 @@ fn a_result_names_the_resources_it_points_at() {
 
 #[test]
 fn capabilities_are_what_any_server_can_do() {
-    let a = json!({"tools": {"listChanged": true}, "logging": {}});
-    let b = json!({"tools": {}, "resources": {"subscribe": true, "listChanged": false}});
-    let all = capabilities([&a, &b]);
+    let first = json!({"tools": {"listChanged": true}, "logging": {}});
+    let second = json!({"tools": {}, "resources": {"subscribe": true, "listChanged": false}});
+    let all = capabilities([&first, &second]);
     assert_eq!(all["tools"]["listChanged"], true);
     assert_eq!(all["resources"]["subscribe"], true);
     assert_eq!(all["resources"]["listChanged"], false);

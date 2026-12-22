@@ -52,27 +52,31 @@ const PAGE_ERR: &str = "<!doctype html><meta charset=utf-8><title>Coco MCP</titl
 
 async fn callback(
     State(shared): State<Shared>,
-    Query(q): Query<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> (StatusCode, Html<&'static str>) {
     // The port is guessable and any local page can send a GET here: a
     // request without the state this flow issued is turned away without
     // consuming the one answer, so the real redirect still finds a listener.
-    let expected = shared.expected.lock().ok().and_then(|e| e.clone());
+    let expected = shared
+        .expected
+        .lock()
+        .ok()
+        .and_then(|expected| expected.clone());
     if let Some(expected) = expected
-        && q.get("state") != Some(&expected)
+        && query.get("state") != Some(&expected)
     {
         return (StatusCode::BAD_REQUEST, Html(PAGE_ERR));
     }
     let slot = shared.slot;
-    let result = match (q.get("code"), q.get("state")) {
+    let result = match (query.get("code"), query.get("state")) {
         (Some(code), Some(state)) => Ok(Callback {
             code: code.clone(),
             state: state.clone(),
-            issuer: q.get("iss").cloned(),
+            issuer: query.get("iss").cloned(),
         }),
-        _ => Err(q
+        _ => Err(query
             .get("error_description")
-            .or_else(|| q.get("error"))
+            .or_else(|| query.get("error"))
             .cloned()
             .unwrap_or_else(|| "redirect without code and state".into())),
     };
@@ -169,13 +173,13 @@ mod tests {
             let body = reqwest::get(url).await.unwrap().text().await.unwrap();
             assert!(body.contains("Signed in"));
         });
-        let cb = listener
+        let callback = listener
             .wait(std::time::Duration::from_secs(5))
             .await
             .unwrap();
-        assert_eq!(cb.code, "abc");
-        assert_eq!(cb.state, "xyz");
-        assert_eq!(cb.issuer.as_deref(), Some("http://as"));
+        assert_eq!(callback.code, "abc");
+        assert_eq!(callback.state, "xyz");
+        assert_eq!(callback.issuer.as_deref(), Some("http://as"));
     }
 
     #[tokio::test]
@@ -190,11 +194,11 @@ mod tests {
             let response = reqwest::get(real).await.unwrap();
             assert_eq!(response.status(), 200);
         });
-        let cb = listener
+        let callback = listener
             .wait(std::time::Duration::from_secs(5))
             .await
             .unwrap();
-        assert_eq!(cb.code, "abc");
+        assert_eq!(callback.code, "abc");
     }
 
     #[tokio::test]

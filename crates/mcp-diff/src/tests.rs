@@ -5,11 +5,11 @@ use serde_json::{Value, json};
 
 use super::*;
 
-fn snap(tools: Value, prompts: Value, caps: Value) -> Snapshot {
+fn snap(tools: Value, prompts: Value, capabilities: Value) -> Snapshot {
     serde_json::from_value(json!({
         "protocolVersion": "2025-11-25",
         "serverInfo": {"name": "s", "version": "1"},
-        "capabilities": caps,
+        "capabilities": capabilities,
         "tools": tools,
         "prompts": prompts,
         "takenAt": "2026-09-11T12:00:00Z"
@@ -31,7 +31,7 @@ fn resources(resources: Value, templates: Value) -> Snapshot {
 
 #[test]
 fn resources_and_templates() {
-    let a = resources(
+    let before = resources(
         json!([
             {"uri": "mock://a", "name": "a", "mimeType": "text/plain"},
             {"uri": "mock://gone", "name": "gone"},
@@ -43,7 +43,7 @@ fn resources_and_templates() {
             {"uriTemplate": "mock://doc/{id}", "name": "doc", "mimeType": "text/plain"}
         ]),
     );
-    let b = resources(
+    let after = resources(
         json!([
             {"uri": "mock://a", "name": "a", "mimeType": "application/json"},
             {"uri": "mock://t", "name": "t", "description": "new"},
@@ -55,12 +55,13 @@ fn resources_and_templates() {
             {"uriTemplate": "mock://doc/{id}", "name": "doc", "mimeType": "text/markdown"}
         ]),
     );
-    let d = diff(Some(&a), &b);
+    let compared = diff(Some(&before), &after);
     let severity = |name: &str, summary: &str| {
-        d.changes()
+        compared
+            .changes()
             .iter()
-            .find(|c| c.name == name && c.summary == summary)
-            .map(|c| c.severity)
+            .find(|change| change.name == name && change.summary == summary)
+            .map(|change| change.severity)
     };
     let breaking = Some(Severity::Breaking);
     assert_eq!(severity("mock://gone", "resource removed"), breaking);
@@ -85,39 +86,45 @@ fn resources_and_templates() {
         severity("mock://item/{id}", "name or description changed"),
         cosmetic
     );
-    assert_eq!((d.breaking, d.compatible, d.cosmetic), (4, 2, 2));
+    assert_eq!(
+        (compared.breaking, compared.compatible, compared.cosmetic),
+        (4, 2, 2)
+    );
 }
 
 #[test]
 fn first_and_unchanged() {
-    let s = snap(json!([]), json!([]), json!({}));
-    assert_eq!(diff(None, &s).outcome, Outcome::First);
-    assert_eq!(diff(Some(&s), &s).outcome, Outcome::Unchanged);
-    assert_eq!(diff(Some(&s), &s).summary(), "unchanged");
+    let snapshot = snap(json!([]), json!([]), json!({}));
+    assert_eq!(diff(None, &snapshot).outcome, Outcome::First);
+    assert_eq!(diff(Some(&snapshot), &snapshot).outcome, Outcome::Unchanged);
+    assert_eq!(diff(Some(&snapshot), &snapshot).summary(), "unchanged");
 }
 
 #[test]
 fn tools_added_removed_and_described() {
-    let a = snap(
+    let before = snap(
         json!([{"name": "echo", "description": "old", "inputSchema": {"type": "object"}}, {"name": "gone", "inputSchema": {"type": "object"}}]),
         json!([]),
         json!({"tools": {}}),
     );
-    let b = snap(
+    let after = snap(
         json!([{"name": "echo", "description": "new", "inputSchema": {"type": "object"}}, {"name": "fresh", "inputSchema": {"type": "object"}}]),
         json!([]),
         json!({"tools": {}, "logging": {}}),
     );
-    let d = diff(Some(&a), &b);
-    assert_eq!((d.breaking, d.compatible, d.cosmetic), (1, 2, 1));
-    assert!(d.has_breaking());
-    let first = &d.changes()[0];
+    let compared = diff(Some(&before), &after);
+    assert_eq!(
+        (compared.breaking, compared.compatible, compared.cosmetic),
+        (1, 2, 1)
+    );
+    assert!(compared.has_breaking());
+    let first = &compared.changes()[0];
     assert_eq!(
         (first.severity, first.name.as_str(), first.summary.as_str()),
         (Severity::Breaking, "gone", "tool removed")
     );
-    assert_eq!(d.summary(), "1 breaking · 2 compatible · 1 cosmetic");
-    let json = serde_json::to_value(&d).unwrap();
+    assert_eq!(compared.summary(), "1 breaking · 2 compatible · 1 cosmetic");
+    let json = serde_json::to_value(&compared).unwrap();
     assert_eq!(json["outcome"], "changed");
 }
 
@@ -133,22 +140,30 @@ fn a_list_that_failed_is_not_reported_as_removed() {
         method: "tools/list".into(),
         error: "request timed out after 60s".into(),
     });
-    let d = diff(Some(&before), &after);
-    let summaries: Vec<&str> = d.changes().iter().map(|c| c.summary.as_str()).collect();
+    let compared = diff(Some(&before), &after);
+    let summaries: Vec<&str> = compared
+        .changes()
+        .iter()
+        .map(|change| change.summary.as_str())
+        .collect();
     assert!(!summaries.contains(&"tool removed"), "{summaries:?}");
     assert_eq!(summaries, ["prompt removed"], "prompts are still compared");
-    assert_eq!(d.skipped, ["tools/list"]);
-    assert_eq!(d.summary(), "1 breaking · tools/list not compared");
+    assert_eq!(compared.skipped, ["tools/list"]);
+    assert_eq!(compared.summary(), "1 breaking · tools/list not compared");
     assert_eq!(
-        serde_json::to_value(&d).unwrap()["skipped"],
+        serde_json::to_value(&compared).unwrap()["skipped"],
         json!(["tools/list"])
     );
 
     // The same holds with the failure on the earlier side.
-    let d = diff(Some(&after), &before);
-    let summaries: Vec<&str> = d.changes().iter().map(|c| c.summary.as_str()).collect();
+    let compared = diff(Some(&after), &before);
+    let summaries: Vec<&str> = compared
+        .changes()
+        .iter()
+        .map(|change| change.summary.as_str())
+        .collect();
     assert_eq!(summaries, ["prompt added"]);
-    assert_eq!(d.skipped, ["tools/list"]);
+    assert_eq!(compared.skipped, ["tools/list"]);
 }
 
 #[test]
@@ -161,36 +176,41 @@ fn a_skipped_list_is_named_even_when_nothing_else_changed() {
         method: "tools/list".into(),
         error: "server error -32603: tools are unavailable".into(),
     });
-    let d = diff(Some(&before), &after);
-    assert_eq!(d.outcome, Outcome::Unchanged);
-    assert_eq!(d.skipped, ["tools/list"]);
-    assert_eq!(d.summary(), "unchanged · tools/list not compared");
+    let compared = diff(Some(&before), &after);
+    assert_eq!(compared.outcome, Outcome::Unchanged);
+    assert_eq!(compared.skipped, ["tools/list"]);
+    assert_eq!(compared.summary(), "unchanged · tools/list not compared");
 
     let complete = diff(Some(&before), &before);
     assert!(complete.skipped.is_empty());
     assert_eq!(complete.not_compared(), None);
     let json = serde_json::to_value(&complete).unwrap();
     assert!(json.get("skipped").is_none(), "{json}");
-    let back: SnapshotDiff = serde_json::from_value(serde_json::to_value(&d).unwrap()).unwrap();
-    assert_eq!(back, d);
+    let back: SnapshotDiff =
+        serde_json::from_value(serde_json::to_value(&compared).unwrap()).unwrap();
+    assert_eq!(back, compared);
 }
 
 #[test]
 fn prompts_and_capabilities() {
-    let a = snap(
+    let before = snap(
         json!([]),
         json!([{"name": "p", "arguments": [{"name": "x"}]}]),
         json!({"prompts": {}, "resources": {}}),
     );
-    let b = snap(
+    let after = snap(
         json!([]),
         json!([{"name": "p", "arguments": [{"name": "x", "required": true}, {"name": "y", "required": true}]}]),
         json!({"prompts": {}}),
     );
-    let d = diff(Some(&a), &b);
-    let summaries: Vec<&str> = d.changes().iter().map(|c| c.summary.as_str()).collect();
+    let compared = diff(Some(&before), &after);
+    let summaries: Vec<&str> = compared
+        .changes()
+        .iter()
+        .map(|change| change.summary.as_str())
+        .collect();
     assert!(summaries.contains(&"argument is now required"));
     assert!(summaries.contains(&"required argument added"));
     assert!(summaries.contains(&"capability `resources` removed"));
-    assert_eq!(d.breaking, 3);
+    assert_eq!(compared.breaking, 3);
 }

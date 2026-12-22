@@ -82,12 +82,12 @@ impl Upstream for RichUp {
         let tool = params["name"].as_str().unwrap_or_default().to_owned();
         let result = match method {
             "initialize" => {
-                let mut caps =
+                let mut capabilities =
                     json!({"tools": {"listChanged": true}, "resources": {}, "logging": {}});
                 if self.prompts {
-                    caps["prompts"] = json!({});
+                    capabilities["prompts"] = json!({});
                 }
-                json!({"protocolVersion": self.version, "capabilities": caps,
+                json!({"protocolVersion": self.version, "capabilities": capabilities,
                     "serverInfo": {"name": ns}})
             }
             "tools/list" if self.fail_lists => {
@@ -204,23 +204,29 @@ pub(crate) fn rich_with_pages(namespace: &'static str) -> Arc<Rich> {
 
 /// Returns the root of a gateway over `a` (with prompts) and `b` (with pages).
 pub(crate) async fn root_of_two() -> (Harness, String) {
-    let h = start(vec![
+    let harness = start(vec![
         ("a", rich_with_prompts("a")),
         ("b", rich_with_pages("b")),
     ])
     .await;
-    let response = h.post("", None, &initialize()).await;
+    let response = harness.post("", None, &initialize()).await;
     assert_eq!(response.status(), 200);
     let session = session_of(&response);
     messages(response).await;
     let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
-    assert_eq!(h.post("", Some(&session), &note).await.status(), 202);
-    (h, session)
+    assert_eq!(harness.post("", Some(&session), &note).await.status(), 202);
+    (harness, session)
 }
 
-pub(crate) async fn ask(h: &Harness, session: &str, id: i64, method: &str, params: Value) -> Value {
+pub(crate) async fn ask(
+    harness: &Harness,
+    session: &str,
+    id: i64,
+    method: &str,
+    params: Value,
+) -> Value {
     let message = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
-    let got = messages(h.post("", Some(session), &message).await).await;
+    let got = messages(harness.post("", Some(session), &message).await).await;
     assert_eq!(got.len(), 1, "{got:?}");
     assert_eq!(got[0]["id"], id);
     got[0].clone()

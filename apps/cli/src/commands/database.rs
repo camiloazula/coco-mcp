@@ -23,14 +23,15 @@ pub(super) fn history(ctx: &Ctx, server: Option<&str>, limit: usize) -> Result<(
     };
     let calls = store
         .list_calls(server_id.as_deref(), limit)
-        .map_err(|e| e.to_string())?;
-    ctx.print(&serde_json::to_value(calls).map_err(|e| e.to_string())?)
+        .map_err(|error| error.to_string())?;
+    ctx.print(&serde_json::to_value(calls).map_err(|error| error.to_string())?)
 }
 
 /// Adds the servers of a client's configuration file.
 pub(super) fn import_config(ctx: &Ctx, path: &Path) -> Result<(), String> {
     let store = store_for(ctx, "import-config")?;
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text =
+        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let config = mcp_exchange::read_client_config(&text)?;
     let added = import::import(store, &mcp_auth::KeyringStore::default(), config)?;
     ctx.print(&json!({ "imported": added }))
@@ -41,7 +42,7 @@ pub(super) fn export_config(ctx: &Ctx, server: Option<&str>) -> Result<(), Strin
     let store = store_for(ctx, "export-config")?;
     let servers = match server {
         Some(name) => vec![saved::find(store, name)?],
-        None => store.list_servers().map_err(|e| e.to_string())?,
+        None => store.list_servers().map_err(|error| error.to_string())?,
     };
     let config = mcp_exchange::client_config(&servers);
     for note in config.notes {

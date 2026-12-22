@@ -58,7 +58,7 @@ fn an_edited_command_line_is_parsed_and_errors_surface() {
 fn pairs(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
     entries
         .iter()
-        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
         .collect()
 }
 

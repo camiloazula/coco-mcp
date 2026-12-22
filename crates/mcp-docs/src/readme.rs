@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use mcp_core::Snapshot;
 use serde_json::Value;
 
-use crate::caps::capabilities;
+use crate::capabilities::capabilities;
 use crate::{SPEC_FILE, Sections, readiness};
 use markup::{code, inline, prose};
 

@@ -117,8 +117,12 @@ impl AppState {
         if self.form.screen == Screen::AddServer || self.listing.mode == Mode::History {
             return None;
         }
-        let ix = self.selected_server?;
-        matches!(self.servers.get(ix)?.status, Status::Off | Status::Error(_)).then_some(ix)
+        let index = self.selected_server?;
+        matches!(
+            self.servers.get(index)?.status,
+            Status::Off | Status::Error(_)
+        )
+        .then_some(index)
     }
 
     /// Show the add-server form.
@@ -130,10 +134,10 @@ impl AppState {
 
     /// Show the form prefilled with the selected server's settings.
     pub fn show_edit_selected(&mut self, cx: &mut Context<Self>) {
-        if let Some(ix) = self.selected_server
-            && ix < self.servers.len()
+        if let Some(index) = self.selected_server
+            && index < self.servers.len()
         {
-            self.form.editing = Some(ix);
+            self.form.editing = Some(index);
             self.form.screen = Screen::AddServer;
             self.changed(cx);
         }
@@ -147,42 +151,42 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Connect server `ix`, just saved from the form (or saved already, as
+    /// Connect server `index`, just saved from the form (or saved already, as
     /// the form holds it), with the form kept open on it until the
     /// connection is made. Nobody is moved to a pane with nothing to show: a
     /// failure is written under the fields, where the settings can be
     /// changed and connected again.
-    pub fn await_connect(&mut self, ix: usize, cx: &mut Context<Self>) {
+    pub fn await_connect(&mut self, index: usize, cx: &mut Context<Self>) {
         // Selecting shows the detail pane; the form is put back over it.
-        self.select_server(ix, cx);
+        self.select_server(index, cx);
         // Nothing to wait for without a runtime to connect on.
         if self.bridge.is_none() {
             self.form.editing = None;
             return;
         }
-        self.form.editing = Some(ix);
+        self.form.editing = Some(index);
         self.form.screen = Screen::AddServer;
-        self.form.awaits = Some(ix);
-        self.connect(ix, cx);
+        self.form.awaits = Some(index);
+        self.connect(index, cx);
     }
 
-    /// Saves server `ix` with the settings in `edited`, then reconnects it.
+    /// Saves server `index` with the settings in `edited`, then reconnects it.
     ///
     /// The database and keyring writes run off the GPUI thread
     /// ([`persistence::replace_server`]); the sidebar changes only once the
     /// row is saved, and the returned [`Saving`] says whether it was.
     pub fn update_server(
         &mut self,
-        ix: usize,
+        index: usize,
         edited: ServerSettings,
         cx: &mut Context<Self>,
     ) -> Saving {
-        let Some(entry) = self.servers.get(ix) else {
+        let Some(entry) = self.servers.get(index) else {
             return refused("no such server".into());
         };
         let store = match self.writable_store() {
             Ok(store) => store,
-            Err(e) => return refused(e),
+            Err(error) => return refused(error),
         };
         let previous = entry.record.spec.clone();
         let mut record = entry.record.clone();
@@ -200,8 +204,8 @@ impl AppState {
             move |state, saved, cx| {
                 let saved = saved.unwrap_or_else(|| Err("save task failed".into()));
                 let _ = done.send(saved.map(|saved| {
-                    if let Some(ix) = state.apply_edit(saved) {
-                        state.await_connect(ix, cx);
+                    if let Some(index) = state.apply_edit(saved) {
+                        state.await_connect(index, cx);
                     }
                 }));
             },
@@ -216,14 +220,14 @@ impl AppState {
         for (what, error) in saved.lost {
             self.note_failure(&what, error);
         }
-        let ix = self.server_index(&saved.record.id)?;
+        let index = self.server_index(&saved.record.id)?;
         // New settings may name another server: the challenge the old one
         // sent would steer the next sign-in to that server's metadata.
-        if self.servers[ix].record.spec != saved.record.spec {
-            self.servers[ix].auth_challenge = None;
+        if self.servers[index].record.spec != saved.record.spec {
+            self.servers[index].auth_challenge = None;
         }
-        self.servers[ix].record = saved.record;
-        Some(ix)
+        self.servers[index].record = saved.record;
+        Some(index)
     }
 
     /// Saves a new server, then selects and connects it.
@@ -234,7 +238,7 @@ impl AppState {
     pub fn add_server(&mut self, added: ServerSettings, cx: &mut Context<Self>) -> Saving {
         let store = match self.writable_store() {
             Ok(store) => store,
-            Err(e) => return refused(e),
+            Err(error) => return refused(error),
         };
         let ServerSettings {
             name,
@@ -248,13 +252,13 @@ impl AppState {
             move || {
                 let token = token.as_deref();
                 persistence::insert_server(store.as_ref(), &*secrets, &name, spec, protocol, token)
-                    .map_err(|e| e.to_string())
+                    .map_err(|error| error.to_string())
             },
             move |state, saved, cx| {
                 let saved = saved.unwrap_or_else(|| Err("save task failed".into()));
                 let _ = done.send(saved.map(|saved| {
-                    let ix = state.push_saved(saved);
-                    state.await_connect(ix, cx);
+                    let index = state.push_saved(saved);
+                    state.await_connect(index, cx);
                 }));
             },
             cx,
@@ -278,11 +282,11 @@ impl AppState {
         let mut entry = ServerEntry::new(demo_record(name, spec));
         entry.status = status;
         self.servers.push(entry);
-        let ix = self.servers.len() - 1;
+        let index = self.servers.len() - 1;
         if self.selected_server.is_none() {
-            self.selected_server = Some(ix);
+            self.selected_server = Some(index);
         }
-        ix
+        index
     }
 
     /// Add every server a client configuration named. The receiver resolves
@@ -309,7 +313,11 @@ impl AppState {
         };
         let mut wanted = Vec::new();
         for server in config.servers {
-            if self.servers.iter().any(|e| e.record.name == server.name) {
+            if self
+                .servers
+                .iter()
+                .any(|other| other.record.name == server.name)
+            {
                 result.skipped += 1;
                 result
                     .notes
@@ -344,7 +352,7 @@ impl AppState {
                             ProtocolMode::default(),
                             token.as_deref(),
                         ),
-                        Err(e) => Err(Unsaved::Failed(e.clone())),
+                        Err(error) => Err(Unsaved::Failed(error.clone())),
                     };
                     ImportedServer {
                         name,
@@ -363,7 +371,7 @@ impl AppState {
                     None
                 };
                 match first {
-                    Some(ix) => state.select_server(ix, cx),
+                    Some(index) => state.select_server(index, cx),
                     None => state.changed(cx),
                 }
                 let _ = done.send(result);
@@ -389,20 +397,20 @@ impl AppState {
                     if server.needs_token || !saved.lost.is_empty() {
                         result.need_token += 1;
                     }
-                    let ix = self.push_saved(saved);
-                    first.get_or_insert(ix);
+                    let index = self.push_saved(saved);
+                    first.get_or_insert(index);
                 }
-                Err(Unsaved::Refused(e)) => {
+                Err(Unsaved::Refused(error)) => {
                     result.skipped += 1;
-                    result.notes.push(format!("`{}`: {e}", server.name));
+                    result.notes.push(format!("`{}`: {error}", server.name));
                 }
                 // The name was not in the sidebar, so a failure here is a
                 // lost write, not an entry the import chose to leave out.
-                Err(Unsaved::Failed(e)) => {
+                Err(Unsaved::Failed(error)) => {
                     result.not_saved += 1;
                     let what = format!("`{}` was not imported", server.name);
-                    result.notes.push(format!("{what}: {e}"));
-                    self.note_failure(&what, e);
+                    result.notes.push(format!("{what}: {error}"));
+                    self.note_failure(&what, error);
                 }
             }
         }

@@ -60,7 +60,7 @@ pub fn explain(error: &Error, spec: Option<&ServerSpec>) -> String {
         Error::InputRounds(rounds) => {
             format!("The server still asked for input after {rounds} rounds.")
         }
-        Error::Json(e) => sentence(format!("The answer could not be read: {e}")),
+        Error::Json(error) => sentence(format!("The answer could not be read: {error}")),
     }
 }
 
@@ -118,8 +118,8 @@ fn tidy(detail: &str) -> String {
 /// brackets nested in it included; `None` when it is not closed.
 fn bracketed(text: &str) -> Option<usize> {
     let mut depth = 0usize;
-    for (at, c) in text.char_indices() {
-        match c {
+    for (at, character) in text.char_indices() {
+        match character {
             '[' => depth += 1,
             ']' => {
                 depth = depth.saturating_sub(1);
@@ -140,7 +140,7 @@ fn is_type_path(inner: &str) -> bool {
     inner.contains("::")
         && !inner
             .chars()
-            .all(|c| c.is_ascii_hexdigit() || c == ':' || c == '.')
+            .all(|character| character.is_ascii_hexdigit() || character == ':' || character == '.')
 }
 
 #[cfg(test)]

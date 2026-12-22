@@ -68,7 +68,7 @@ impl About {
 
     /// The mark: outline in `fg`, eyes in `accent`, stacked as two masks.
     fn mark(&self, height: f32, bold: bool, cx: &App) -> AnyElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         let (outline, eyes) = if bold {
             (assets::MARK_BOLD, assets::EYES_BOLD)
         } else {
@@ -87,8 +87,8 @@ impl About {
             .flex_none()
             .w(px(height / assets::MARK_RATIO))
             .h(px(height))
-            .child(layer(outline, t.fg))
-            .child(layer(eyes, t.accent))
+            .child(layer(outline, theme.fg))
+            .child(layer(eyes, theme.accent))
             .into_any_element()
     }
 
@@ -112,21 +112,25 @@ impl About {
     /// Whether a newer release is out, once a check said: the release in
     /// the accent, opening its page, or that this is the latest.
     fn update_line(&self, cx: &App) -> Option<AnyElement> {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         let update = cx.try_global::<crate::update::Update>()?;
         let (line, url) = update.about_line()?;
         let row = div()
             .id("about-update")
             .mt(px(8.))
             .text_size(px(12.))
-            .text_color(if url.is_some() { t.accent } else { t.muted });
+            .text_color(if url.is_some() {
+                theme.accent
+            } else {
+                theme.muted
+            });
         Some(match url {
             Some(url) => row
                 .cursor_pointer()
-                .hover(|s| s.text_color(t.fg))
+                .hover(|style| style.text_color(theme.fg))
                 .on_click(move |_, _, _| {
-                    if let Err(e) = open::that_detached(&url) {
-                        tracing::warn!("cannot open {url}: {e}");
+                    if let Err(error) = open::that_detached(&url) {
+                        tracing::warn!("cannot open {url}: {error}");
                     }
                 })
                 .child(format!("{line} · What's new"))
@@ -144,7 +148,7 @@ impl About {
         url: &'static str,
         cx: &App,
     ) -> AnyElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         h_flex()
             .id(id)
             .h(px(32.))
@@ -153,14 +157,14 @@ impl About {
             .justify_center()
             .rounded(px(6.))
             .border_1()
-            .border_color(t.hair)
+            .border_color(theme.hair)
             .text_size(px(13.))
-            .text_color(t.fg)
+            .text_color(theme.fg)
             .cursor_pointer()
-            .hover(|s| s.bg(t.hover))
+            .hover(|style| style.bg(theme.hover))
             .on_click(move |_, _, _| {
-                if let Err(e) = open::that_detached(url) {
-                    tracing::warn!("cannot open {url}: {e}");
+                if let Err(error) = open::that_detached(url) {
+                    tracing::warn!("cannot open {url}: {error}");
                 }
             })
             .child(label)
@@ -171,18 +175,18 @@ impl About {
     /// The licence, and the notices of the crates in the binary, which the
     /// line opens in the browser.
     fn licence_line(&self, cx: &App) -> AnyElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         div()
             .id("third-party-notices")
             .mt(px(14.))
             .text_size(px(11.))
-            .text_color(t.muted)
+            .text_color(theme.muted)
             .cursor_pointer()
-            .hover(|s| s.text_color(t.fg))
+            .hover(|style| style.text_color(theme.fg))
             .on_click(|_, _, _| {
                 let url = notices_url();
-                if let Err(e) = open::that_detached(&url) {
-                    tracing::warn!("cannot open {url}: {e}");
+                if let Err(error) = open::that_detached(&url) {
+                    tracing::warn!("cannot open {url}: {error}");
                 }
             })
             .child("MIT OR Apache-2.0 · Third-party notices")
@@ -199,18 +203,24 @@ impl Focusable for About {
 
 impl Render for About {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         let date: Option<SharedString> = build_date().map(SharedString::from);
         v_flex()
             .id("about")
             .test_support()
             .track_focus(&self.focus)
             .size_full()
-            .bg(t.bg)
-            .text_color(t.fg)
+            .bg(theme.bg)
+            .text_color(theme.fg)
             // The window controls live here; the design draws no separator,
             // so the component's bottom border is cleared.
-            .child(TitleBar::new().h(px(36.)).bg(t.bg).border_b_0().flex_none())
+            .child(
+                TitleBar::new()
+                    .h(px(36.))
+                    .bg(theme.bg)
+                    .border_b_0()
+                    .flex_none(),
+            )
             .child(
                 v_flex()
                     .flex_1()
@@ -230,8 +240,8 @@ impl Render for About {
                             .mt(px(16.))
                             .items_center()
                             .line_height(px(20.4))
-                            .child(mono(cx, 12., build_line()).text_color(t.muted))
-                            .children(date.map(|d| mono(cx, 12., d).text_color(t.muted))),
+                            .child(mono(cx, 12., build_line()).text_color(theme.muted))
+                            .children(date.map(|date| mono(cx, 12., date).text_color(theme.muted))),
                     )
                     .children(self.update_line(cx))
                     .child(div().flex_1())
@@ -279,8 +289,8 @@ pub fn open(
         cx.new(|cx| gpui_kit::component::Root::new(about, window, cx))
     }) {
         Ok(handle) => Some(handle),
-        Err(e) => {
-            tracing::error!("cannot open the About window: {e}");
+        Err(error) => {
+            tracing::error!("cannot open the About window: {error}");
             None
         }
     }

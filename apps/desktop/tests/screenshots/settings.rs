@@ -113,10 +113,10 @@ pub(crate) fn settings_flow() {
     about_opens_the_sheet(&mut cx, main, &state);
     palette_takes_its_place(&mut cx, main);
     cx.update(|cx| {
-        state.update(cx, |s, cx| {
-            s.set_dark(true, cx);
-            s.set_display_names(true, cx);
-            s.set_mode(Mode::Tools, cx);
+        state.update(cx, |state, cx| {
+            state.set_dark(true, cx);
+            state.set_display_names(true, cx);
+            state.set_mode(Mode::Tools, cx);
         });
         coco_mcp::theme::set_dark(true, None, cx);
     });
@@ -295,8 +295,8 @@ fn about_opens_the_sheet(
         .update(|cx| {
             cx.windows()
                 .into_iter()
-                .filter_map(|w| w.downcast::<Root>())
-                .find(|w| w.window_id() != main.window_id())
+                .filter_map(|window| window.downcast::<Root>())
+                .find(|window| window.window_id() != main.window_id())
         })
         .expect("the About window");
     let dark = choices(cx, state).0;
@@ -338,20 +338,25 @@ pub(crate) fn settings_gateway_sheet() {
     let main = settings_main(&mut cx, &state);
     open_settings_sheet(&mut cx, main);
     let ids: Vec<String> = cx.update(|cx| {
-        let s = state.read(cx);
-        s.servers.iter().map(|s| s.record.id.clone()).collect()
+        let state = state.read(cx);
+        state
+            .servers
+            .iter()
+            .map(|server| server.record.id.clone())
+            .collect()
     });
     assert!(!ids.is_empty(), "the demo has servers");
     let included = |cx: &mut HeadlessAppContext, id: &str| {
         cx.update(|cx| {
-            let s = state.read(cx);
-            let records = s.server_records();
-            s.gateway
+            let state = state.read(cx);
+            let records = state.server_records();
+            state
+                .gateway
                 .settings
                 .plan(&records)
                 .into_iter()
-                .find(|(sid, _)| sid == id)
-                .map(|(_, p)| p.on)
+                .find(|(server_id, _)| server_id == id)
+                .map(|(_, included)| included.on)
         })
     };
     cx.update_window(main.into(), |_, window, cx| {
@@ -398,9 +403,9 @@ pub(crate) fn settings_gateway_sheet() {
     // With the log zoomed over the columns there is no list: the
     // window takes the keyboard, and ⌘⇧J still answers.
     cx.update(|cx| {
-        state.update(cx, |s, cx| {
-            s.log_view.is_open = true;
-            s.log_view.is_zoomed = true;
+        state.update(cx, |state, cx| {
+            state.log_view.is_open = true;
+            state.log_view.is_zoomed = true;
             cx.notify();
         });
     });
@@ -467,11 +472,11 @@ pub(crate) fn update_notice_flow() {
         let bridge = coco_mcp::bridge::Bridge::new().unwrap();
         cx.set_global(Update::fixed(bridge, Channel::Homebrew, state));
     });
-    let mut s = demo_state(true);
-    s.form.screen = Screen::Detail;
+    let mut state = demo_state(true);
+    state.form.screen = Screen::Detail;
     let handle = cx
         .open_window(size(px(1200.), px(760.)), |window, cx| {
-            let state = cx.new(|_| s);
+            let state = cx.new(|_| state);
             let workspace = cx.new(|cx| Workspace::new(state, window, cx));
             cx.new(|cx| Root::new(workspace, window, cx))
         })

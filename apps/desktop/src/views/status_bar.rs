@@ -12,19 +12,19 @@ use crate::theme::tokens;
 use crate::views::{Workspace, kbd};
 
 /// Render the status bar.
-pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
-    let t = *tokens(cx);
+pub(crate) fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
+    let theme = *tokens(cx);
     // A confirmation takes the line for a few seconds: the status bar is
     // already where the app says what just happened.
     let copied = crate::clip::note(cx);
     let (text, unsaved) = {
-        let state = ws.state.read(cx);
+        let state = workspace.state.read(cx);
         // The selected server's failure is on screen when the form drawn in
         // the pane writes it, and the zoomed log does not cover the pane.
         let covered = state.log_view.is_open && state.log_view.is_zoomed;
         let failure_shown = !covered
             && state.selected_server.is_some()
-            && ws
+            && workspace
                 .server_form()
                 .is_some_and(|form| form.read(cx).failure_shown(cx) == state.selected_server);
         let text = match &copied {
@@ -41,10 +41,14 @@ pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement 
         .px(px(12.))
         .gap(px(8.))
         .border_t_1()
-        .border_color(t.hair)
-        .bg(t.sunk)
+        .border_color(theme.hair)
+        .bg(theme.sunk)
         .text_size(px(11.))
-        .text_color(if copied.is_some() { t.fg } else { t.muted })
+        .text_color(if copied.is_some() {
+            theme.fg
+        } else {
+            theme.muted
+        })
         .child(
             div()
                 .id("status-text")
@@ -60,7 +64,7 @@ pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement 
                 .id("persistence")
                 .min_w_0()
                 .truncate()
-                .text_color(t.err)
+                .text_color(theme.err)
                 .child(crate::views::capitalized(&note))
                 .test_support()
         }))
@@ -71,7 +75,7 @@ pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement 
                 .flex_none()
                 .gap(px(8.))
                 .cursor_pointer()
-                .hover(|s| s.text_color(t.fg))
+                .hover(|style| style.text_color(theme.fg))
                 .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
                 .child(kbd(cx, "⌘K"))
                 .child("Commands")
@@ -91,7 +95,7 @@ const SHOW_FOLDER: &str = if cfg!(target_os = "macos") {
 
 /// "Open" and "Show in Finder" after a note that files were written.
 fn written_links(cx: &mut Context<Workspace>) -> Vec<AnyElement> {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let Some((folder, page)) = crate::clip::written(cx) else {
         return Vec::new();
     };
@@ -99,12 +103,12 @@ fn written_links(cx: &mut Context<Workspace>) -> Vec<AnyElement> {
         div()
             .id(id)
             .flex_none()
-            .text_color(t.accent)
+            .text_color(theme.accent)
             .cursor_pointer()
             .hover(Styled::underline)
             .on_click(move |_, _, cx| {
-                if let Err(e) = open::that_detached(&path) {
-                    crate::clip::announce_nothing(format!("Cannot open it: {e}"), cx);
+                if let Err(error) = open::that_detached(&path) {
+                    crate::clip::announce_nothing(format!("Cannot open it: {error}"), cx);
                 }
             })
             .child(label)

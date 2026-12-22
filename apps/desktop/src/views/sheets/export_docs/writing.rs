@@ -66,8 +66,8 @@ impl ExportDocs {
                         );
                         cx.emit(DismissEvent);
                     }
-                    Err(e) => {
-                        sheet.writing.error = Some(format!("Export failed: {e}"));
+                    Err(error) => {
+                        sheet.writing.error = Some(format!("Export failed: {error}"));
                         cx.notify();
                     }
                 }
@@ -96,9 +96,9 @@ impl ExportDocs {
             Ok::<_, std::io::Error>(())
         });
         cx.spawn(async move |this, cx| {
-            if let Err(e) = task.await {
+            if let Err(error) = task.await {
                 let _ = this.update(cx, |sheet, cx| {
-                    sheet.writing.error = Some(format!("Preview failed: {e}"));
+                    sheet.writing.error = Some(format!("Preview failed: {error}"));
                     cx.notify();
                 });
             }

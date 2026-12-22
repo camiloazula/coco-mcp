@@ -85,7 +85,7 @@ async fn ask(
         .get(url)
         .header(ACCEPT, "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
-    if let Some(etag) = etag.and_then(|e| HeaderValue::from_str(e).ok()) {
+    if let Some(etag) = etag.and_then(|etag| HeaderValue::from_str(etag).ok()) {
         request = request.header(IF_NONE_MATCH, etag);
     }
     let response = request.send().await?;
@@ -97,7 +97,7 @@ async fn ask(
     let etag = response
         .headers()
         .get(ETAG)
-        .and_then(|e| e.to_str().ok())
+        .and_then(|etag| etag.to_str().ok())
         .map(str::to_owned);
     let answer: Answer = response.json().await?;
     Ok(Some((release(answer)?, etag)))
@@ -110,10 +110,10 @@ fn release(answer: Answer) -> Result<Option<Release>, Error> {
     }
     let version = answer.tag_name.trim_start_matches('v');
     semver::Version::parse(version)
-        .map_err(|e| Error::Answer(format!("tag {}: {e}", answer.tag_name)))?;
+        .map_err(|error| Error::Answer(format!("tag {}: {error}", answer.tag_name)))?;
     let published_at = match &answer.published_at {
         Some(at) => OffsetDateTime::parse(at, &Rfc3339)
-            .map_err(|e| Error::Answer(format!("published_at {at}: {e}")))?
+            .map_err(|error| Error::Answer(format!("published_at {at}: {error}")))?
             .unix_timestamp(),
         None => return Err(Error::Answer("no published_at".into())),
     };

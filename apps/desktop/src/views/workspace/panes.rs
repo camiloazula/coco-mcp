@@ -34,10 +34,13 @@ impl PaneSizes {
 impl Workspace {
     /// Returns the sidebar, the middle list and the detail pane, side by side.
     fn columns(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         let (has_servers, is_form) = {
-            let s = self.state.read(cx);
-            (!s.servers.is_empty(), s.form.screen == Screen::AddServer)
+            let state = self.state.read(cx);
+            (
+                !state.servers.is_empty(),
+                state.form.screen == Screen::AddServer,
+            )
         };
         let detail: AnyElement = match (&self.shown_form.form, is_form) {
             (Some(form), true) => form.clone().into_any_element(),
@@ -48,7 +51,7 @@ impl Workspace {
         let detail_pane = v_flex()
             .size_full()
             .min_w_0()
-            .bg(t.bg)
+            .bg(theme.bg)
             .children(banner)
             .child(detail);
         if !has_servers {
@@ -58,7 +61,7 @@ impl Workspace {
                 .size_full()
                 .items_start()
                 .child(div().w(px(200.)).h_full().flex_none().child(sidebar))
-                .child(div().w(px(1.)).h_full().flex_none().bg(t.hair))
+                .child(div().w(px(1.)).h_full().flex_none().bg(theme.hair))
                 .child(div().flex_1().h_full().min_w_0().child(detail_pane))
                 .into_any_element();
         }

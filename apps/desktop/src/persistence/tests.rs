@@ -215,7 +215,7 @@ fn call(id: &str, second: i64) -> CallRecord {
 }
 
 fn ids(calls: &[CallRecord]) -> Vec<&str> {
-    calls.iter().map(|c| c.id.as_str()).collect()
+    calls.iter().map(|call| call.id.as_str()).collect()
 }
 
 #[test]

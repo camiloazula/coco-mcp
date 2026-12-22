@@ -150,12 +150,12 @@ fn a_connect_authorizes_from_the_challenge_the_server_sent() {
             keyring_id: "remote".into(),
         },
     };
-    let ix = state.add_demo_server("remote", spec, Status::Off);
-    assert_eq!(state.oauth_options(ix).challenge, None);
+    let index = state.add_demo_server("remote", spec, Status::Off);
+    assert_eq!(state.oauth_options(index).challenge, None);
     let challenge = r#"Bearer resource_metadata="https://remote.test/meta""#;
-    state.servers[ix].auth_challenge = Some(challenge.into());
+    state.servers[index].auth_challenge = Some(challenge.into());
     assert_eq!(
-        state.oauth_options(ix).challenge.as_deref(),
+        state.oauth_options(index).challenge.as_deref(),
         Some(challenge)
     );
 }

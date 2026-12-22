@@ -4,9 +4,9 @@ use super::*;
 
 #[test]
 fn parses_stdio_forms() {
-    let s = parse("stdio:srv --verbose one", &[], &[]).unwrap();
+    let source = parse("stdio:srv --verbose one", &[], &[]).unwrap();
     assert_eq!(
-        s,
+        source,
         Source::Server(ServerSpec::Stdio {
             command: "srv".into(),
             args: vec!["--verbose".into(), "one".into()],
@@ -14,8 +14,8 @@ fn parses_stdio_forms() {
             cwd: None,
         })
     );
-    let s = parse("stdio", &["/bin/with space".into(), "x".into()], &[]).unwrap();
-    match s {
+    let source = parse("stdio", &["/bin/with space".into(), "x".into()], &[]).unwrap();
+    match source {
         Source::Server(ServerSpec::Stdio { command, args, .. }) => {
             assert_eq!(command, "/bin/with space");
             assert_eq!(args, ["x"]);
@@ -55,13 +55,13 @@ fn a_stdio_command_line_is_split_like_a_shell_splits_it() {
 
 #[test]
 fn parses_http_with_headers() {
-    let s = parse(
+    let source = parse(
         "https://x.test/mcp",
         &[],
         &["X-A: 1".into(), "X-B=2".into()],
     )
     .unwrap();
-    match s {
+    match source {
         Source::Server(ServerSpec::Http { url, headers, auth }) => {
             assert_eq!(url, "https://x.test/mcp");
             assert_eq!(headers["X-A"], "1");

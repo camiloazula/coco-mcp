@@ -65,7 +65,7 @@ impl CallHistory {
     pub(super) fn items(&self) -> Vec<Item> {
         let mut texts = self.search_text.borrow_mut();
         if texts.len() > self.calls.len() {
-            let listed: HashSet<&str> = self.calls.iter().map(|c| c.id.as_str()).collect();
+            let listed: HashSet<&str> = self.calls.iter().map(|call| call.id.as_str()).collect();
             texts.retain(|id, _| listed.contains(id.as_str()));
         }
         self.calls
@@ -111,37 +111,37 @@ impl AppState {
         self.listing.mode == Mode::History
             && self
                 .server()
-                .is_some_and(|s| s.history.load != HistoryLoad::Read)
+                .is_some_and(|server| server.history.load != HistoryLoad::Read)
     }
 
     /// Start reading the selected server's stored calls when its History is
     /// on screen and they have not been read.
     pub(crate) fn show_history(&mut self, cx: &mut Context<Self>) {
         if self.listing.mode == Mode::History
-            && let Some(ix) = self.selected_server
+            && let Some(index) = self.selected_server
         {
-            self.read_history(ix, cx);
+            self.read_history(index, cx);
         }
     }
 
-    /// Resolves once server `ix`'s stored calls are listed, reading them when
+    /// Resolves once server `index`'s stored calls are listed, reading them when
     /// no one has yet. Dropped unresolved when the server is deleted first.
-    pub fn history_ready(&mut self, ix: usize, cx: &mut Context<Self>) -> oneshot::Receiver<()> {
+    pub fn history_ready(&mut self, index: usize, cx: &mut Context<Self>) -> oneshot::Receiver<()> {
         let (done, ready) = oneshot::channel();
-        if let Some(entry) = self.servers.get_mut(ix) {
+        if let Some(entry) = self.servers.get_mut(index) {
             if entry.history.load == HistoryLoad::Read {
                 let _ = done.send(());
             } else {
                 entry.history.waiters.push(done);
-                self.read_history(ix, cx);
+                self.read_history(index, cx);
             }
         }
         ready
     }
 
-    /// Read server `ix`'s stored calls on the blocking pool, once.
-    fn read_history(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let Some(entry) = self.servers.get_mut(ix) else {
+    /// Read server `index`'s stored calls on the blocking pool, once.
+    fn read_history(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(entry) = self.servers.get_mut(index) else {
             return;
         };
         if entry.history.load != HistoryLoad::Unread {
@@ -158,7 +158,7 @@ impl AppState {
             move || {
                 store
                     .list_calls(Some(&server), MAX_HISTORY)
-                    .map_err(|e| e.to_string())
+                    .map_err(|error| error.to_string())
             },
             move |state, stored, cx| {
                 let stored = stored.unwrap_or_else(|| Err("history task failed".into()));
@@ -177,13 +177,14 @@ impl AppState {
         stored: Result<Vec<CallRecord>, String>,
     ) {
         // The server may have been deleted while its calls were read.
-        let Some(pos) = self.server_index(id) else {
+        let Some(position) = self.server_index(id) else {
             return;
         };
-        let selected = (self.listing.mode == Mode::History && self.selected_server == Some(pos))
-            .then(|| self.selected_name())
-            .flatten();
-        let entry = &mut self.servers[pos];
+        let selected = (self.listing.mode == Mode::History
+            && self.selected_server == Some(position))
+        .then(|| self.selected_name())
+        .flatten();
+        let entry = &mut self.servers[position];
         entry.history.load = HistoryLoad::Read;
         let waiters = std::mem::take(&mut entry.history.waiters);
         match stored {
@@ -193,9 +194,9 @@ impl AppState {
                     .history
                     .set(persistence::merge_history(session, stored));
             }
-            Err(e) => {
+            Err(error) => {
                 let what = format!("history of `{}` could not be read", entry.record.name);
-                self.note_failure(&what, e);
+                self.note_failure(&what, error);
             }
         }
         // The rows shift under a selected call; it stays selected.
@@ -224,96 +225,111 @@ impl AppState {
     /// Selected history row.
     pub fn selected_call(&self) -> Option<&CallRecord> {
         let id = self.selected_name()?;
-        self.server()?.history.calls().iter().find(|c| c.id == id)
+        self.server()?
+            .history
+            .calls()
+            .iter()
+            .find(|call| call.id == id)
     }
 
     /// Delete the selected call of the History on screen. One record is
     /// small and the row names it, so no confirmation, unlike clearing all.
     pub fn delete_selected_call(&mut self, cx: &mut Context<Self>) {
-        if let Some(call) = self.selected_call().map(|c| c.id.clone()) {
+        if let Some(call) = self.selected_call().map(|call| call.id.clone()) {
             self.delete_call(call, cx);
         }
     }
 
     /// Delete one recorded call of the selected server: the database row
     /// off the GPUI thread, then the row on screen and what was kept for it.
-    pub fn delete_call(&mut self, call: String, cx: &mut Context<Self>) {
-        let Some(entry) = self.selected_server.and_then(|ix| self.servers.get(ix)) else {
+    pub fn delete_call(&mut self, call_id: String, cx: &mut Context<Self>) {
+        let Some(entry) = self
+            .selected_server
+            .and_then(|index| self.servers.get(index))
+        else {
             return;
         };
         let id = entry.record.id.clone();
         let store = self.store.clone();
-        let row = call.clone();
+        let row = call_id.clone();
         self.in_background(
-            move || store.map(|s| s.delete_call(&row).map_err(|e| e.to_string())),
+            move || store.map(|store| store.delete_call(&row).map_err(|error| error.to_string())),
             move |state, deleted, cx| {
-                let Some(pos) = state.server_index(&id) else {
+                let Some(position) = state.server_index(&id) else {
                     return;
                 };
                 let failure = match deleted {
-                    Some(Some(Err(e))) => Some(e),
+                    Some(Some(Err(error))) => Some(error),
                     None => Some("delete task failed".to_owned()),
                     Some(None | Some(Ok(_))) => None,
                 };
-                if let Some(e) = failure {
-                    state.note_failure("the call was not deleted", e);
+                if let Some(error) = failure {
+                    state.note_failure("the call was not deleted", error);
                     state.changed(cx);
                     return;
                 }
-                let was_selected = state.selected_server == Some(pos)
+                let was_selected = state.selected_server == Some(position)
                     && state.listing.mode == Mode::History
-                    && state.selected_call().is_some_and(|c| c.id == call);
-                let entry = &mut state.servers[pos];
+                    && state.selected_call().is_some_and(|call| call.id == call_id);
+                let entry = &mut state.servers[position];
                 let kept = entry
                     .history
                     .calls()
                     .iter()
-                    .filter(|c| c.id != call)
+                    .filter(|call| call.id != call_id)
                     .cloned()
                     .collect();
                 entry.history.set(kept);
-                state.responses.forget_call(&id, &call);
+                state.responses.forget_call(&id, &call_id);
                 if was_selected {
                     state.listing.selected = None;
                 }
-                cx.emit(Gone::Calls { calls: vec![call] });
+                cx.emit(Gone::Calls {
+                    calls: vec![call_id],
+                });
                 state.changed(cx);
             },
             cx,
         );
     }
 
-    /// Delete server `ix`'s recorded calls: the rows first, off the GPUI
+    /// Delete server `index`'s recorded calls: the rows first, off the GPUI
     /// thread, and the History list once they are gone, so a clear the
     /// database refused does not look done.
-    pub fn clear_history(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let Some(entry) = self.servers.get(ix) else {
+    pub fn clear_history(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(entry) = self.servers.get(index) else {
             return;
         };
         let id = entry.record.id.clone();
         let store = self.store.clone();
         let row = id.clone();
         self.in_background(
-            move || store.map(|s| s.clear_calls(Some(&row)).map_err(|e| e.to_string())),
+            move || {
+                store.map(|store| {
+                    store
+                        .clear_calls(Some(&row))
+                        .map_err(|error| error.to_string())
+                })
+            },
             move |state, cleared, cx| {
-                let Some(pos) = state.server_index(&id) else {
+                let Some(position) = state.server_index(&id) else {
                     return;
                 };
                 let failure = match cleared {
-                    Some(Some(Err(e))) => Some(e),
+                    Some(Some(Err(error))) => Some(error),
                     None => Some("clear task failed".to_owned()),
                     Some(None | Some(Ok(_))) => None,
                 };
-                if let Some(e) = failure {
+                if let Some(error) = failure {
                     let what = format!(
                         "history of `{}` was not cleared",
-                        state.servers[pos].record.name
+                        state.servers[position].record.name
                     );
-                    state.note_failure(&what, e);
+                    state.note_failure(&what, error);
                     state.changed(cx);
                     return;
                 }
-                let entry = &mut state.servers[pos];
+                let entry = &mut state.servers[position];
                 let calls = entry.history.ids();
                 entry.history.set(Vec::new());
                 entry.history.load = HistoryLoad::Read;
@@ -321,7 +337,7 @@ impl AppState {
                     let _ = waiter.send(());
                 }
                 state.responses.forget_mode(&id, Mode::History);
-                if state.selected_server == Some(pos) && state.listing.mode == Mode::History {
+                if state.selected_server == Some(position) && state.listing.mode == Mode::History {
                     state.listing.selected = None;
                 }
                 cx.emit(Gone::Calls { calls });

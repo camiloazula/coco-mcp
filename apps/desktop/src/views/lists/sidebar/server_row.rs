@@ -14,22 +14,26 @@ use crate::state::{Screen, Status};
 use crate::theme::tokens;
 use crate::views::{Workspace, mono};
 
-/// Draws the row of server `ix`.
+/// Draws the row of server `index`.
 ///
 /// A click selects the server. The second click of a double click connects
 /// or disconnects it.
-pub(super) fn server_row(ws: &Workspace, ix: usize, cx: &Context<Workspace>) -> AnyElement {
+pub(super) fn server_row(
+    workspace: &Workspace,
+    index: usize,
+    cx: &Context<Workspace>,
+) -> AnyElement {
     let theme = *tokens(cx);
-    let state = ws.state.read(cx);
-    let record = &state.servers[ix].record;
-    let is_selected = state.selected_server == Some(ix);
+    let state = workspace.state.read(cx);
+    let record = &state.servers[index].record;
+    let is_selected = state.selected_server == Some(index);
     let is_shown = is_selected && state.form.screen != Screen::AddServer;
-    let entity = ws.state.clone();
+    let entity = workspace.state.clone();
     // The row's own record, so a right-click on a server that is not
     // the selected one still copies that server.
     let config = mcp_exchange::client_config(std::slice::from_ref(record)).text();
     h_flex()
-        .id(("server", ix))
+        .id(("server", index))
         .h(px(28.))
         .px(px(12.))
         .gap(px(10.))
@@ -43,13 +47,13 @@ pub(super) fn server_row(ws: &Workspace, ix: usize, cx: &Context<Workspace>) -> 
         .hover(|style| style.bg(theme.hover))
         .on_click(move |event, _, cx| {
             entity.update(cx, |state, cx| {
-                state.select_server(ix, cx);
+                state.select_server(index, cx);
                 if event.click_count() == 2 {
-                    state.toggle_connection(ix, cx);
+                    state.toggle_connection(index, cx);
                 }
             });
         })
-        .child(status_dot(&state.servers[ix].status, cx))
+        .child(status_dot(&state.servers[index].status, cx))
         .child(
             mono(cx, 12., record.name.clone())
                 .flex_1()
@@ -58,7 +62,7 @@ pub(super) fn server_row(ws: &Workspace, ix: usize, cx: &Context<Workspace>) -> 
                 .whitespace_nowrap()
                 .text_ellipsis(),
         )
-        .child(plug(ws, ix, cx))
+        .child(plug(workspace, index, cx))
         .test_support()
         .on_mouse_down(MouseButton::Right, move |event, _, cx| {
             clip::open_menu(
@@ -92,16 +96,16 @@ fn status_dot(status: &Status, cx: &Context<Workspace>) -> impl IntoElement {
 }
 
 /// Draws the plug at the row's end, which connects or disconnects in one click.
-fn plug(ws: &Workspace, ix: usize, cx: &Context<Workspace>) -> impl IntoElement {
+fn plug(workspace: &Workspace, index: usize, cx: &Context<Workspace>) -> impl IntoElement {
     let theme = *tokens(cx);
-    let (icon, caption) = match ws.state.read(cx).servers[ix].status {
+    let (icon, caption) = match workspace.state.read(cx).servers[index].status {
         Status::Connected => (IconName::Unplug, "Disconnect"),
         Status::Connecting => (IconName::Unplug, "Connecting…"),
         Status::Off | Status::Error(_) => (IconName::Plug, "Connect"),
     };
-    let entity = ws.state.clone();
+    let entity = workspace.state.clone();
     div()
-        .id(("server-plug", ix))
+        .id(("server-plug", index))
         .flex_none()
         .p(px(2.))
         .text_color(theme.muted)
@@ -110,7 +114,7 @@ fn plug(ws: &Workspace, ix: usize, cx: &Context<Workspace>) -> impl IntoElement 
         .tooltip(move |window, cx| Tooltip::new(caption).build(window, cx))
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
-            entity.update(cx, |state, cx| state.toggle_connection(ix, cx));
+            entity.update(cx, |state, cx| state.toggle_connection(index, cx));
         })
         .child(Icon::new(icon).with_size(px(12.)))
         .test_support()
