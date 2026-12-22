@@ -45,6 +45,7 @@ jobs:
       - run: just test
       - run: just clippy-app
       - run: just test-app
+      - run: just doc
       - name: Licences, bans, sources and advisories
         uses: EmbarkStudios/cargo-deny-action@v2
         with:

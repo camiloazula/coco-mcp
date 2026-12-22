@@ -3,16 +3,16 @@
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-core := "-p mcp-core -p mcp-schema-form -p mcp-store -p mcp-auth -p mcp-diff -p mcp-exchange -p mcp-docs -p mcp-mockserver -p coco-update -p coco-cli"
+core := "-p mcp-core -p mcp-schema-form -p mcp-store -p mcp-auth -p mcp-diff -p mcp-exchange -p mcp-docs -p mcp-gateway -p mcp-mockserver -p coco-update -p coco-cli"
 app  := "-p coco-mcp"
 
 # List every recipe (what `just` alone does).
 default:
     @just --list --unsorted
 
-# Format, lint, test and audit everything, the app and its headless flows
-# included. Run before every commit.
-check: fmt-check clippy test clippy-app test-app deny notices-check
+# Format, lint, test, document and audit everything, the app and its headless
+# flows included. Run before every commit.
+check: fmt-check clippy test clippy-app test-app doc deny notices-check
 
 # Fail if a commit since main carries attribution to anyone but its writers
 # (what the attribution workflow runs on a pull request).
@@ -44,6 +44,11 @@ test:
 test-app:
     cargo build -p mcp-mockserver
     cargo test {{app}}
+
+# Fail on any rustdoc warning, such as a broken or ambiguous link. Covers
+# private items too, in every package.
+doc:
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items {{core}} {{app}}
 
 # Build the UI-free crates and the CLI library.
 build:
