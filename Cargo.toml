@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "apps/*"]
+members = ["crates/*", "apps/*", "tools/*"]
 # What a bare `cargo run`, `cargo build` or `cargo test` at the root means:
 # the one binary. The mock server is a binary too, and without this Cargo
 # refuses to pick. The `just` recipes name their packages with `-p`.
@@ -82,6 +82,10 @@ uuid = { version = "1.26", features = ["v7", "serde"] }
 sha2 = "0.11"
 hex = "0.4"
 
+# --- repository checks (tools/repo-check, never shipped) ---
+proc-macro2 = "1.0"
+syn = "2.0"
+
 # --- internal ---
 mcp-core = { path = "crates/mcp-core" }
 mcp-schema-form = { path = "crates/mcp-schema-form" }
@@ -101,6 +105,8 @@ missing_debug_implementations = "warn"
 unused_must_use = "deny"
 
 [workspace.lints.clippy]
+too_many_arguments = "allow"   # until step 14
+disallowed_names = "allow"     # until step 15
 # No unwrap()/expect() outside tests: propagate errors instead.
 unwrap_used = "deny"
 expect_used = "deny"

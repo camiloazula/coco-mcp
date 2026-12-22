@@ -1224,6 +1224,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "coco-repo-check"
+version = "0.8.0"
+dependencies = [
+ "proc-macro2",
+ "syn 2.0.119",
+ "toml 1.1.6+spec-1.1.0",
+]
+
+[[package]]
 name = "coco-update"
 version = "0.8.0"
 dependencies = [

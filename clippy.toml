@@ -1,0 +1,35 @@
+# unwrap/expect/panic are idiomatic inside tests: only flag them in
+# production code.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+# A function fits on two screens (GUIDELINES.md, Code standard). The limit
+# only goes down, never up.
+too-many-lines-threshold = 120
+
+# Branching and nesting in one function, as clippy scores it. Clippy's
+# default; it only goes down.
+cognitive-complexity-threshold = 25
+
+# A function takes at most 6 parameters: values that travel together become
+# a named struct.
+too-many-arguments-threshold = 6
+
+# A function takes at most one bool, and a struct holds at most three.
+max-fn-params-bools = 1
+max-struct-bools = 3
+
+# The only one-letter names: a loop index (`i`, `j`), a count (`n`) and a
+# coordinate (`x`, `y`). No `..`: clippy's own defaults are not accepted.
+allowed-idents-below-min-chars = ["i", "j", "n", "x", "y"]
+
+# The short forms a name does not use: the full word is written.
+# clippy::disallowed_names reads them for a binding, and the `short-name`
+# rule (tools/repo-check/tests/code_standard/) reads this same list for
+# every other use, so there is one list. No `..`: clippy's own `foo`, `baz`
+# and `quux` are placeholders, not short forms.
+disallowed-names = ["ws", "fx", "ev", "evt", "tc", "sid", "req", "resp", "res", "cap", "caps",
+    "msg", "msgs", "cmd", "opt", "opts", "idx", "ix", "el", "elem", "fut", "tok", "toks",
+    "desc", "val", "acc", "dt", "ts", "cur", "curr", "prev", "ret", "pos", "dst", "cb", "st",
+    "conf", "win", "btn", "lbl", "cnt", "mgr", "svc", "sess", "conv", "perm", "perms", "num"]

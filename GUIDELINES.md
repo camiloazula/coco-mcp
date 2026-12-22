@@ -120,8 +120,8 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **A type name and a file name are unique in their package**
   *(ratchet: `duplicate-type-name`, `duplicate-file-name`)*.
 - **No history in a name or a comment**: no ticket, review or issue number;
-  a comment says what the code guards against *(ratchet: `ticket-number`,
-  `history-word`)*.
+  a comment says what the code guards against *(limit: `ticket-number`;
+  ratchet: `history-word`)*.
 - **A name says what the thing is or does**, with no vague verb or suffix
   *(ratchet: `vague-name`)*; a name outside its lists is review's.
 - **A name is written in full words** *(clippy: `min_ident_chars`,
@@ -142,7 +142,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Decompose by responsibility.** The smell is a giant function, a giant
   file, or one type that owns everything.
 - **A function is at most 120 lines** (`clippy::too_many_lines`), with no
-  exception *(ratchet: `expect-too_many_lines`)*. The limit only goes down.
+  exception *(limit: `expect-too_many_lines`)*. The limit only goes down.
 - **A function takes at most 6 parameters**
   (`clippy::too_many_arguments`), with no exception
   *(ratchet: `expect-too_many_arguments`)*: values that travel together
@@ -211,7 +211,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   "It is when" *(ratchet: `compressed-sentence`)*.
 - **Pages follow the same rules**: 30 words to a sentence and 60 to a table
   cell, on every page of the repository
-  *(ratchet: `long-page-sentence`, `long-cell`)*.
+  *(ratchet: `long-page-sentence`; limit: `long-cell`)*.
 
 ## Where to look
 
