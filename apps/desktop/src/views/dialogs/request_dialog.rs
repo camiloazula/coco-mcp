@@ -83,7 +83,7 @@ pub fn render(
     let card = v_flex()
         .id("request-dialog")
         .key_context(DIALOG)
-        .track_focus(&ws.dialog_focus)
+        .track_focus(&ws.keyboard.dialog)
         .on_action(cx.listener(|this, _: &DialogAccept, _, cx| this.accept_request(cx)))
         .w(px(520.))
         .max_h(px(600.))

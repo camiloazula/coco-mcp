@@ -1,236 +1,152 @@
-//! The sheet's rows: what the page documents, which files are written, and
-//! where.
+//! What is chosen for a server's docs, and what was chosen last time.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
-use gpui_kit::{
-    AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
-};
+use std::path::{Path, PathBuf};
+
+use gpui_kit::{AppContext as _, Context};
 use mcp_docs::Options;
+use serde::{Deserialize, Serialize};
 
 use super::ExportDocs;
-use super::parts::secondary_button;
-use crate::theme::tokens;
-use crate::views::muted;
 
-/// The sections the page can document, in page order (the instructions and
-/// the capabilities sit under the title, then the lists), with how each is
-/// read and changed in [`Options`].
-type Pick = (
-    &'static str,
-    &'static str,
-    fn(&Options) -> bool,
-    fn(&mut Options, bool),
-);
+/// What is kept for a server between exports.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct Remembered {
+    pub(super) folder: Option<PathBuf>,
+    pub(super) options: Options,
+}
 
-const SECTIONS: [Pick; 6] = [
-    (
-        "docs-instructions",
-        "Instructions",
-        |o| o.sections.instructions,
-        |o, on| o.sections.instructions = on,
-    ),
-    (
-        "docs-capabilities",
-        "Capabilities",
-        |o| o.sections.capabilities,
-        |o, on| o.sections.capabilities = on,
-    ),
-    (
-        "docs-tools",
-        "Tools",
-        |o| o.sections.tools,
-        |o, on| o.sections.tools = on,
-    ),
-    (
-        "docs-resources",
-        "Resources",
-        |o| o.sections.resources,
-        |o, on| o.sections.resources = on,
-    ),
-    (
-        "docs-templates",
-        "Templates",
-        |o| o.sections.templates,
-        |o, on| o.sections.templates = on,
-    ),
-    (
-        "docs-prompts",
-        "Prompts",
-        |o| o.sections.prompts,
-        |o, on| o.sections.prompts = on,
-    ),
-];
+/// The settings key a server's choices are kept under.
+pub(super) fn setting_key(server_id: &str) -> String {
+    format!("docs-export.{server_id}")
+}
 
-const FORMATS: [Pick; 3] = [
-    (
-        "docs-html",
-        "HTML page",
-        |o| o.formats.html,
-        |o, on| o.formats.html = on,
-    ),
-    (
-        "docs-markdown",
-        "Markdown",
-        |o| o.formats.markdown,
-        |o, on| o.formats.markdown = on,
-    ),
-    (
-        "docs-spec",
-        "JSON spec",
-        |o| o.formats.spec,
-        |o, on| o.formats.spec = on,
-    ),
-];
+/// Where a server's docs go before a folder was chosen:
+/// `~/Documents/<server>-docs`.
+fn default_folder(server: &str) -> PathBuf {
+    let base = directories::UserDirs::new()
+        .and_then(|d| {
+            d.document_dir()
+                .map(Path::to_path_buf)
+                .or_else(|| Some(d.home_dir().to_path_buf()))
+        })
+        .unwrap_or_else(|| PathBuf::from("."));
+    base.join(mcp_docs::folder_name(server))
+}
+
+/// What is chosen now, for the server the sheet documents.
+#[derive(Debug)]
+pub(super) struct Choices {
+    pub(super) options: Options,
+    pub(super) folder: PathBuf,
+    /// The options or the folder were changed here, so the choices read
+    /// back from last time must not replace them.
+    touched_options: bool,
+    touched_folder: bool,
+    /// Last time's choices were read back (or there is no store to read).
+    recalled: bool,
+}
+
+impl Choices {
+    /// Returns the first choices for `server`, before any is read back.
+    pub(super) fn new(server: &str) -> Self {
+        Self {
+            options: Options::default(),
+            folder: default_folder(server),
+            touched_options: false,
+            touched_folder: false,
+            recalled: false,
+        }
+    }
+}
 
 impl ExportDocs {
-    /// A row: the title and its description at the left, the control under
-    /// them when it is wide, as the chips are.
-    fn row(
-        &self,
-        title: &'static str,
-        description: impl Into<SharedString>,
-        control: AnyElement,
-        cx: &App,
-    ) -> AnyElement {
-        let t = *tokens(cx);
-        v_flex()
-            .py(px(12.))
-            .gap(px(8.))
-            .border_b_1()
-            .border_color(t.hair)
-            .child(
-                v_flex()
-                    .gap(px(3.))
-                    .child(div().text_size(px(13.)).child(title))
-                    .child(muted(cx, 12., description).whitespace_normal()),
-            )
-            .child(control)
-            .into_any_element()
+    /// Change the choices and keep them.
+    pub(super) fn change(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut Options)) {
+        edit(&mut self.choices.options);
+        self.choices.touched_options = true;
+        self.refresh(cx);
+        self.remember(cx);
     }
 
-    /// A chip that turns `pick` on or off.
-    fn chip(&self, pick: &Pick, cx: &mut Context<Self>) -> AnyElement {
-        let t = *tokens(cx);
-        let (id, label, get, set) = *pick;
-        let on = get(&self.options);
-        h_flex()
-            .id(id)
-            .h(px(26.))
-            .px(px(10.))
-            .gap(px(6.))
-            .rounded(px(13.))
-            .border_1()
-            .border_color(if on { t.accent } else { t.hair })
-            .text_size(px(12.))
-            .text_color(if on { t.accent } else { t.muted })
-            .hover(move |s| s.text_color(if on { t.accent } else { t.fg }))
-            .cursor_pointer()
-            // A check when on and a plus when off: the slot is always
-            // filled, so a chip keeps its width when it is toggled.
-            .child(Icon::new(if on { IconName::Check } else { IconName::Plus }).with_size(px(12.)))
-            .child(label)
-            .on_click(cx.listener(move |this, _, _, cx| this.change(cx, |o| set(o, !on))))
-            .test_support()
-            .into_any_element()
-    }
-
-    /// What the page documents.
-    pub(super) fn include_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let chips: Vec<AnyElement> = SECTIONS.iter().map(|p| self.chip(p, cx)).collect();
-        self.row(
-            "Include",
-            "What the page documents. A list the server has nothing in is left out.",
-            h_flex()
-                .flex_wrap()
-                .gap(px(8.))
-                .children(chips)
-                .into_any_element(),
-            cx,
-        )
-    }
-
-    /// Which formats are written.
-    pub(super) fn formats_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let chips: Vec<AnyElement> = FORMATS.iter().map(|p| self.chip(p, cx)).collect();
-        self.row(
-            "Formats",
-            "The HTML page (index.html) needs nothing fetched, so it opens offline or from \
-             any static host. Markdown (README.md) reads on GitHub and in wikis. The JSON \
-             spec (spec.json) is the snapshot, which diff can compare.",
-            h_flex().gap(px(8.)).children(chips).into_any_element(),
-            cx,
-        )
-    }
-
-    /// Where the files go, which of them are already there, and the button
-    /// that opens the folder picker.
-    pub(super) fn folder_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let t = *tokens(cx);
-        let names = self.options.formats.file_names();
-        let writes = if names.is_empty() {
-            "Choose a format to write.".to_owned()
-        } else {
-            let listed: Vec<String> = names
-                .iter()
-                .map(|name| {
-                    if self.replaced.contains(name) {
-                        format!("{name} (replaces)")
-                    } else {
-                        (*name).to_owned()
-                    }
-                })
-                .collect();
-            format!(
-                "Writes {}. Nothing else in the folder is touched.",
-                listed.join(" · ")
-            )
+    /// Read back what was chosen for this server last time, off the UI
+    /// thread. Until it is read, nothing is kept, so an early change cannot
+    /// overwrite last time's folder before it is known.
+    pub(super) fn recall(&mut self, cx: &mut Context<Self>) {
+        let Some(store) = self.store.clone() else {
+            self.choices.recalled = true;
+            return;
         };
-        let path = h_flex()
-            .gap(px(10.))
-            .child(
-                div()
-                    .id("docs-folder")
-                    .flex_1()
-                    .min_w_0()
-                    .h(px(28.))
-                    .px(px(10.))
-                    .flex()
-                    .items_center()
-                    .rounded(px(3.))
-                    .bg(t.field)
-                    .border_1()
-                    .border_color(t.hair)
-                    .font_family(crate::theme::mono(cx))
-                    .text_size(px(12.))
-                    .child(div().truncate().child(self.folder.display().to_string()))
-                    .test_support(),
-            )
-            .child(
-                secondary_button(cx, "docs-choose-folder", "Choose…")
-                    .flex_none()
-                    .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx)))
-                    .test_support(),
-            );
-        let replacing = !self.replaced.is_empty();
-        self.row(
-            "Folder",
-            "Remembered for this server. Point it at a docs/ folder to publish on GitHub Pages.",
-            v_flex()
-                .gap(px(6.))
-                .child(path)
-                .child(
-                    div()
-                        .id("docs-writes")
-                        .text_size(px(12.))
-                        .text_color(if replacing { t.fg } else { t.muted })
-                        .whitespace_normal()
-                        .child(writes)
-                        .test_support(),
-                )
-                .into_any_element(),
-            cx,
-        )
+        let key = setting_key(&self.server_id);
+        let read = cx.background_spawn(async move { store.get_setting::<Remembered>(&key) });
+        cx.spawn(async move |this, cx| {
+            let remembered = read.await.ok().flatten();
+            let _ = this.update(cx, |sheet, cx| {
+                sheet.choices.recalled = true;
+                // What the person changed while this was being read stays:
+                // the read only fills in what they have not touched, and
+                // the two together are kept.
+                if let Some(remembered) = remembered {
+                    if !sheet.choices.touched_options {
+                        sheet.choices.options = remembered.options;
+                    }
+                    if !sheet.choices.touched_folder
+                        && let Some(folder) = remembered.folder
+                    {
+                        sheet.choices.folder = folder;
+                    }
+                    sheet.refresh(cx);
+                }
+                if sheet.choices.touched_options || sheet.choices.touched_folder {
+                    sheet.remember(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Keep the choices for next time. A failure costs only the convenience,
+    /// so it is logged, not shown.
+    pub(super) fn remember(&self, cx: &mut Context<Self>) {
+        let Some(store) = self.store.clone().filter(|_| self.choices.recalled) else {
+            return;
+        };
+        let key = setting_key(&self.server_id);
+        let value = Remembered {
+            folder: Some(self.choices.folder.clone()),
+            options: self.choices.options,
+        };
+        cx.background_spawn(async move {
+            if let Err(e) = store.set_setting(&key, &value) {
+                tracing::warn!("docs export choices were not saved: {e}");
+            }
+        })
+        .detach();
+    }
+
+    /// Pick the folder with the system's folder picker.
+    pub(super) fn choose_folder(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Choose".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            // Cancelled panel, closed channel or platform error: nothing to say.
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            let Some(folder) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update(cx, |sheet, cx| {
+                sheet.choices.folder = folder;
+                sheet.choices.touched_folder = true;
+                sheet.refresh(cx);
+                sheet.remember(cx);
+            });
+        })
+        .detach();
     }
 }

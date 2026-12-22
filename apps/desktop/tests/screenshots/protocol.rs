@@ -341,6 +341,7 @@ pub(crate) fn completion_flow() {
             workspace
                 .read(cx)
                 .selection
+                .completion
                 .suggestions
                 .get("name")
                 .cloned()
@@ -353,6 +354,7 @@ pub(crate) fn completion_flow() {
         let suggestions = workspace
             .read(cx)
             .selection
+            .completion
             .suggestions
             .get("name")
             .cloned();
@@ -375,15 +377,27 @@ pub(crate) fn completion_flow() {
     for _ in 0..200 {
         std::thread::sleep(Duration::from_millis(25));
         live.cx.run_until_parked();
-        let found = live
-            .cx
-            .update(|cx| workspace.read(cx).selection.suggestions.get("id").cloned());
+        let found = live.cx.update(|cx| {
+            workspace
+                .read(cx)
+                .selection
+                .completion
+                .suggestions
+                .get("id")
+                .cloned()
+        });
         if found.is_some() {
             break;
         }
     }
     live.cx.update(|cx| {
-        let suggestions = workspace.read(cx).selection.suggestions.get("id").cloned();
+        let suggestions = workspace
+            .read(cx)
+            .selection
+            .completion
+            .suggestions
+            .get("id")
+            .cloned();
         assert_eq!(suggestions, Some(vec!["42".to_owned()]));
     });
 }

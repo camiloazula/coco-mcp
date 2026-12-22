@@ -83,7 +83,11 @@ fn an_untouched_map_keeps_what_its_text_cannot_show() {
     let text = join_pairs(&padded, '=');
     assert_eq!(parse(&text), Ok(pairs(&[("KEY", "MIIB"), ("AB", "=")])));
     assert_eq!(
-        resolve(Some(&KeptText::new(text.clone(), padded.clone())), &text, parse),
+        resolve(
+            Some(&KeptText::new(text.clone(), padded.clone())),
+            &text,
+            parse
+        ),
         Ok(padded)
     );
 

@@ -101,7 +101,7 @@ impl Workspace {
         };
         // The dialog's request tree starts folded: it is there so nothing is
         // hidden, not to push the answer fields off screen.
-        self.collapsed.insert(format!("{REQUEST_TREE}$"));
+        self.tree_folds.collapsed.insert(format!("{REQUEST_TREE}$"));
         self.request_ui = Some(ui);
     }
 

@@ -55,71 +55,73 @@ fn m_schema() -> Value {
 #[test]
 fn errors_carry_paths() {
     let m = model();
-    let mut state = m.initial_state();
+    let mut state = FormState::initial(&m);
     if let FormState::Object(values) = &mut state {
         values[1] = Some(FormState::Number("abc".into()));
     }
-    let err = m.to_json(&state).unwrap_err();
+    let err = state.to_json(&m).unwrap_err();
     assert_eq!(err.path, "$.n");
     assert!(err.message.contains("not a number"));
 
-    let mut state = m.initial_state();
+    let mut state = FormState::initial(&m);
     if let FormState::Object(values) = &mut state {
         values[0] = None;
     }
-    assert_eq!(m.to_json(&state).unwrap_err().path, "$.name");
+    assert_eq!(state.to_json(&m).unwrap_err().path, "$.name");
 
-    let mut state = m.initial_state();
+    let mut state = FormState::initial(&m);
     if let FormState::Object(values) = &mut state {
         values[5] = Some(FormState::Array(vec![
             FormState::Text("a".into()),
             FormState::Bool(true),
         ]));
     }
-    assert_eq!(m.to_json(&state).unwrap_err().path, "$.tags[1]");
+    assert_eq!(state.to_json(&m).unwrap_err().path, "$.tags[1]");
 
-    let mut state = m.initial_state();
+    let mut state = FormState::initial(&m);
     if let FormState::Object(values) = &mut state {
         values[8] = Some(FormState::Raw("{".into()));
     }
-    assert_eq!(m.to_json(&state).unwrap_err().path, "$.raw");
+    assert_eq!(state.to_json(&m).unwrap_err().path, "$.raw");
 }
 
 #[test]
 fn a_null_default_starts_null_and_blank_is_the_zero_value() {
     let m = FormModel::from_schema(&json!({"type": ["string", "null"], "default": null}));
-    assert!(matches!(m.initial_state(), FormState::Null));
-    assert!(matches!(m.blank_state(), FormState::Text(s) if s.is_empty()));
+    assert!(matches!(FormState::initial(&m), FormState::Null));
+    assert!(matches!(FormState::blank(&m), FormState::Text(s) if s.is_empty()));
 }
 
 #[test]
 fn null_only_where_nullable() {
     let m = model();
-    let mut state = m.initial_state();
+    let mut state = FormState::initial(&m);
     if let FormState::Object(values) = &mut state {
         values[7] = Some(FormState::Null);
     }
-    assert_eq!(m.to_json(&state).unwrap()["nul"], Value::Null);
+    assert_eq!(state.to_json(&m).unwrap()["nul"], Value::Null);
     if let FormState::Object(values) = &mut state {
         values[0] = Some(FormState::Null);
     }
-    assert_eq!(m.to_json(&state).unwrap_err().path, "$.name");
+    assert_eq!(state.to_json(&m).unwrap_err().path, "$.name");
 }
 
 #[test]
 fn state_from_value_round_trips() {
     let m = model();
     let value = json!({"name": "a", "n": 2.5, "i": 3, "b": false, "e": "y", "tags": ["t"], "opt": "o", "nul": null, "raw": {"k": 1}, "u": 7});
-    let state = m.state_from_value(&value).unwrap();
-    assert_eq!(m.to_json(&state).unwrap(), value);
+    let state = FormState::from_value(&m, &value).unwrap();
+    assert_eq!(state.to_json(&m).unwrap(), value);
     assert!(
-        m.state_from_value(&json!({"name": 1})).is_some(),
+        FormState::from_value(&m, &json!({"name": 1})).is_some(),
         "wrong types are dropped, not fatal"
     );
     assert!(
-        FormModel::from_schema(&json!({"type": "string"}))
-            .state_from_value(&json!(1))
-            .is_none()
+        FormState::from_value(
+            &FormModel::from_schema(&json!({"type": "string"})),
+            &json!(1)
+        )
+        .is_none()
     );
 }
 

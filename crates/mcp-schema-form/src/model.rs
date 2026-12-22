@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::state::FormState;
+
 /// Presentation metadata shared by every node.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Meta {
@@ -143,6 +145,20 @@ pub enum FormModel {
 }
 
 impl FormModel {
+    /// Returns the model of `schema`, whatever it holds.
+    ///
+    /// It never fails: what no form fits becomes [`FormModel::Unknown`].
+    pub fn from_schema(schema: &Value) -> Self {
+        crate::build::from_schema(schema)
+    }
+
+    /// Returns the JSON a form sends when nothing in it was changed.
+    pub fn default_json(&self) -> Value {
+        FormState::initial(self)
+            .to_json(self)
+            .unwrap_or(Value::Null)
+    }
+
     /// Presentation metadata of this node.
     pub fn meta(&self) -> &Meta {
         match self {

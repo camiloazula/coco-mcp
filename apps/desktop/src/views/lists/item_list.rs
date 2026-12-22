@@ -146,7 +146,7 @@ pub(crate) fn render(
                 .collect::<Vec<_>>()
         }),
     )
-    .track_scroll(&ws.item_scroll)
+    .track_scroll(&ws.scrolls.items)
     .w_full()
     .flex_1()
     .min_h_0()
@@ -252,6 +252,6 @@ fn note_row(cx: &App, id: &'static str, text: impl Into<gpui_kit::SharedString>)
 /// it off screen; a row already in view stays where it is.
 pub(crate) fn reveal_selection(ws: &Workspace, cx: &App) {
     if let Some(ix) = ws.state.read(cx).listing.selected {
-        ws.item_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
+        ws.scrolls.items.scroll_to_item(ix, ScrollStrategy::Nearest);
     }
 }

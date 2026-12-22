@@ -6,25 +6,27 @@
 //! palette entries and buttons that change the same choices stay, and a
 //! change made anywhere shows at once.
 
-use std::collections::HashMap;
-
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, DismissEvent, Entity, EventEmitter, FocusHandle,
-    Focusable, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Subscription, TestSupportExt as _, Window, div, hsla, px,
+    AnyElement, App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable,
+    FontWeight, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
+    Styled, Subscription, TestSupportExt as _, Window, div, hsla, px,
 };
 
 use crate::actions::{Cancel, DIALOG, DialogAccept};
 use crate::state::AppState;
 use crate::theme::tokens;
+use gateway_fields::GatewayFields;
+use gateway_section::gateway_section;
+use general_section::general_section;
 
+mod gateway_fields;
 mod gateway_section;
 mod general_section;
+mod setting_row;
 mod switch;
 
 /// The largest the sheet grows to; a smaller window gives it less.
@@ -78,14 +80,8 @@ pub struct Settings {
     state: Entity<AppState>,
     section: Section,
     focus: FocusHandle,
-    /// The port being typed.
-    port: Entity<InputState>,
-    port_error: Option<String>,
-    /// The path being typed for each server, by id, made as they are shown.
-    namespaces: HashMap<String, Entity<InputState>>,
-    /// A path that was refused, and for which server.
-    namespace_error: Option<(String, String)>,
-    subs: Vec<Subscription>,
+    gateway: GatewayFields,
+    _model_changed: Subscription,
 }
 
 impl std::fmt::Debug for Settings {
@@ -99,25 +95,14 @@ impl std::fmt::Debug for Settings {
 impl Settings {
     /// Build the view over the app's model.
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut subs = vec![cx.observe(&state, |_, _, cx| cx.notify())];
-        let shown = state.read(cx).gateway.settings.port.to_string();
-        let port = cx.new(|cx| InputState::new(window, cx).default_value(shown));
-        subs.push(
-            cx.subscribe_in(&port, window, |this, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.apply_port(cx);
-                }
-            }),
-        );
+        let model_changed = cx.observe(&state, |_, _, cx| cx.notify());
+        let port = state.read(cx).gateway.settings.port;
         Self {
             state,
             section: Section::General,
             focus: cx.focus_handle(),
-            port,
-            port_error: None,
-            namespaces: HashMap::new(),
-            namespace_error: None,
-            subs,
+            gateway: GatewayFields::new(port, window, cx),
+            _model_changed: model_changed,
         }
     }
 
@@ -162,8 +147,8 @@ impl Render for Settings {
                 .test_support()
         });
         let body = match self.section {
-            Section::General => self.general(cx),
-            Section::Gateway => self.gateway(window, cx),
+            Section::General => general_section(self, cx),
+            Section::Gateway => gateway_section(self, window, cx),
         };
         let close = div()
             .id("close-settings")

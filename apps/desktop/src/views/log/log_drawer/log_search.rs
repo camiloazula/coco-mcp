@@ -19,27 +19,26 @@ use crate::state::{Gone, LogFilter, LogRow};
 use crate::theme::{Tokens, tokens};
 use crate::views::Workspace;
 
-impl Workspace {
-    /// The state of the filter's field, and what hands its text to the
-    /// model as it is typed.
-    pub(crate) fn log_search_field(
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> (Entity<InputState>, Subscription) {
-        let field = cx.new(|cx| InputState::new(window, cx).placeholder("Filter log"));
-        let typed = cx.subscribe_in(
-            &field,
-            window,
-            |this, input, event: &InputEvent, _window, cx| {
-                if matches!(event, InputEvent::Change) {
-                    let text = input.read(cx).value().to_string();
-                    this.state.update(cx, |s, cx| s.set_log_query(text, cx));
-                }
-            },
-        );
-        (field, typed)
-    }
+/// Returns the filter's field, and what hands its text to the model as typed.
+pub(super) fn search_field(
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> (Entity<InputState>, Subscription) {
+    let field = cx.new(|cx| InputState::new(window, cx).placeholder("Filter log"));
+    let typed = cx.subscribe_in(
+        &field,
+        window,
+        |this, input, event: &InputEvent, _window, cx| {
+            if matches!(event, InputEvent::Change) {
+                let text = input.read(cx).value().to_string();
+                this.state.update(cx, |s, cx| s.set_log_query(text, cx));
+            }
+        },
+    );
+    (field, typed)
+}
 
+impl Workspace {
     /// Put the keyboard in the filter's field, showing the drawer first when
     /// it is hidden.
     pub(crate) fn on_filter_log(
@@ -56,7 +55,7 @@ impl Workspace {
         });
         // Once this turn is over: the palette, when the action came from
         // it, hands the keyboard to the list as it closes.
-        let field = self.log_search.clone();
+        let field = self.log_drawer.search.clone();
         window.defer(cx, move |window, cx| {
             field.update(cx, |input, cx| input.focus(window, cx));
         });
@@ -168,7 +167,7 @@ pub(super) fn field(ws: &Workspace, cx: &Context<Workspace>) -> AnyElement {
         .flex_shrink(1.)
         .on_click(|_, _, cx| cx.stop_propagation())
         .child(
-            Input::new(&ws.log_search)
+            Input::new(&ws.log_drawer.search)
                 .id("log-filter")
                 .xsmall()
                 .cleanable(true)

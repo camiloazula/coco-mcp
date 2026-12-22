@@ -9,22 +9,13 @@ use gpui_kit::{
     Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
 };
-use mcp_core::ProtocolMode;
 
-use super::heading::{Heading, Server, heading};
-use super::{AddServerForm, AuthKind};
+use super::AddServerForm;
+use super::heading::{Heading, Server, heading, standing};
+use super::http_fields::AuthKind;
 use crate::state::{AppState, Screen};
 use crate::theme::tokens;
 use crate::views::{accent_button, kbd, muted, text_tab};
-
-/// What choosing `mode` does, beside its name in the Protocol menu.
-pub(super) fn protocol_note(mode: ProtocolMode) -> &'static str {
-    match mode {
-        ProtocolMode::Legacy => "Initialize handshake, 2025-11-25 or older.",
-        ProtocolMode::Auto => "2026-07-28 when the server has it, else the handshake.",
-        ProtocolMode::Modern => "2026-07-28 only. Fails on older servers.",
-    }
-}
 
 /// Why Authorize waits while the fields differ from the saved settings.
 const UNSAVED_AUTHORIZE: &str =
@@ -37,7 +28,7 @@ impl Render for AddServerForm {
         // Opened on purpose, the form can be left; shown because the server
         // is off, it is the pane, and there is nothing to go back to.
         let opened = self.state.read(cx).form.screen == Screen::AddServer;
-        let (server, failed) = self.standing(cx);
+        let (server, failed) = standing(self, cx);
         let connecting = server == Server::Connecting;
         let reauthorize = server == (Server::Refused { oauth: true });
         let as_saved = reauthorize && self.unchanged(cx);
@@ -78,19 +69,19 @@ impl Render for AddServerForm {
         let transport = h_flex()
             .gap(px(16.))
             .child(
-                text_tab(cx, "Stdio", self.stdio)
+                text_tab(cx, "Stdio", self.is_stdio)
                     .id("transport-stdio")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.stdio = true;
+                        this.is_stdio = true;
                         cx.notify();
                     }))
                     .test_support(),
             )
             .child(
-                text_tab(cx, "HTTP", !self.stdio)
+                text_tab(cx, "HTTP", !self.is_stdio)
                     .id("transport-http")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.stdio = false;
+                        this.is_stdio = false;
                         cx.notify();
                     }))
                     .test_support(),
@@ -102,7 +93,7 @@ impl Render for AddServerForm {
             .id("protocol")
             .w(px(160.))
             .child(
-                Select::new(&self.protocol_select)
+                Select::new(&self.protocol.select)
                     .h(px(26.))
                     .menu_width(px(440.)),
             )
@@ -122,47 +113,47 @@ impl Render for AddServerForm {
             ))
             .child(self.field(cx, "Transport", false, transport))
             .child(self.field(cx, "Protocol", false, protocol));
-        if self.stdio {
+        if self.is_stdio {
             grid = grid
                 .child(self.field(
                     cx,
                     "Command",
                     false,
-                    mono_input(Input::new(&self.command).id("command").h(px(26.))),
+                    mono_input(Input::new(&self.stdio.command).id("command").h(px(26.))),
                 ))
                 .child(self.field(
                     cx,
                     "Working directory",
                     false,
-                    mono_input(Input::new(&self.cwd).id("cwd").h(px(26.))),
+                    mono_input(Input::new(&self.stdio.cwd).id("cwd").h(px(26.))),
                 ))
-                .child(self.field(cx, "Environment", true, Textarea::new(&self.env)));
+                .child(self.field(cx, "Environment", true, Textarea::new(&self.stdio.env)));
         } else {
             let auth_tabs = h_flex()
                 .gap(px(16.))
                 .child(
-                    text_tab(cx, "None", self.auth == AuthKind::None)
+                    text_tab(cx, "None", self.http.auth == AuthKind::None)
                         .id("auth-none")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.auth = AuthKind::None;
+                            this.http.auth = AuthKind::None;
                             cx.notify();
                         }))
                         .test_support(),
                 )
                 .child(
-                    text_tab(cx, "Bearer", self.auth == AuthKind::Bearer)
+                    text_tab(cx, "Bearer", self.http.auth == AuthKind::Bearer)
                         .id("auth-bearer")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.auth = AuthKind::Bearer;
+                            this.http.auth = AuthKind::Bearer;
                             cx.notify();
                         }))
                         .test_support(),
                 )
                 .child(
-                    text_tab(cx, "OAuth", self.auth == AuthKind::OAuth)
+                    text_tab(cx, "OAuth", self.http.auth == AuthKind::OAuth)
                         .id("auth-oauth")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.auth = AuthKind::OAuth;
+                            this.http.auth = AuthKind::OAuth;
                             cx.notify();
                         }))
                         .test_support(),
@@ -172,17 +163,24 @@ impl Render for AddServerForm {
                     cx,
                     "URL",
                     false,
-                    mono_input(Input::new(&self.url).id("url").h(px(26.))),
+                    mono_input(Input::new(&self.http.url).id("url").h(px(26.))),
                 ))
-                .child(self.field(cx, "Headers", true, Textarea::new(&self.headers)))
+                .child(self.field(cx, "Headers", true, Textarea::new(&self.http.headers)))
                 .child(self.field(cx, "Auth", false, auth_tabs));
-            if self.auth == AuthKind::Bearer {
-                grid = grid.child(self.field(
-                    cx,
-                    "Token",
-                    false,
-                    mono_input(Input::new(&self.token).id("token").mask_toggle().h(px(26.))),
-                ));
+            if self.http.auth == AuthKind::Bearer {
+                grid = grid.child(
+                    self.field(
+                        cx,
+                        "Token",
+                        false,
+                        mono_input(
+                            Input::new(&self.http.token.input)
+                                .id("token")
+                                .mask_toggle()
+                                .h(px(26.)),
+                        ),
+                    ),
+                );
             }
         }
         grid = grid.child(
@@ -232,7 +230,7 @@ impl Render for AddServerForm {
                                 .test_support(),
                         )
                         .child(kbd(cx, "⌘⏎"))
-                        .children(self.error.clone().map(|e| {
+                        .children(self.save.error.clone().map(|e| {
                             div()
                                 .id("form-error")
                                 .text_size(px(12.))
@@ -240,7 +238,7 @@ impl Render for AddServerForm {
                                 .child(e)
                                 .test_support()
                         }))
-                        .when(self.error.is_none() && connecting, |row| {
+                        .when(self.save.error.is_none() && connecting, |row| {
                             row.child(
                                 muted(cx, 12., "Connecting…")
                                     .id("form-connecting")
@@ -251,7 +249,7 @@ impl Render for AddServerForm {
         );
         // The failure of the last connect, on a line of its own under the
         // button, wrapped to the form's width.
-        if let Some(text) = failed.filter(|_| self.error.is_none() && !connecting) {
+        if let Some(text) = failed.filter(|_| self.save.error.is_none() && !connecting) {
             grid = grid.child(
                 h_flex()
                     .gap(px(16.))

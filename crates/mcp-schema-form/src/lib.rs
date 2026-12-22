@@ -1,7 +1,7 @@
 //! JSON Schema -> [`FormModel`] -> JSON value. No UI.
 //!
 //! The UI renders a [`FormModel`] tree and keeps a matching [`FormState`];
-//! [`FormModel::to_json`] turns the state into the argument object sent to
+//! [`FormState::to_json`] turns the state into the argument object sent to
 //! the server, and [`validate()`] checks that object against the original
 //! schema with human-readable error paths. Anything the builder does not
 //! understand becomes [`FormModel::Unknown`], which the UI renders as a raw
@@ -38,8 +38,8 @@ mod tests {
             "required": ["name", "count", "flag"]
         });
         let model = FormModel::from_schema(&schema);
-        let state = model.initial_state();
-        let value = model.to_json(&state).unwrap();
+        let state = FormState::initial(&model);
+        let value = state.to_json(&model).unwrap();
         assert_eq!(value, json!({"name": "x", "count": 1, "flag": false}));
         assert!(validate(&schema, &value).is_empty());
         assert_eq!(model.default_json(), value);

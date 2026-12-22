@@ -137,7 +137,7 @@ pub(crate) fn chatty_server_flow() {
             root
         })
         .unwrap();
-    assert!(cx.update(|cx| workspace.read(cx).collapsed.contains(&root)));
+    assert!(cx.update(|cx| workspace.read(cx).tree_folds.collapsed.contains(&root)));
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("clear-log", cx);
         window.render_frame(cx);
@@ -148,7 +148,7 @@ pub(crate) fn chatty_server_flow() {
     // The workspace hears what left once the click's update has finished.
     cx.update(|cx| {
         assert!(
-            !workspace.read(cx).collapsed.contains(&root),
+            !workspace.read(cx).tree_folds.collapsed.contains(&root),
             "Clear let go of its rows' folds"
         );
         assert!(state.read(cx).log_view.expanded.is_empty());
@@ -187,7 +187,7 @@ pub(crate) fn chatty_server_flow() {
                 "hist:call-chatty$".to_owned(),
                 format!("schema:{quiet}:log$"),
             ] {
-                ws.collapsed.insert(key);
+                ws.tree_folds.collapsed.insert(key);
             }
         });
     });
@@ -231,13 +231,18 @@ pub(crate) fn chatty_server_flow() {
         assert!(!s.responses.is_pending(&elicit));
         let ws = workspace.read(cx);
         assert!(
-            ws.collapsed
+            ws.tree_folds
+                .collapsed
                 .iter()
                 .all(|k| !k.contains(&id) && !k.contains("call-chatty")),
             "{:?}",
-            ws.collapsed
+            ws.tree_folds.collapsed
         );
-        assert!(ws.collapsed.contains(&format!("schema:{quiet}:log$")));
+        assert!(
+            ws.tree_folds
+                .collapsed
+                .contains(&format!("schema:{quiet}:log$"))
+        );
     })
     .unwrap();
 }

@@ -21,6 +21,7 @@ use crate::calls::{Response, ResponseStatus, Waiting};
 use crate::clip;
 use crate::theme::tokens;
 use crate::views::content::{Body, Draw};
+use crate::views::copy::clipboard::copy_response;
 use crate::views::json::{Fit, json_tree};
 use crate::views::{Workspace, content, kbd, mono, muted};
 use response_labels::{elapsed_label, meta, running_label};
@@ -176,7 +177,7 @@ pub(crate) fn render(
                         IconName::Copy,
                         "Copy the whole response",
                     )
-                    .on_click(cx.listener(|ws, _, _, cx| ws.copy_response(cx)))
+                    .on_click(cx.listener(|ws, _, _, cx| copy_response(ws, cx)))
                     .test_support()
                 }))
                 .child(mono(cx, 11., elapsed).text_color(t.muted))

@@ -18,7 +18,7 @@ use super::{response, split};
 use crate::state::Status;
 use crate::theme::tokens;
 use crate::views::content::Draw;
-use crate::views::json::{Fit, Folds, json_tree_rc};
+use crate::views::json::{Fit, json_tree_rc};
 use crate::views::{
     Workspace, accent_button, detail_header, disabled_control, kbd, mono, muted, tree_section,
 };
@@ -169,12 +169,7 @@ pub fn render(
     };
     let prefix = format!("hist:{}", record.id);
     // Field by field, so the blob cache can be borrowed mutably beside them.
-    let folds = Folds {
-        collapsed: &ws.collapsed,
-        rev: ws.collapse_rev,
-        toggle: &toggle,
-        scrolls: &ws.tree_scrolls,
-    };
+    let folds = ws.tree_folds.with(&toggle);
     let sent = Rc::new(record.args.clone());
     // The arguments take their rows, so a short call leaves the result the
     // rest of the pane.

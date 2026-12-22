@@ -288,7 +288,7 @@ pub(crate) fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .track_scroll(&ws.server_scroll)
+                .track_scroll(&ws.scrolls.servers)
                 .children(servers)
                 .test_support(),
         )

@@ -18,18 +18,15 @@ pub(crate) const RATCHETS: &[&str] = &[
     "bool-literals",
     "compressed-sentence",
     "expect-too_many_arguments",
-    "foreign-impl",
     "long-page-sentence",
     "long-sentence",
     "long-summary",
-    "long-view",
     "run-on-summary",
     "short-name",
     "string-error",
     "stringified-error",
     "summary-verb",
     "vague-name",
-    "wide-struct",
 ];
 
 /// The rules held at zero, but for the rows [`KEPT`] names.
@@ -42,15 +39,18 @@ pub(crate) const LIMITS: &[&str] = &[
     "expect-min_ident_chars",
     "expect-too_many_lines",
     "expect-wildcard_imports",
+    "foreign-impl",
     "glob-import",
     "history-word",
     "inline-tests",
     "inner-allow",
     "long-cell",
     "long-file",
+    "long-view",
     "root-type",
     "ticket-number",
     "wide-module",
+    "wide-struct",
 ];
 
 /// The rows of a limit kept on purpose: the rule, the key and the count.

@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn paths_resolve_models_and_states() {
         let m = model();
-        let mut s = m.initial_state();
+        let mut s = FormState::initial(&m);
         assert_eq!(
             model_at(&m, "$.user.name").map(FormModel::kind),
             Some("text")
@@ -196,7 +196,7 @@ mod tests {
         );
         set_at(&mut s, &m, "$.user.tags[0]", FormState::Text("b".into()));
         assert_eq!(
-            m.to_json(&s).unwrap(),
+            s.to_json(&m).unwrap(),
             json!({"user": {"name": "", "tags": ["b"]}})
         );
     }

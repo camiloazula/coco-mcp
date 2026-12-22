@@ -3,37 +3,35 @@
 //! values) and the raw JSON editor. `collect` turns all of it into the JSON
 //! argument object; `validate` checks it against the schema.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use gpui_kit::component::input::{Editor, EditorState, InputState};
-use gpui_kit::component::searchable_list::SearchableVec;
-use gpui_kit::component::select::SelectState;
+use gpui_kit::component::input::{Editor, EditorState};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    SharedString, Styled, TestSupportExt as _, Window, div, px, relative,
+    Styled, TestSupportExt as _, Window, div, px, relative,
 };
 use mcp_schema_form::{FormModel, FormState, validate};
 use serde_json::{Map, Value};
 
 use crate::theme::tokens;
 use crate::views::muted;
+use field_inputs::FieldInputs;
+use nodes::groups::{fold_head, object_rows};
+use nodes::{Node, node};
 
+mod field_inputs;
 mod field_row;
-mod inputs;
+
 mod nodes;
 mod paths;
-
-type EnumSelect = SelectState<SearchableVec<SharedString>>;
 
 /// The form for one tool.
 pub struct ToolForm {
     schema: Value,
     model: FormModel,
     state: FormState,
-    inputs: HashMap<String, Entity<InputState>>,
-    selects: HashMap<String, Entity<EnumSelect>>,
-    editors: HashMap<String, Entity<EditorState>>,
+    fields: FieldInputs,
     raw: Entity<EditorState>,
     /// `Raw` tab active.
     pub raw_mode: bool,
@@ -56,7 +54,7 @@ impl ToolForm {
     /// Build the form for `schema`.
     pub fn new(schema: &Value, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = FormModel::from_schema(schema);
-        let state = model.initial_state();
+        let state = FormState::initial(&model);
         let seed = serde_json::to_string_pretty(&model.default_json()).unwrap_or_default();
         let raw = cx.new(|cx| {
             let mut editor = EditorState::new(window, cx)
@@ -70,9 +68,7 @@ impl ToolForm {
             schema: schema.clone(),
             model,
             state,
-            inputs: HashMap::new(),
-            selects: HashMap::new(),
-            editors: HashMap::new(),
+            fields: FieldInputs::default(),
             raw,
             raw_mode: false,
             errors: Vec::new(),
@@ -93,12 +89,10 @@ impl ToolForm {
         } else {
             let text = self.raw.read(cx).value().to_string();
             if let Ok(value) = serde_json::from_str::<Value>(&text)
-                && let Some(state) = self.model.state_from_value(&value)
+                && let Some(state) = FormState::from_value(&self.model, &value)
             {
                 self.state = state;
-                self.inputs.clear();
-                self.selects.clear();
-                self.editors.clear();
+                self.fields.clear();
             }
         }
         self.raw_mode = raw;
@@ -111,12 +105,10 @@ impl ToolForm {
     pub fn load_value(&mut self, value: &Value, window: &mut Window, cx: &mut Context<Self>) {
         let text = serde_json::to_string_pretty(value).unwrap_or_default();
         self.raw.update(cx, |e, cx| e.set_value(text, window, cx));
-        match self.model.state_from_value(value) {
+        match FormState::from_value(&self.model, value) {
             Some(state) => {
                 self.state = state;
-                self.inputs.clear();
-                self.selects.clear();
-                self.editors.clear();
+                self.fields.clear();
                 self.raw_mode = false;
             }
             None => self.raw_mode = true,
@@ -160,6 +152,24 @@ impl ToolForm {
         }
     }
 
+    /// Reads every field into a fresh state and converts it.
+    fn collect_form(&self, cx: &Context<Self>) -> Result<Value, String> {
+        let state = self.fields.read_into(&self.model, &self.state, "$", cx);
+        state.to_json(&self.model).map_err(|e| e.to_string())
+    }
+
+    /// Changes the form's structure with `change`, keeping what was typed.
+    fn restructure(
+        &mut self,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut FormState, &FormModel),
+    ) {
+        self.state = self.fields.read_into(&self.model, &self.state, "$", cx);
+        change(&mut self.state, &self.model);
+        self.fields.clear();
+        cx.notify();
+    }
+
     /// The raw editor (for the `Raw` tab), filling the height it is given.
     pub fn render_raw(&self, cx: &Context<Self>) -> AnyElement {
         let t = *tokens(cx);
@@ -188,22 +198,27 @@ impl ToolForm {
     pub fn render_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let model = self.model.clone();
         let state = self.state.clone();
+        let root = Node {
+            model: &model,
+            state: &state,
+            path: "$",
+            label: "value",
+        };
         let rows = match (&model, &state) {
-            (FormModel::Object { fields, .. }, FormState::Object(values)) => {
-                if fields.is_empty() {
-                    vec![muted(cx, 12., "No arguments").into_any_element()]
-                } else {
-                    // The root folds like every nested object does.
-                    let open = !self.collapsed.contains("$");
-                    let summary = format!("{{ … {} keys }}", fields.len());
-                    let mut rows = vec![self.fold_head("$", open, &summary, cx)];
-                    if open {
-                        rows.extend(self.object_rows(fields, values, "$", &[], window, cx));
-                    }
-                    rows
-                }
+            (FormModel::Object { fields, .. }, FormState::Object(_)) if fields.is_empty() => {
+                vec![muted(cx, 12., "No arguments").into_any_element()]
             }
-            _ => vec![self.node(&model, &state, "$", "value", window, cx)],
+            (FormModel::Object { fields, .. }, FormState::Object(values)) => {
+                // The root folds like every nested object does.
+                let is_open = !self.collapsed.contains("$");
+                let summary = format!("{{ … {} keys }}", fields.len());
+                let mut rows = vec![fold_head("$", is_open, &summary, cx)];
+                if is_open {
+                    rows.extend(object_rows(self, fields, values, "$", window, cx));
+                }
+                rows
+            }
+            _ => vec![node(self, root, window, cx)],
         };
         v_flex().gap(px(10.)).children(rows).into_any_element()
     }
@@ -215,7 +230,7 @@ impl ToolForm {
         };
         let first = fields
             .iter()
-            .find_map(|field| self.inputs.get(&format!("$.{}", field.name)));
+            .find_map(|field| self.fields.texts.get(&format!("$.{}", field.name)));
         if let Some(input) = first {
             input.update(cx, |i, cx| i.focus(window, cx));
         }
@@ -223,8 +238,6 @@ impl ToolForm {
 
     /// The set of leaf paths that have inputs (tests).
     pub fn input_paths(&self) -> HashSet<String> {
-        self.inputs.keys().cloned().collect()
+        self.fields.texts.keys().cloned().collect()
     }
 }
-
-// ------------------------------------------------------------ path helpers

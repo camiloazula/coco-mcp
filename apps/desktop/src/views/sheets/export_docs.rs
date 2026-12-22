@@ -8,7 +8,6 @@
 //! The window cannot show the page itself: Coco draws no web content
 //! (GUIDELINES.md, "No web engine"), so the preview is the real page in the browser.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
@@ -17,58 +16,29 @@ use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable,
     FontWeight, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
-    Styled, Subscription, TestSupportExt as _, Window, div, px,
+    Styled, TestSupportExt as _, Window, div, px,
 };
 use mcp_core::Snapshot;
-use mcp_docs::{Options, Readiness};
+use mcp_docs::Readiness;
 use mcp_store::Store;
-use serde::{Deserialize, Serialize};
 
 use crate::actions::{Cancel, DIALOG, DialogAccept};
 use crate::state::AppState;
 use crate::theme::tokens;
 use crate::views::detail::recorded_call::when_label;
 use crate::views::muted;
+use choices::Choices;
+use option_rows::{folder_row, formats_row, include_row};
+use parts::{footer, readiness};
+use writing::Writing;
 
 mod choices;
-mod files;
+mod option_rows;
 mod parts;
+mod writing;
 
 /// The largest the sheet grows to; a smaller window gives it less.
 const MAX: (f32, f32) = (720., 660.);
-
-/// What is kept for a server between exports.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Remembered {
-    folder: Option<PathBuf>,
-    options: Options,
-}
-
-/// The settings key a server's choices are kept under.
-fn setting_key(server_id: &str) -> String {
-    format!("docs-export.{server_id}")
-}
-
-/// Where a server's docs go before a folder was chosen:
-/// `~/Documents/<server>-docs`.
-fn default_folder(server: &str) -> PathBuf {
-    let base = directories::UserDirs::new()
-        .and_then(|d| {
-            d.document_dir()
-                .map(Path::to_path_buf)
-                .or_else(|| Some(d.home_dir().to_path_buf()))
-        })
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join(mcp_docs::folder_name(server))
-}
-
-/// The folder a preview is written to, apart from the chosen one.
-fn preview_folder(server: &str) -> PathBuf {
-    std::env::temp_dir()
-        .join("coco-docs-preview")
-        .join(mcp_docs::folder_name(server))
-}
 
 /// The sheet's contents. It emits [`DismissEvent`] when it asks to close;
 /// the window that holds it drops it.
@@ -78,30 +48,19 @@ pub struct ExportDocs {
     server_id: String,
     server_name: String,
     snapshot: Arc<Snapshot>,
-    options: Options,
-    folder: PathBuf,
+    choices: Choices,
+    writing: Writing,
     /// What the page will hold, read again when the sections change.
     ready: Readiness,
     /// The files in the folder an export would replace.
     replaced: Vec<&'static str>,
-    /// An export or a preview is being written.
-    busy: bool,
-    /// Why the last export or preview failed.
-    error: Option<String>,
-    /// The options or the folder were changed here, so the choices read
-    /// back from last time must not replace them.
-    touched_options: bool,
-    touched_folder: bool,
-    /// Last time's choices were read back (or there is no store to read).
-    recalled: bool,
-    _subs: Vec<Subscription>,
 }
 
 impl std::fmt::Debug for ExportDocs {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ExportDocs")
             .field("server", &self.server_name)
-            .field("folder", &self.folder)
+            .field("folder", &self.choices.folder)
             .finish_non_exhaustive()
     }
 }
@@ -137,24 +96,17 @@ impl ExportDocs {
             server_name,
             snapshot,
         } = target;
-        let options = Options::default();
-        let folder = default_folder(&server_name);
+        let choices = Choices::new(&server_name);
         let mut sheet = Self {
             focus: cx.focus_handle(),
             store,
-            ready: mcp_docs::readiness(&snapshot, options.sections),
+            ready: mcp_docs::readiness(&snapshot, choices.options.sections),
             replaced: Vec::new(),
             server_id,
             server_name,
             snapshot,
-            options,
-            folder,
-            busy: false,
-            error: None,
-            touched_options: false,
-            touched_folder: false,
-            recalled: false,
-            _subs: Vec::new(),
+            choices,
+            writing: Writing::default(),
         };
         sheet.check_folder();
         sheet.recall(cx);
@@ -164,22 +116,17 @@ impl ExportDocs {
     /// Read what the page will hold and what the folder has again, after a
     /// change.
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
-        self.ready = mcp_docs::readiness(&self.snapshot, self.options.sections);
-        self.error = None;
+        self.ready = mcp_docs::readiness(&self.snapshot, self.choices.options.sections);
+        self.writing.error = None;
         self.check_folder();
         cx.notify();
     }
 
     pub(super) fn check_folder(&mut self) {
-        self.replaced = mcp_docs::existing(&self.folder, &self.options.formats.file_names());
-    }
-
-    /// Change the choices and keep them.
-    pub(super) fn change(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut Options)) {
-        edit(&mut self.options);
-        self.touched_options = true;
-        self.refresh(cx);
-        self.remember(cx);
+        self.replaced = mcp_docs::existing(
+            &self.choices.folder,
+            &self.choices.options.formats.file_names(),
+        );
     }
 }
 
@@ -260,12 +207,12 @@ impl Render for ExportDocs {
                     .px(px(28.))
                     .pt(px(8.))
                     .pb(px(16.))
-                    .child(self.include_row(cx))
-                    .child(self.formats_row(cx))
-                    .child(self.folder_row(cx))
-                    .child(self.readiness(cx)),
+                    .child(include_row(self, cx))
+                    .child(formats_row(self, cx))
+                    .child(folder_row(self, cx))
+                    .child(readiness(self, cx)),
             )
-            .child(self.footer(cx))
+            .child(footer(self, cx))
     }
 }
 

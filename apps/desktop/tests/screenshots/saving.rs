@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use coco_mcp::persistence::Persistence;
 use coco_mcp::state::{AppState, Screen, Status};
 use coco_mcp::views::Workspace;
+use coco_mcp::views::copy::clipboard::copy_bearer_token;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, HeadlessAppContext, px, size};
@@ -273,7 +274,7 @@ pub(crate) fn stored_token_read_later_flow() {
 
     cx.update(|cx| {
         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("before".into()));
-        workspace.update(cx, Workspace::copy_bearer_token);
+        workspace.update(cx, |ws, cx| copy_bearer_token(ws, cx));
         assert_eq!(
             cx.read_from_clipboard()
                 .and_then(|item| item.text())

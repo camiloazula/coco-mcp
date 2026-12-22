@@ -1,21 +1,25 @@
-//! `Call` (⌘⏎ / button) dispatch and the per-selection view entities the
-//! detail pane needs: the tool form, argument inputs for prompts and
-//! resource templates, and the JSON collapse state.
+//! Sending the selected call, and what the detail pane keeps for it.
+//!
+//! Each selection has its own tool form, or its own inputs for the arguments
+//! of a prompt or the variables of a resource template.
 
-use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
+use std::collections::HashMap;
 
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Window};
-use mcp_core::CompletionTarget;
+use gpui_kit::{App, AppContext as _, Context, Entity, Window};
+use mcp_store::CallKind;
+use serde_json::{Map, Value};
 
 use super::form::ToolForm;
 use crate::calls::ResponseKey;
-use crate::state::Mode;
+use crate::state::{Mode, Screen, Status};
 use crate::views::Workspace;
-use crate::views::json::{Folds, Toggle};
+use crate::views::lists::item_list;
+use completion::ArgCompletion;
+use template::template_vars;
 
-mod perform;
+mod completion;
+pub(crate) mod template;
 
 /// Per-selection UI state owned by the workspace.
 #[derive(Default)]
@@ -28,16 +32,8 @@ pub struct Selection {
     pub args: HashMap<String, Entity<InputState>>,
     /// `Schema` tab active instead of `Form` / `Raw`.
     pub schema_tab: bool,
-    /// Values the server suggested for each argument input, by name.
-    pub suggestions: HashMap<String, Vec<String>>,
-    /// Bumped per completion request, so an answer to an older keystroke is
-    /// dropped.
-    completion_seq: u64,
-    /// A suggestion just put into an input, whose own change event asks for
-    /// nothing.
-    chosen: Option<(String, String)>,
-    /// The inputs' change subscriptions, dropped with the selection.
-    completion_subs: Vec<Subscription>,
+    /// What the server suggests for each argument.
+    pub completion: ArgCompletion,
 }
 
 impl std::fmt::Debug for Selection {
@@ -45,7 +41,7 @@ impl std::fmt::Debug for Selection {
         f.debug_struct("Selection")
             .field("key", &self.key)
             .field("schema_tab", &self.schema_tab)
-            .field("suggestions", &self.suggestions)
+            .field("suggestions", &self.completion.suggestions)
             .finish_non_exhaustive()
     }
 }
@@ -101,190 +97,149 @@ impl Workspace {
                 }
             },
         );
-        self.selection.completion_subs.push(changes);
+        self.selection.completion.typing.push(changes);
         input
     }
 
-    /// Ask the server for values of argument `arg` of the selected prompt or
-    /// resource template (`completion/complete`), given what is typed and
-    /// the other arguments filled in. The answer replaces the suggestions
-    /// under that input, unless a later keystroke asked again first.
-    fn request_completion(&mut self, arg: &str, typed: String, cx: &mut Context<Self>) {
-        if self
-            .selection
-            .chosen
-            .take_if(|(a, v)| a == arg && *v == typed)
-            .is_some()
-        {
-            return;
-        }
-        let asked = {
-            let state = self.state.read(cx);
-            let offered = state
-                .features()
-                .get(crate::features::Feature::Completions)
-                .is_available();
-            let target = match (state.listing.mode, state.selected_name()) {
-                (Mode::Prompts, Some(name)) => Some(CompletionTarget::Prompt(name)),
-                (Mode::Resources, Some(name)) if state.selected_template().is_some() => {
-                    Some(CompletionTarget::ResourceTemplate(name))
-                }
-                _ => None,
-            };
-            let session = state.server().and_then(|s| s.session.clone());
-            match (offered, target, session, state.bridge.clone()) {
-                (true, Some(target), Some(session), Some(bridge)) => {
-                    Some((target, session, bridge))
-                }
-                _ => None,
-            }
-        };
-        let Some((target, session, bridge)) = asked else {
-            return;
-        };
-        let filled: BTreeMap<String, String> = self
-            .selection
-            .args
-            .iter()
-            .filter(|(name, _)| name.as_str() != arg)
-            .map(|(name, input)| (name.clone(), input.read(cx).value().to_string()))
-            .filter(|(_, value)| !value.is_empty())
-            .collect();
-        self.selection.completion_seq += 1;
-        let seq = self.selection.completion_seq;
-        let key = self.selection.key.clone();
-        let arg = arg.to_owned();
-        let name = arg.clone();
-        let run =
-            bridge.run(async move { session.complete(&target, &name, &typed, &filled).await });
-        cx.spawn(async move |this, cx| {
-            let answer = run.await;
-            let _ = this.update(cx, |ws, cx| {
-                if ws.selection.key != key || ws.selection.completion_seq != seq {
-                    return;
-                }
-                match answer {
-                    Some(Ok(completion)) if !completion.values.is_empty() => {
-                        ws.selection.suggestions.insert(arg, completion.values);
-                    }
-                    _ => {
-                        ws.selection.suggestions.remove(&arg);
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Put suggestion `value` into argument `arg`'s input.
-    pub fn choose_suggestion(
-        &mut self,
-        arg: &str,
-        value: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(input) = self.selection.args.get(arg).cloned() else {
-            return;
-        };
-        self.selection.suggestions.remove(arg);
-        self.selection.chosen = Some((arg.to_owned(), value.clone()));
-        input.update(cx, |i, cx| i.set_value(value, window, cx));
-        cx.notify();
-    }
-
-    /// Toggle callback shared by every JSON tree in the window.
-    pub fn collapse_toggle(&self, cx: &Context<Self>) -> Toggle {
-        let this = cx.entity();
-        Rc::new(move |key: String, open: bool, _window, cx| {
-            this.update(cx, |ws, cx| {
-                if open {
-                    ws.collapsed.insert(key);
-                } else {
-                    ws.collapsed.remove(&key);
-                }
-                ws.collapse_rev = ws.collapse_rev.wrapping_add(1);
-                cx.notify();
-            });
-        })
-    }
-
-    /// The window's fold sets with `toggle`, for a tree drawn while nothing
-    /// else of the workspace is borrowed mutably.
-    pub fn folds<'a>(&'a self, toggle: &'a Toggle) -> Folds<'a> {
-        Folds {
-            collapsed: &self.collapsed,
-            rev: self.collapse_rev,
-            toggle,
-            scrolls: &self.tree_scrolls,
-        }
-    }
-
-    /// Id of the selected server. Tree keys that are only unique within one
-    /// server (log row ids, tool names) are namespaced with it, so folds from
-    /// one server never apply to another's payloads, and a deleted server's
-    /// keys can be found and dropped.
-    pub fn server_scope(&self, cx: &Context<Self>) -> String {
-        self.state
-            .read(cx)
-            .server()
-            .map_or_else(|| "none".to_owned(), |s| s.record.id.clone())
-    }
-
-    /// Tree prefix of the response under the current selection. Keyed by the
-    /// selection rather than by call number, so folds survive a re-run.
-    pub fn response_prefix(&self, cx: &App) -> String {
-        match self.state.read(cx).response_key() {
-            Some((server, mode, name)) => format!("resp:{server}:{mode:?}:{name}"),
-            None => "resp:none".to_owned(),
-        }
-    }
-
-    /// Variables of an RFC 6570 level-1 template (`{name}`).
-    pub fn template_vars(template: &str) -> Vec<String> {
-        let mut vars = Vec::new();
-        let mut rest = template;
-        while let Some(start) = rest.find('{') {
-            let Some(end) = rest[start..].find('}') else {
-                break;
-            };
-            let name = rest[start + 1..start + end]
-                .trim_start_matches(['+', '#', '.', '/', ';', '?', '&']);
-            if !name.is_empty() && !vars.iter().any(|v| v == name) {
-                vars.push(name.to_owned());
-            }
-            rest = &rest[start + end + 1..];
-        }
-        vars
-    }
-
     /// Expand a template with the current argument inputs.
-    pub fn expand_template(&self, template: &str, cx: &Context<Self>) -> String {
-        let mut out = template.to_owned();
-        for var in Self::template_vars(template) {
-            let value = self
-                .selection
-                .args
-                .get(&var)
-                .map(|i| i.read(cx).value().to_string())
-                .unwrap_or_default();
-            out = out.replace(&format!("{{{var}}}"), &value);
-        }
-        out
+    pub(crate) fn expand_template(&self, uri: &str, cx: &App) -> String {
+        template::expand(uri, |name| {
+            let input = self.selection.args.get(name);
+            input.map_or_else(String::new, |input| input.read(cx).value().to_string())
+        })
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+    /// Run the request for the current selection. Does nothing while the
+    /// previous request for it is still waiting for its answer.
+    pub fn perform_call(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.read(cx).form.screen != Screen::Detail {
+            return;
+        }
+        self.sync_selection(window, cx);
+        if self.state.read(cx).response_pending() {
+            return;
+        }
+        let (mode, name) = {
+            let s = self.state.read(cx);
+            (s.listing.mode, s.selected_name())
+        };
+        let Some(name) = name else {
+            return;
+        };
+        match mode {
+            Mode::Tools => {
+                let Some(form) = self.selection.form.clone() else {
+                    return;
+                };
+                let args = form.update(cx, ToolForm::validated_json);
+                if let Some(args) = args {
+                    self.state.update(cx, |s, cx| s.call_tool(name, args, cx));
+                }
+            }
+            Mode::Resources => {
+                let uri = self.expand_template(&name, cx);
+                self.state
+                    .update(cx, |s, cx| s.read_resource(name, uri, cx));
+            }
+            Mode::Prompts => {
+                let arg_names: Vec<String> = self
+                    .state
+                    .read(cx)
+                    .selected_prompt()
+                    .map(|p| p.arguments.iter().map(|a| a.name.clone()).collect())
+                    .unwrap_or_default();
+                let mut args = Map::new();
+                for arg in arg_names {
+                    if let Some(input) = self.selection.args.get(&arg) {
+                        let value = input.read(cx).value().to_string();
+                        if !value.is_empty() {
+                            args.insert(arg, Value::String(value));
+                        }
+                    }
+                }
+                self.state.update(cx, |s, cx| s.get_prompt(name, args, cx));
+            }
+            // The Server view has nothing to send.
+            Mode::Server => {}
+            Mode::History => {
+                let record = self.state.read(cx).selected_call().cloned();
+                if let Some(record) = record {
+                    self.state.update(cx, |s, cx| s.replay(&record, cx));
+                }
+            }
+        }
+    }
 
-    #[test]
-    fn template_vars_are_extracted_once() {
-        assert_eq!(
-            Workspace::template_vars("mock://item/{id}/{id}/{+path}"),
-            vec!["id", "path"]
-        );
-        assert!(Workspace::template_vars("weather://stations").is_empty());
+    /// Move the keyboard into the selection's first field: the tool form's,
+    /// or the first prompt argument or template variable, so typing starts
+    /// there and ⌘⏎ sends.
+    pub fn focus_detail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_selection(window, cx);
+        if let Some(form) = self.selection.form.clone() {
+            form.update(cx, |f, cx| f.focus_first(window, cx));
+            return;
+        }
+        let first = {
+            let state = self.state.read(cx);
+            match state.listing.mode {
+                Mode::Prompts => state
+                    .selected_prompt()
+                    .and_then(|p| p.arguments.first())
+                    .map(|a| a.name.clone()),
+                Mode::Resources => state
+                    .selected_name()
+                    .and_then(|name| template_vars(&name).into_iter().next()),
+                _ => None,
+            }
+        };
+        if let Some(name) = first {
+            let input = self.arg_input(&name, "", window, cx);
+            input.update(cx, |i, cx| i.focus(window, cx));
+        }
+    }
+
+    /// Load the selected history row into the tool form (or select the
+    /// prompt/resource it came from) so it can be edited before resending.
+    pub fn open_call_in_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(record) = self.state.read(cx).selected_call().cloned() else {
+            return;
+        };
+        // Without a session the pane shows the server's settings, and the
+        // form would be filled out of sight.
+        if self.state.read(cx).server().map(|s| &s.status) != Some(&Status::Connected) {
+            return;
+        }
+        let mode = match record.kind {
+            CallKind::Tool => Mode::Tools,
+            CallKind::Resource => Mode::Resources,
+            CallKind::Prompt => Mode::Prompts,
+        };
+        let found = self
+            .state
+            .update(cx, |s, cx| s.select_named(mode, &record.name, cx));
+        if !found {
+            return;
+        }
+        item_list::reveal_selection(self, cx);
+        self.sync_selection(window, cx);
+        match record.kind {
+            CallKind::Tool => {
+                if let Some(form) = self.selection.form.clone() {
+                    form.update(cx, |f, cx| f.load_value(&record.args, window, cx));
+                }
+            }
+            CallKind::Prompt => {
+                if let Some(args) = record.args.as_object() {
+                    for (name, value) in args {
+                        if let Some(text) = value.as_str() {
+                            let input = self.arg_input(name, "", window, cx);
+                            input.update(cx, |i, cx| i.set_value(text.to_owned(), window, cx));
+                        }
+                    }
+                }
+            }
+            CallKind::Resource => {}
+        }
+        cx.notify();
     }
 }

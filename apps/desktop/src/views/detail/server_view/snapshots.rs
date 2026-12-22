@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use crate::theme::tokens;
+use crate::views::copy::import::compare_snapshot_file;
 use crate::views::detail::banner;
 use crate::views::detail::recorded_call::when_label;
 use crate::views::{Workspace, labelled, mono, muted, text_tab};
@@ -100,7 +101,7 @@ pub(super) fn snapshots(ws: &mut Workspace, cx: &mut Context<Workspace>) -> AnyE
     };
     let compare_file = text_tab(cx, "Compare with a file…", false)
         .id("compare-file")
-        .on_click(cx.listener(|ws, _, _, cx| ws.compare_snapshot_file(cx)))
+        .on_click(cx.listener(|_, _, _, cx| compare_snapshot_file(cx)))
         .test_support();
     let body = v_flex()
         .gap(px(8.))

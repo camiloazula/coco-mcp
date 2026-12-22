@@ -48,7 +48,7 @@ pub(crate) fn render(
     let card = v_flex()
         .id("confirm-dialog")
         .key_context(DIALOG)
-        .track_focus(&ws.dialog_focus)
+        .track_focus(&ws.keyboard.dialog)
         .on_action(cx.listener(|this, _: &DialogAccept, _, cx| {
             this.state.update(cx, crate::state::AppState::confirm);
         }))

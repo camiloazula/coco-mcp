@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use coco_mcp::persistence::Persistence;
 use coco_mcp::state::{AppState, Status};
-use coco_mcp::views::Workspace;
+use coco_mcp::views::{Workspace, copy};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, HeadlessAppContext, point, px, size};
@@ -548,7 +548,7 @@ pub(crate) fn lazy_history_flow() {
             .collect();
         (
             names,
-            workspace.read_with(cx, |ws, cx| ws.export(Export::History, cx)),
+            workspace.read_with(cx, |ws, cx| copy::export(ws, Export::History, cx)),
         )
     });
     assert_eq!(listed, newest_first, "newest first");
@@ -565,7 +565,7 @@ pub(crate) fn lazy_history_flow() {
     .unwrap();
     cx.update(|cx| state.update(cx, |s, cx| s.select_server(files, cx)));
     let mut export =
-        cx.update(|cx| workspace.update(cx, |ws, cx| ws.export_ready(Export::History, cx)));
+        cx.update(|cx| workspace.update(cx, |ws, cx| copy::export_ready(ws, Export::History, cx)));
     assert_eq!(export.try_recv(), Ok(None), "waits for the read");
     cx.update(|cx| {
         assert_eq!(

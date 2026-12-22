@@ -1,13 +1,16 @@
 //! The Export Docs sheet opened, changed, written and closed.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, TestAppContext, WindowHandle};
 use mcp_core::ServerSpec;
+use mcp_docs::Options;
 use serde_json::json;
 
+use super::choices::{Remembered, setting_key};
 use super::*;
 use crate::state::Status;
 use crate::views::Workspace;
@@ -57,7 +60,7 @@ fn window(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Workspace>) {
 }
 
 fn sheet(cx: &mut TestAppContext, ws: &Entity<Workspace>) -> Option<Entity<ExportDocs>> {
-    cx.read(|cx| ws.read(cx).export_docs.as_ref().map(|(s, _)| s.clone()))
+    cx.read(|cx| ws.read(cx).sheets.export_docs())
 }
 
 #[gpui_kit::test]
@@ -94,7 +97,11 @@ fn the_sheet_opens_reads_and_closes(cx: &mut TestAppContext) {
         let s = open.read(cx);
         assert_eq!(s.ready.summary(), "2 tools · 1 prompt");
         assert_eq!(s.ready.gaps[0].text(), "1 tool has no description: bare");
-        assert!(s.folder.ends_with("weather-docs"), "{}", s.folder.display());
+        assert!(
+            s.choices.folder.ends_with("weather-docs"),
+            "{}",
+            s.choices.folder.display()
+        );
     });
 
     // A chip turns its section off, and the page's count follows.
@@ -105,7 +112,7 @@ fn the_sheet_opens_reads_and_closes(cx: &mut TestAppContext) {
     .unwrap();
     cx.read(|cx| {
         let s = open.read(cx);
-        assert!(!s.options.sections.tools);
+        assert!(!s.choices.options.sections.tools);
         assert_eq!(s.ready.summary(), "1 prompt");
         assert!(s.ready.gaps.is_empty());
     });
@@ -139,7 +146,7 @@ fn export_writes_the_files_and_closes(cx: &mut TestAppContext) {
     let dir = std::env::temp_dir().join(format!("coco-export-docs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     open.update(cx, |s, cx| {
-        s.folder = dir.clone();
+        s.choices.folder = dir.clone();
         s.refresh(cx);
         assert!(s.replaced.is_empty());
     });
@@ -210,9 +217,12 @@ fn a_change_made_before_the_choices_are_read_back_stays(cx: &mut TestAppContext)
     cx.run_until_parked();
     cx.read(|cx| {
         let s = sheet.read(cx);
-        assert!(!s.options.sections.tools, "the change stayed");
-        assert!(s.options.sections.prompts, "not replaced by last time's");
-        assert_eq!(s.folder, kept, "the folder was filled in");
+        assert!(!s.choices.options.sections.tools, "the change stayed");
+        assert!(
+            s.choices.options.sections.prompts,
+            "not replaced by last time's"
+        );
+        assert_eq!(s.choices.folder, kept, "the folder was filled in");
     });
     let saved: Remembered = store.get_setting(&setting_key("weather")).unwrap().unwrap();
     assert!(!saved.options.sections.tools);

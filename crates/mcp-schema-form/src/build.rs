@@ -15,12 +15,9 @@ struct Builder<'a> {
     root: &'a Value,
 }
 
-impl FormModel {
-    /// Build a model from a schema. Never fails: unsupported constructs become
-    /// [`FormModel::Unknown`].
-    pub fn from_schema(schema: &Value) -> Self {
-        Builder { root: schema }.build(schema, &mut Vec::new())
-    }
+/// Returns the form model of `schema`.
+pub(crate) fn from_schema(schema: &Value) -> FormModel {
+    Builder { root: schema }.build(schema, &mut Vec::new())
 }
 
 impl Builder<'_> {

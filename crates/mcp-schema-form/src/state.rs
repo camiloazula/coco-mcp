@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::model::FormModel;
 
-/// Error produced by [`FormModel::to_json`].
+/// Error produced by [`FormState::to_json`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{path}: {message}")]
 pub struct FormError {
@@ -18,7 +18,7 @@ pub struct FormError {
 /// The value a user has entered for one [`FormModel`] node.
 ///
 /// Numbers keep the raw text so partially typed input can be shown; it is
-/// parsed by [`FormModel::to_json`].
+/// parsed by [`FormState::to_json`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FormState {
@@ -49,132 +49,124 @@ pub enum FormState {
     Null,
 }
 
-impl FormModel {
+impl FormState {
     /// The state a fresh form starts with: schema defaults where present,
     /// otherwise the type's zero value. Optional object fields start omitted.
-    pub fn initial_state(&self) -> FormState {
-        if let Some(default) = &self.meta().default
-            && let Some(state) = self.state_from_value(default)
+    pub fn initial(model: &FormModel) -> Self {
+        if let Some(default) = &model.meta().default
+            && let Some(state) = Self::from_value(model, default)
         {
             return state;
         }
-        self.blank_state()
+        Self::blank(model)
     }
 
     /// The type's zero value, whatever the schema default: what a nullable
     /// node holds once the user turns its `null` into a value, and what an
     /// optional field whose default is `null` gets when it is set.
-    pub fn blank_state(&self) -> FormState {
-        match self {
-            Self::Text { .. } => FormState::Text(String::new()),
-            Self::Number { bounds, .. } => FormState::Number(zero_within(bounds, false)),
-            Self::Integer { bounds, .. } => FormState::Integer(zero_within(bounds, true)),
-            Self::Bool { .. } => FormState::Bool(false),
-            Self::Enum { options, .. } => FormState::Enum((!options.is_empty()).then_some(0)),
-            Self::Object { fields, .. } => FormState::Object(
+    pub fn blank(model: &FormModel) -> Self {
+        match model {
+            FormModel::Text { .. } => Self::Text(String::new()),
+            FormModel::Number { bounds, .. } => Self::Number(zero_within(bounds, false)),
+            FormModel::Integer { bounds, .. } => Self::Integer(zero_within(bounds, true)),
+            FormModel::Bool { .. } => Self::Bool(false),
+            FormModel::Enum { options, .. } => Self::Enum((!options.is_empty()).then_some(0)),
+            FormModel::Object { fields, .. } => Self::Object(
                 fields
                     .iter()
-                    .map(|f| f.required.then(|| f.model.initial_state()))
+                    .map(|f| f.required.then(|| Self::initial(&f.model)))
                     .collect(),
             ),
-            Self::Array {
+            FormModel::Array {
                 items, min_items, ..
-            } => FormState::Array(
+            } => Self::Array(
                 (0..min_items.unwrap_or(0))
-                    .map(|_| items.initial_state())
+                    .map(|_| Self::initial(items))
                     .collect(),
             ),
-            Self::OneOf { variants, .. } => FormState::OneOf {
+            FormModel::OneOf { variants, .. } => Self::OneOf {
                 selected: 0,
-                states: variants.iter().map(|v| v.model.initial_state()).collect(),
+                states: variants.iter().map(|v| Self::initial(&v.model)).collect(),
             },
-            Self::Unknown { .. } => FormState::Raw("{}".into()),
+            FormModel::Unknown { .. } => Self::Raw("{}".into()),
         }
     }
 
     /// Build a state that reproduces `value` (used for defaults and replay).
     /// Returns `None` when the value does not fit the model.
-    pub fn state_from_value(&self, value: &Value) -> Option<FormState> {
+    pub fn from_value(model: &FormModel, value: &Value) -> Option<Self> {
         if value.is_null() {
-            return self.meta().nullable.then_some(FormState::Null);
+            return model.meta().nullable.then_some(Self::Null);
         }
-        match self {
-            Self::Text { .. } => value.as_str().map(|s| FormState::Text(s.to_owned())),
-            Self::Number { .. } => value.as_f64().map(|_| FormState::Number(value.to_string())),
-            Self::Integer { .. } => value
-                .as_i64()
-                .map(|_| FormState::Integer(value.to_string())),
-            Self::Bool { .. } => value.as_bool().map(FormState::Bool),
-            Self::Enum { options, .. } => options
+        match model {
+            FormModel::Text { .. } => value.as_str().map(|s| Self::Text(s.to_owned())),
+            FormModel::Number { .. } => value.as_f64().map(|_| Self::Number(value.to_string())),
+            FormModel::Integer { .. } => value.as_i64().map(|_| Self::Integer(value.to_string())),
+            FormModel::Bool { .. } => value.as_bool().map(Self::Bool),
+            FormModel::Enum { options, .. } => options
                 .iter()
                 .position(|o| &o.value == value)
-                .map(|i| FormState::Enum(Some(i))),
-            Self::Object { fields, .. } => {
+                .map(|i| Self::Enum(Some(i))),
+            FormModel::Object { fields, .. } => {
                 let obj = value.as_object()?;
-                Some(FormState::Object(
+                Some(Self::Object(
                     fields
                         .iter()
-                        .map(|f| obj.get(&f.name).and_then(|v| f.model.state_from_value(v)))
+                        .map(|f| obj.get(&f.name).and_then(|v| Self::from_value(&f.model, v)))
                         .collect(),
                 ))
             }
-            Self::Array { items, .. } => {
+            FormModel::Array { items, .. } => {
                 let arr = value.as_array()?;
                 arr.iter()
-                    .map(|v| items.state_from_value(v))
+                    .map(|v| Self::from_value(items, v))
                     .collect::<Option<Vec<_>>>()
-                    .map(FormState::Array)
+                    .map(Self::Array)
             }
-            Self::OneOf { variants, .. } => {
+            FormModel::OneOf { variants, .. } => {
                 let selected = variants
                     .iter()
-                    .position(|v| v.model.state_from_value(value).is_some())?;
-                Some(FormState::OneOf {
+                    .position(|v| Self::from_value(&v.model, value).is_some())?;
+                Some(Self::OneOf {
                     selected,
                     states: variants
                         .iter()
                         .enumerate()
                         .map(|(i, v)| {
                             if i == selected {
-                                v.model
-                                    .state_from_value(value)
-                                    .unwrap_or_else(|| v.model.initial_state())
+                                Self::from_value(&v.model, value)
+                                    .unwrap_or_else(|| Self::initial(&v.model))
                             } else {
-                                v.model.initial_state()
+                                Self::initial(&v.model)
                             }
                         })
                         .collect(),
                 })
             }
-            Self::Unknown { .. } => Some(FormState::Raw(serde_json::to_string_pretty(value).ok()?)),
+            FormModel::Unknown { .. } => Some(Self::Raw(serde_json::to_string_pretty(value).ok()?)),
         }
     }
 
-    /// Convert `state` into the JSON value to send.
-    pub fn to_json(&self, state: &FormState) -> Result<Value, FormError> {
-        self.to_json_at(state, "$")
+    /// Converts the state of `model` into the JSON value to send.
+    pub fn to_json(&self, model: &FormModel) -> Result<Value, FormError> {
+        self.to_json_at(model, "$")
     }
 
-    /// Convenience: the JSON produced by [`Self::initial_state`].
-    pub fn default_json(&self) -> Value {
-        self.to_json(&self.initial_state()).unwrap_or(Value::Null)
-    }
-
-    fn to_json_at(&self, state: &FormState, path: &str) -> Result<Value, FormError> {
+    fn to_json_at(&self, model: &FormModel, path: &str) -> Result<Value, FormError> {
         let err = |message: String| FormError {
             path: path.to_owned(),
             message,
         };
-        if let FormState::Null = state {
-            return if self.meta().nullable {
+        if let Self::Null = self {
+            return if model.meta().nullable {
                 Ok(Value::Null)
             } else {
                 Err(err("null is not allowed here".into()))
             };
         }
-        match (self, state) {
-            (Self::Text { .. }, FormState::Text(s)) => Ok(Value::String(s.clone())),
-            (Self::Number { .. }, FormState::Number(s)) => {
+        match (model, self) {
+            (FormModel::Text { .. }, Self::Text(s)) => Ok(Value::String(s.clone())),
+            (FormModel::Number { .. }, Self::Number(s)) => {
                 if s.trim().is_empty() {
                     return Err(err("enter a number".into()));
                 }
@@ -186,7 +178,7 @@ impl FormModel {
                     .map(Value::Number)
                     .ok_or_else(|| err(format!("`{s}` is not a finite number")))
             }
-            (Self::Integer { .. }, FormState::Integer(s)) => {
+            (FormModel::Integer { .. }, Self::Integer(s)) => {
                 if s.trim().is_empty() {
                     return Err(err("enter an integer".into()));
                 }
@@ -195,18 +187,18 @@ impl FormModel {
                     .map(Value::from)
                     .map_err(|_| err(format!("`{s}` is not an integer")))
             }
-            (Self::Bool { .. }, FormState::Bool(b)) => Ok(Value::Bool(*b)),
-            (Self::Enum { options, .. }, FormState::Enum(selected)) => selected
+            (FormModel::Bool { .. }, Self::Bool(b)) => Ok(Value::Bool(*b)),
+            (FormModel::Enum { options, .. }, Self::Enum(selected)) => selected
                 .and_then(|i| options.get(i))
                 .map(|o| o.value.clone())
                 .ok_or_else(|| err("no option selected".into())),
-            (Self::Object { fields, .. }, FormState::Object(values)) => {
+            (FormModel::Object { fields, .. }, Self::Object(values)) => {
                 let mut out = Map::new();
                 for (field, value) in fields.iter().zip(values) {
                     let child = format!("{path}.{}", field.name);
                     match value {
                         Some(v) => {
-                            out.insert(field.name.clone(), field.model.to_json_at(v, &child)?);
+                            out.insert(field.name.clone(), v.to_json_at(&field.model, &child)?);
                         }
                         None if field.required => {
                             return Err(FormError {
@@ -219,22 +211,22 @@ impl FormModel {
                 }
                 Ok(Value::Object(out))
             }
-            (Self::Array { items, .. }, FormState::Array(values)) => values
+            (FormModel::Array { items, .. }, Self::Array(values)) => values
                 .iter()
                 .enumerate()
-                .map(|(i, v)| items.to_json_at(v, &format!("{path}[{i}]")))
+                .map(|(i, v)| v.to_json_at(items, &format!("{path}[{i}]")))
                 .collect::<Result<Vec<_>, _>>()
                 .map(Value::Array),
-            (Self::OneOf { variants, .. }, FormState::OneOf { selected, states }) => {
+            (FormModel::OneOf { variants, .. }, Self::OneOf { selected, states }) => {
                 let variant = variants
                     .get(*selected)
                     .ok_or_else(|| err("no variant selected".into()))?;
                 let state = states
                     .get(*selected)
                     .ok_or_else(|| err("variant state missing".into()))?;
-                variant.model.to_json_at(state, path)
+                state.to_json_at(&variant.model, path)
             }
-            (Self::Unknown { .. }, FormState::Raw(text)) => {
+            (FormModel::Unknown { .. }, Self::Raw(text)) => {
                 let trimmed = text.trim();
                 if trimmed.is_empty() {
                     return Ok(Value::Null);

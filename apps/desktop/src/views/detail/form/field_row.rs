@@ -3,7 +3,7 @@
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
-use mcp_schema_form::FormModel;
+use mcp_schema_form::{Field, FormModel};
 use serde_json::Value;
 
 use super::ToolForm;
@@ -17,13 +17,12 @@ pub(super) fn kind_label(model: &FormModel) -> &'static str {
 /// One form row: 140px mono label with required marker, then the control.
 pub(super) fn row(
     cx: &Context<ToolForm>,
-    name: &str,
-    required: bool,
-    model: &FormModel,
+    field: &Field,
     control: AnyElement,
     trailing: Option<AnyElement>,
 ) -> AnyElement {
     let t = *tokens(cx);
+    let model = &field.model;
     let hint = hints(model);
     let block = matches!(
         model,
@@ -41,8 +40,8 @@ pub(super) fn row(
                 .flex_none()
                 .gap(px(4.))
                 .when(block, |el| el.pt(px(6.)))
-                .child(mono(cx, 12., name.to_owned()).text_color(t.muted))
-                .when(required, |el| {
+                .child(mono(cx, 12., field.name.clone()).text_color(t.muted))
+                .when(field.required, |el| {
                     el.child(div().text_size(px(12.)).text_color(t.accent).child("*"))
                 })
                 .children(trailing),
