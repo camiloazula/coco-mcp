@@ -45,10 +45,17 @@ pub struct Param {
 
 /// The rows of `schema`'s properties, nested properties under their parent.
 pub fn params(schema: &Value) -> Vec<Param> {
-    let mut rows = Vec::new();
-    let mut seen = Vec::new();
-    properties(schema, schema, "", 0, &mut seen, &mut rows);
-    rows
+    let mut rows = Rows {
+        root: schema,
+        open: Vec::new(),
+        rows: Vec::new(),
+    };
+    let top = Level {
+        prefix: "",
+        depth: 0,
+    };
+    rows.add_schema(schema, top);
+    rows.rows
 }
 
 /// A value that fits `schema`: its own example, default or first choice
@@ -115,116 +122,133 @@ fn variant_label(root: &Value, variant: &Value, reference: Option<String>, index
         .unwrap_or_else(|| format!("variant {}", index + 1))
 }
 
-fn properties(
-    root: &Value,
-    schema: &Value,
-    prefix: &str,
+/// Where a group of rows stands: the path before their names, and how deep.
+#[derive(Clone, Copy)]
+struct Level<'a> {
+    prefix: &'a str,
     depth: usize,
-    seen: &mut Vec<*const Value>,
-    rows: &mut Vec<Param>,
-) {
-    let (schema, _) = resolve(root, schema);
-    let here = std::ptr::from_ref(schema);
-    if depth > MAX_DEPTH || seen.contains(&here) {
-        return;
-    }
-    seen.push(here);
-    let mut listed: Vec<String> = Vec::new();
-    for part in object_parts(root, schema) {
-        own_properties(root, part, prefix, depth, seen, rows, &mut listed);
-    }
-    let variants = variants(root, schema);
-    match variants.as_slice() {
-        [] => {}
-        // One object or nothing (`anyOf: [Address, null]`): when it is
-        // given, its own required flags hold.
-        [(only, _)] => {
-            for part in object_parts(root, only) {
-                own_properties(root, part, prefix, depth, seen, rows, &mut listed);
-            }
-        }
-        // Several shapes: each under a row of its own, with its own flags.
-        many => {
-            for (index, (variant, reference)) in many.iter().enumerate() {
-                let label = variant_label(root, variant, reference.clone(), index);
-                rows.push(Param {
-                    path: prefix.to_owned(),
-                    name: label.clone(),
-                    depth,
-                    ty: "object".into(),
-                    description: text(variant, "description"),
-                    variant: Some(label),
-                    ..Param::default()
-                });
-                let mut listed = Vec::new();
-                for part in object_parts(root, variant) {
-                    own_properties(root, part, prefix, depth + 1, seen, rows, &mut listed);
-                }
-            }
-        }
-    }
-    seen.pop();
 }
 
-/// The rows of the properties `part` itself declares, each followed by its
-/// own properties. `listed` holds the names already given a row at this
-/// level; a name met again adds its values to that row.
-fn own_properties(
-    root: &Value,
-    part: &Value,
-    prefix: &str,
-    depth: usize,
-    seen: &mut Vec<*const Value>,
-    rows: &mut Vec<Param>,
-    listed: &mut Vec<String>,
-) {
-    let Some(props) = part.get("properties").and_then(Value::as_object) else {
-        return;
-    };
-    let required: Vec<&str> = part
-        .get("required")
-        .and_then(Value::as_array)
-        .map(|r| r.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
-    for (name, prop) in props {
-        let path = if prefix.is_empty() {
-            name.clone()
+impl Level<'_> {
+    /// Returns the path of the property `name` at this level.
+    fn path_of(self, name: &str) -> String {
+        if self.prefix.is_empty() {
+            name.to_owned()
         } else {
-            format!("{prefix}.{name}")
-        };
-        let (resolved, _) = resolve(root, prop);
-        if listed.contains(name) {
-            let more = choices(resolved);
-            if let Some(row) = rows.iter_mut().rev().find(|r| r.path == path) {
-                for value in more {
-                    if !row.choices.contains(&value) {
-                        row.choices.push(value);
-                    }
+            format!("{}.{name}", self.prefix)
+        }
+    }
+}
+
+/// The rows of a schema, as they are collected from it and what it holds.
+struct Rows<'a> {
+    root: &'a Value,
+    /// The schemas being read, outermost first: one that holds itself is
+    /// not read again.
+    open: Vec<*const Value>,
+    rows: Vec<Param>,
+}
+
+impl Rows<'_> {
+    /// Adds the rows of the properties of `schema`, and of its variants.
+    fn add_schema(&mut self, schema: &Value, level: Level<'_>) {
+        let (schema, _) = resolve(self.root, schema);
+        let here = std::ptr::from_ref(schema);
+        if level.depth > MAX_DEPTH || self.open.contains(&here) {
+            return;
+        }
+        self.open.push(here);
+        let mut listed: Vec<String> = Vec::new();
+        self.add_parts(schema, level, &mut listed);
+        let variants = variants(self.root, schema);
+        match variants.as_slice() {
+            [] => {}
+            // One object or nothing (`anyOf: [Address, null]`): when it is
+            // given, its own required flags hold.
+            [(only, _)] => self.add_parts(only, level, &mut listed),
+            // Several shapes: each under a row of its own, with its own flags.
+            many => {
+                for (index, (variant, reference)) in many.iter().enumerate() {
+                    let label = variant_label(self.root, variant, reference.clone(), index);
+                    self.rows.push(Param {
+                        path: level.prefix.to_owned(),
+                        name: label.clone(),
+                        depth: level.depth,
+                        ty: "object".into(),
+                        description: text(variant, "description"),
+                        variant: Some(label),
+                        ..Param::default()
+                    });
+                    let depth = level.depth + 1;
+                    self.add_parts(variant, Level { depth, ..level }, &mut Vec::new());
                 }
             }
-            continue;
         }
-        listed.push(name.clone());
-        rows.push(Param {
+        self.open.pop();
+    }
+
+    /// Adds the rows of each part of the object `schema`.
+    ///
+    /// `listed` holds the names that already have a row at this level.
+    fn add_parts(&mut self, schema: &Value, level: Level<'_>, listed: &mut Vec<String>) {
+        for part in object_parts(self.root, schema) {
+            let Some(properties) = part.get("properties").and_then(Value::as_object) else {
+                continue;
+            };
+            let required = part.get("required").and_then(Value::as_array);
+            for (name, property) in properties {
+                let is_required =
+                    required.is_some_and(|names| names.iter().any(|known| known == name.as_str()));
+                if listed.contains(name) {
+                    self.add_choices(property, &level.path_of(name));
+                } else {
+                    listed.push(name.clone());
+                    self.add_property(name, property, is_required, level);
+                }
+            }
+        }
+    }
+
+    /// Adds the values of a property met again to the row it has.
+    fn add_choices(&mut self, property: &Value, path: &str) {
+        let (property, _) = resolve(self.root, property);
+        if let Some(row) = self.rows.iter_mut().rev().find(|row| row.path == path) {
+            for value in choices(property) {
+                if !row.choices.contains(&value) {
+                    row.choices.push(value);
+                }
+            }
+        }
+    }
+
+    /// Adds the row of one property, then those of what it holds.
+    fn add_property(&mut self, name: &str, property: &Value, required: bool, level: Level<'_>) {
+        let (resolved, _) = resolve(self.root, property);
+        let path = level.path_of(name);
+        self.rows.push(Param {
             path: path.clone(),
-            name: name.clone(),
-            depth,
-            ty: type_label(root, prop, 0),
-            required: required.contains(&name.as_str()),
-            description: text(prop, "description").or_else(|| text(resolved, "description")),
+            name: name.to_owned(),
+            depth: level.depth,
+            ty: type_label(self.root, property, 0),
+            required,
+            description: text(property, "description").or_else(|| text(resolved, "description")),
             default: resolved.get("default").cloned(),
             choices: choices(resolved),
             limits: limits(resolved),
             variant: None,
         });
+        let depth = level.depth + 1;
         // An array of objects lists the item's properties as `path[].x`.
-        let items = resolved.get("items").map(|i| resolve(root, i).0);
-        match items {
-            Some(items) if is_object(root, items) => {
-                properties(root, items, &format!("{path}[]"), depth + 1, seen, rows);
-            }
-            _ => properties(root, resolved, &path, depth + 1, seen, rows),
-        }
+        let items = resolved
+            .get("items")
+            .map(|items| resolve(self.root, items).0)
+            .filter(|items| is_object(self.root, items));
+        let (inner, prefix) = match items {
+            Some(items) => (items, format!("{path}[]")),
+            None => (resolved, path),
+        };
+        let prefix = &prefix;
+        self.add_schema(inner, Level { prefix, depth });
     }
 }
 

@@ -18,14 +18,7 @@ async fn a_root_connection_the_agent_walked_away_from_is_closed() {
         sweep: Duration::from_millis(50),
         ..Limits::default()
     };
-    let h = start_with(
-        vec![
-            ("a", rich("a", false, false)),
-            ("b", rich("b", false, false)),
-        ],
-        limits,
-    )
-    .await;
+    let h = start_with(vec![("a", rich("a")), ("b", rich("b"))], limits).await;
     let response = h.post("", None, &initialize()).await;
     let session = session_of(&response);
     messages(response).await;
@@ -221,7 +214,7 @@ async fn a_list_that_fails_leaves_that_server_out_and_not_the_answer() {
         version: "2025-11-25",
         fail_lists: true,
     });
-    let h = start(vec![("a", rich("a", false, false)), ("broken", broken)]).await;
+    let h = start(vec![("a", rich("a")), ("broken", broken)]).await;
     let response = h.post("", None, &initialize()).await;
     let session = session_of(&response);
     messages(response).await;
@@ -244,11 +237,7 @@ async fn a_list_that_fails_leaves_that_server_out_and_not_the_answer() {
 
 #[tokio::test]
 async fn a_server_that_cannot_open_leaves_a_trace_in_its_log() {
-    let h = start(vec![
-        ("a", rich("a", false, false)),
-        ("broken", Arc::new(Broken)),
-    ])
-    .await;
+    let h = start(vec![("a", rich("a")), ("broken", Arc::new(Broken))]).await;
     let response = h.post("", None, &initialize()).await;
     messages(response).await;
     // That an agent reached for it, who, why it could not be opened, and that

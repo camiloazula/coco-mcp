@@ -63,22 +63,46 @@ pub struct Change {
     pub after: Option<Value>,
 }
 
-pub(crate) fn change(
-    severity: Severity,
-    kind: ItemKind,
-    name: &str,
-    path: &str,
-    summary: impl Into<String>,
-    before: Option<Value>,
-    after: Option<Value>,
-) -> Change {
-    Change {
-        severity,
-        kind,
-        name: name.to_owned(),
-        path: path.to_owned(),
-        summary: summary.into(),
-        before,
-        after,
+/// The item a change is found in.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Item<'a> {
+    pub(crate) kind: ItemKind,
+    /// Its name, or its URI for a resource and a template.
+    pub(crate) name: &'a str,
+}
+
+impl Item<'_> {
+    /// Returns a change of the item at `path`, summed up as `summary`.
+    pub(crate) fn change(
+        self,
+        severity: Severity,
+        path: &str,
+        summary: impl Into<String>,
+    ) -> Change {
+        Change {
+            severity,
+            kind: self.kind,
+            name: self.name.to_owned(),
+            path: path.to_owned(),
+            summary: summary.into(),
+            before: None,
+            after: None,
+        }
+    }
+}
+
+impl Change {
+    /// Returns the change with the values it is between.
+    pub(crate) fn between(mut self, before: Option<&Value>, after: Option<&Value>) -> Self {
+        self.before = before.cloned();
+        self.after = after.cloned();
+        self
+    }
+
+    /// Returns the change with the texts it is between.
+    pub(crate) fn between_texts(mut self, before: Option<&str>, after: Option<&str>) -> Self {
+        self.before = before.map(Value::from);
+        self.after = after.map(Value::from);
+        self
     }
 }

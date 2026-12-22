@@ -284,137 +284,114 @@ fn a_snapshot_missing_a_list_is_never_a_baseline() {
     assert_eq!(store.list_snapshots(&server.id, 10).unwrap().len(), 1);
 }
 
+/// A tool call to `server`, answered by nothing, as Coco makes one.
+fn tool_call(server: &ServerRecord, name: &str) -> NewCall {
+    NewCall {
+        server_id: server.id.clone(),
+        kind: CallKind::Tool,
+        name: name.into(),
+        args: Value::Null,
+        result: None,
+        status: CallStatus::Ok,
+        error: None,
+        elapsed_ms: 1,
+        agent: None,
+    }
+}
+
+/// The same call, made by an agent through the gateway.
+fn agent_call(server: &ServerRecord, name: &str) -> NewCall {
+    NewCall {
+        agent: Some("some-agent".into()),
+        ..tool_call(server, name)
+    }
+}
+
 #[test]
-fn calls_history() {
+fn a_call_is_read_back_as_it_was_recorded() {
     let store = Store::open_in_memory().unwrap();
     let a = store.get_or_add_server("a", &stdio("a")).unwrap();
     let b = store.get_or_add_server("b", &stdio("b")).unwrap();
     let ok = store
         .record_call(NewCall {
-            server_id: a.id.clone(),
-            kind: CallKind::Tool,
-            name: "echo".into(),
             args: json!({"text": "hi"}),
             result: Some(json!({"content": []})),
-            status: CallStatus::Ok,
-            error: None,
             elapsed_ms: 12,
-            agent: None,
+            ..tool_call(&a, "echo")
         })
         .unwrap();
     store
         .record_call(NewCall {
-            server_id: b.id.clone(),
             kind: CallKind::Resource,
-            name: "mock://x".into(),
-            args: Value::Null,
-            result: None,
             status: CallStatus::Failed,
             error: Some("boom".into()),
-            elapsed_ms: 3,
-            agent: None,
+            ..tool_call(&b, "mock://x")
         })
         .unwrap();
-    // A call an agent made through the gateway keeps the name it gave.
-    let by_agent = store
-        .record_call(NewCall {
-            server_id: a.id.clone(),
-            kind: CallKind::Tool,
-            name: "echo".into(),
-            args: json!({"text": "from an agent"}),
-            result: None,
-            status: CallStatus::Ok,
-            error: None,
-            elapsed_ms: 5,
-            agent: Some("some-agent".into()),
-        })
-        .unwrap();
+    assert_eq!(store.list_calls(None, 10).unwrap().len(), 2);
+    assert_eq!(
+        store.list_calls(Some(&a.id), 10).unwrap(),
+        std::slice::from_ref(&ok)
+    );
+    assert_eq!(store.get_call(&ok.id).unwrap().unwrap().args["text"], "hi");
+    let failed = &store.list_calls(Some(&b.id), 10).unwrap()[0];
+    assert_eq!(failed.status, CallStatus::Failed);
+    assert_eq!(failed.error.as_deref(), Some("boom"));
+}
+
+#[test]
+fn a_call_goes_alone_or_with_its_server_s_or_with_all() {
+    let store = Store::open_in_memory().unwrap();
+    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let b = store.get_or_add_server("b", &stdio("b")).unwrap();
+    store.record_call(tool_call(&a, "echo")).unwrap();
+    store.record_call(tool_call(&b, "echo")).unwrap();
+    let extra = store.record_call(tool_call(&a, "extra")).unwrap();
+    assert!(store.delete_call(&extra.id).unwrap());
+    assert!(store.get_call(&extra.id).unwrap().is_none());
+    assert!(!store.delete_call(&extra.id).unwrap(), "already gone");
+    assert_eq!(store.list_calls(Some(&a.id), 10).unwrap().len(), 1);
+    assert_eq!(store.clear_calls(Some(&a.id)).unwrap(), 1);
+    assert_eq!(store.clear_calls(None).unwrap(), 1);
+    assert!(store.list_calls(None, 10).unwrap().is_empty());
+}
+
+#[test]
+fn an_agent_s_call_keeps_the_name_it_gave() {
+    let store = Store::open_in_memory().unwrap();
+    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let own = store.record_call(tool_call(&a, "echo")).unwrap();
+    let by_agent = store.record_call(agent_call(&a, "echo")).unwrap();
     assert_eq!(by_agent.agent.as_deref(), Some("some-agent"));
     let read = store.get_call(&by_agent.id).unwrap().unwrap();
     assert_eq!(read.agent.as_deref(), Some("some-agent"));
-    assert_eq!(store.get_call(&ok.id).unwrap().unwrap().agent, None);
-    assert!(
-        store
-            .list_calls(None, 10)
-            .unwrap()
-            .iter()
-            .any(|c| c.agent.is_some()),
-        "and in a list"
-    );
-    // Only an agent's calls are pruned, the newest kept.
-    for n in 0..5 {
-        store
-            .record_call(NewCall {
-                server_id: a.id.clone(),
-                kind: CallKind::Tool,
-                name: format!("t{n}"),
-                args: Value::Null,
-                result: None,
-                status: CallStatus::Ok,
-                error: None,
-                elapsed_ms: 1,
-                agent: Some("some-agent".into()),
-            })
-            .unwrap();
+    assert_eq!(store.get_call(&own.id).unwrap().unwrap().agent, None);
+    let listed = store.list_calls(None, 10).unwrap();
+    assert!(listed.iter().any(|call| call.agent.is_some()), "in a list");
+}
+
+#[test]
+fn only_an_agent_s_calls_are_pruned_and_the_newest_kept() {
+    let store = Store::open_in_memory().unwrap();
+    let a = store.get_or_add_server("a", &stdio("a")).unwrap();
+    let b = store.get_or_add_server("b", &stdio("b")).unwrap();
+    let own = store.record_call(tool_call(&a, "echo")).unwrap();
+    for n in 0..6 {
+        store.record_call(agent_call(&a, &format!("t{n}"))).unwrap();
     }
     assert_eq!(store.prune_agent_calls(&a.id, 2).unwrap(), 4, "of six");
     let agents: Vec<String> = store
         .list_calls(Some(&a.id), 20)
         .unwrap()
         .into_iter()
-        .filter(|c| c.agent.is_some())
-        .map(|c| c.name)
+        .filter(|call| call.agent.is_some())
+        .map(|call| call.name)
         .collect();
-    assert_eq!(agents, ["t4", "t3"], "the newest two");
-    assert!(
-        store.get_call(&ok.id).unwrap().is_some(),
-        "Coco's own is kept"
-    );
+    assert_eq!(agents, ["t5", "t4"], "the newest two");
     assert_eq!(store.prune_agent_calls(&b.id, 0).unwrap(), 0);
-    let by_agent = store
-        .record_call(NewCall {
-            server_id: a.id.clone(),
-            kind: CallKind::Tool,
-            name: "echo".into(),
-            args: Value::Null,
-            result: None,
-            status: CallStatus::Ok,
-            error: None,
-            elapsed_ms: 1,
-            agent: Some("some-agent".into()),
-        })
-        .unwrap();
-    assert!(store.delete_call(&by_agent.id).unwrap());
     store.prune_agent_calls(&a.id, 0).unwrap();
-    assert_eq!(store.list_calls(None, 10).unwrap().len(), 2);
-    let only_a = store.list_calls(Some(&a.id), 10).unwrap();
-    assert_eq!(only_a.len(), 1);
-    assert_eq!(only_a[0], ok);
-    assert_eq!(store.get_call(&ok.id).unwrap().unwrap().args["text"], "hi");
-    // One call goes alone; the others stay.
-    let extra = store
-        .record_call(NewCall {
-            server_id: a.id.clone(),
-            kind: CallKind::Tool,
-            name: "extra".into(),
-            args: Value::Null,
-            result: None,
-            status: CallStatus::Ok,
-            error: None,
-            elapsed_ms: 1,
-            agent: None,
-        })
-        .unwrap();
-    assert!(store.delete_call(&extra.id).unwrap());
-    assert!(store.get_call(&extra.id).unwrap().is_none());
-    assert!(!store.delete_call(&extra.id).unwrap(), "already gone");
-    assert_eq!(store.list_calls(Some(&a.id), 10).unwrap().len(), 1);
-    let failed = &store.list_calls(Some(&b.id), 10).unwrap()[0];
-    assert_eq!(failed.status, CallStatus::Failed);
-    assert_eq!(failed.error.as_deref(), Some("boom"));
-    assert_eq!(store.clear_calls(Some(&a.id)).unwrap(), 1);
-    assert_eq!(store.clear_calls(None).unwrap(), 1);
-    assert!(store.list_calls(None, 10).unwrap().is_empty());
+    let left = store.list_calls(None, 10).unwrap();
+    assert_eq!(left, [own], "Coco's own is kept");
 }
 
 #[test]

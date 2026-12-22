@@ -1,12 +1,16 @@
 //! How severe each change to a JSON Schema is, in each direction.
 
 use super::*;
+use crate::ItemKind;
 use serde_json::json;
 
 fn run(a: Value, b: Value, direction: Direction) -> Vec<(Severity, String, String)> {
-    let mut out = Vec::new();
-    compare(&a, &b, direction, ItemKind::Tool, "t", "schema", &mut out);
-    out.into_iter()
+    let tool = Item {
+        kind: ItemKind::Tool,
+        name: "t",
+    };
+    compare(tool, direction, "schema", (&a, &b))
+        .into_iter()
         .map(|c| (c.severity, c.path, c.summary))
         .collect()
 }

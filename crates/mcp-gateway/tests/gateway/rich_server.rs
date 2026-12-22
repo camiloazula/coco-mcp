@@ -173,21 +173,40 @@ impl Connector for Broken {
     }
 }
 
-pub(crate) fn rich(namespace: &'static str, prompts: bool, pages: bool) -> Arc<Rich> {
-    Arc::new(Rich {
+/// A server with neither a prompt nor a page break in its tool list.
+fn plain(namespace: &'static str) -> Rich {
+    Rich {
         namespace,
-        prompts,
-        pages,
+        prompts: false,
+        pages: false,
         version: "2025-11-25",
         fail_lists: false,
+    }
+}
+
+pub(crate) fn rich(namespace: &'static str) -> Arc<Rich> {
+    Arc::new(plain(namespace))
+}
+
+pub(crate) fn rich_with_prompts(namespace: &'static str) -> Arc<Rich> {
+    Arc::new(Rich {
+        prompts: true,
+        ..plain(namespace)
+    })
+}
+
+pub(crate) fn rich_with_pages(namespace: &'static str) -> Arc<Rich> {
+    Arc::new(Rich {
+        pages: true,
+        ..plain(namespace)
     })
 }
 
 /// The root of a gateway over `a` (with prompts) and `b` (with pages).
 pub(crate) async fn root_of_two() -> (Harness, String) {
     let h = start(vec![
-        ("a", rich("a", true, false)),
-        ("b", rich("b", false, true)),
+        ("a", rich_with_prompts("a")),
+        ("b", rich_with_pages("b")),
     ])
     .await;
     let response = h.post("", None, &initialize()).await;
