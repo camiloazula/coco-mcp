@@ -83,6 +83,7 @@ fn run() {
     stored::compare_file_flow();
     interaction::dialog_keyboard_flow();
     interaction::empty_states_flow();
+    interaction::filter_text_flow();
     interaction::titles_and_declaration_flow();
     interaction::schema_blocks_flow();
     interaction::tree_takes_the_wheel_flow();

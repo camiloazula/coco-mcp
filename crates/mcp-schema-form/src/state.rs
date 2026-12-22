@@ -49,49 +49,78 @@ pub enum FormState {
     Null,
 }
 
+/// What a number holds at first, where the schema gives it no default.
+#[derive(Clone, Copy)]
+enum FirstNumber {
+    /// Nothing, so the user types it.
+    Empty,
+    /// The number closest to `0` inside the schema's bounds.
+    NearestZero,
+}
+
 impl FormState {
-    /// Returns the state a fresh form starts with.
+    /// Returns the state whose values are sent when nothing was changed.
     ///
     /// It holds schema defaults where present, otherwise the type's zero value.
     /// Optional object fields start omitted.
     pub fn initial(model: &FormModel) -> Self {
+        Self::first(model, FirstNumber::NearestZero)
+    }
+
+    /// Returns the state a form shows before anything is typed in it.
+    ///
+    /// It is [`FormState::initial`], except that a number without a schema
+    /// default is empty rather than a `0` nobody chose.
+    pub fn unfilled(model: &FormModel) -> Self {
+        Self::first(model, FirstNumber::Empty)
+    }
+
+    /// Returns the type's empty value, whatever the schema default.
+    ///
+    /// A nullable node holds it once the user turns its `null` into a value. An
+    /// optional field whose default is `null` gets it when it is set.
+    pub fn blank(model: &FormModel) -> Self {
+        Self::without_default(model, FirstNumber::Empty)
+    }
+
+    fn first(model: &FormModel, number: FirstNumber) -> Self {
         if let Some(default) = &model.meta().default
             && let Some(state) = Self::from_value(model, default)
         {
             return state;
         }
-        Self::blank(model)
+        Self::without_default(model, number)
     }
 
-    /// Returns the type's zero value, whatever the schema default.
-    ///
-    /// A nullable node holds it once the user turns its `null` into a value. An
-    /// optional field whose default is `null` gets it when it is set.
-    pub fn blank(model: &FormModel) -> Self {
+    fn without_default(model: &FormModel, number: FirstNumber) -> Self {
+        let nearest_zero = |bounds, integer| match number {
+            FirstNumber::Empty => String::new(),
+            FirstNumber::NearestZero => zero_within(bounds, integer),
+        };
         match model {
             FormModel::Text { .. } => Self::Text(String::new()),
-            FormModel::Number { bounds, .. } => Self::Number(zero_within(bounds, false)),
-            FormModel::Integer { bounds, .. } => Self::Integer(zero_within(bounds, true)),
+            FormModel::Number { bounds, .. } => Self::Number(nearest_zero(bounds, false)),
+            FormModel::Integer { bounds, .. } => Self::Integer(nearest_zero(bounds, true)),
             FormModel::Bool { .. } => Self::Bool(false),
             FormModel::Enum { options, .. } => Self::Enum((!options.is_empty()).then_some(0)),
             FormModel::Object { fields, .. } => Self::Object(
                 fields
                     .iter()
-                    .map(|field| field.required.then(|| Self::initial(&field.model)))
+                    .map(|field| field.required.then(|| Self::first(&field.model, number)))
                     .collect(),
             ),
             FormModel::Array {
                 items, min_items, ..
             } => Self::Array(
                 (0..min_items.unwrap_or(0))
-                    .map(|_| Self::initial(items))
+                    .map(|_| Self::first(items, number))
                     .collect(),
             ),
             FormModel::OneOf { variants, .. } => Self::OneOf {
                 selected: 0,
                 states: variants
                     .iter()
-                    .map(|variant| Self::initial(&variant.model))
+                    .map(|variant| Self::first(&variant.model, number))
                     .collect(),
             },
             FormModel::Unknown { .. } => Self::Raw("{}".into()),
@@ -145,9 +174,9 @@ impl FormState {
                         .map(|(i, variant)| {
                             if i == selected {
                                 Self::from_value(&variant.model, value)
-                                    .unwrap_or_else(|| Self::initial(&variant.model))
+                                    .unwrap_or_else(|| Self::unfilled(&variant.model))
                             } else {
-                                Self::initial(&variant.model)
+                                Self::unfilled(&variant.model)
                             }
                         })
                         .collect(),

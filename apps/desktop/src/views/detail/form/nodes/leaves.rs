@@ -8,33 +8,26 @@ use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
     Window, div, px,
 };
-use mcp_schema_form::{FormModel, FormState};
+use mcp_schema_form::FormState;
 use serde_json::Value;
 
 use super::super::ToolForm;
 use super::super::field_row::unknown_reason;
 use super::super::paths::FieldPath;
-use super::Node;
 use crate::theme::tokens;
 use crate::views::muted;
 
 /// Draws the input of a text or a number, holding `text` at first.
 pub(super) fn text_node(
     form: &mut ToolForm,
-    node: Node<'_>,
+    path: &str,
     text: &str,
     window: &mut Window,
     cx: &mut Context<ToolForm>,
 ) -> AnyElement {
-    // A number without a schema default starts empty, not as a literal 0.
-    let is_number = !matches!(node.model, FormModel::Text { .. });
-    let starts_empty = is_number
-        && node.model.meta().default.is_none()
-        && !form.fields.texts.contains_key(node.path.text());
-    let initial = if starts_empty { "" } else { text };
-    let input = form.fields.input_at(node.path.text(), initial, window, cx);
+    let input = form.fields.input_at(path, text, window, cx);
     Input::new(&input)
-        .id(SharedString::from(node.path.text().to_owned()))
+        .id(SharedString::from(path.to_owned()))
         .h(px(26.))
         .into_any_element()
 }

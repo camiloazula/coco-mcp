@@ -134,6 +134,23 @@ pub(crate) fn empty_states_flow() {
     });
 }
 
+/// Checks that the filter's field empties with the filter, on another list.
+pub(crate) fn filter_text_flow() {
+    let mut live = live(&["--schema", "v1"], None);
+    live.show(Mode::Tools);
+    live.ui(|window, cx| window.click("filter", cx));
+    live.ui(|window, cx| window.input("add", cx));
+    live.wait("the tools are filtered", |state| {
+        state.listing.filter == "add"
+    });
+    live.show(Mode::Prompts);
+    live.ui(|window, cx| window.click("filter", cx));
+    live.ui(|window, cx| window.input("gre", cx));
+    live.wait("only what was typed here filters", |state| {
+        state.listing.filter == "gre"
+    });
+}
+
 /// Drives the button after the count, which switches the list to display names.
 ///
 /// A resource is listed by its URI until then. The filter finds it by either,
