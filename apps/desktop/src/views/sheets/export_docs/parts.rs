@@ -14,7 +14,7 @@ use super::ExportDocs;
 use crate::theme::tokens;
 use crate::views::accent_button;
 
-/// The error, if any, and the two buttons.
+/// Returns the error, if any, and the two buttons.
 pub(super) fn footer(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
     let theme = *tokens(cx);
     let nothing = sheet.choices.options.formats.file_names().is_empty();
@@ -77,7 +77,7 @@ pub(super) fn footer(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyEle
         .into_any_element()
 }
 
-/// What the page will hold, and each gap a reader would trip on.
+/// Returns what the page will hold, and each gap a reader would trip on.
 pub(super) fn readiness(sheet: &ExportDocs, cx: &App) -> AnyElement {
     let theme = *tokens(cx);
     let gaps = sheet.ready.gaps.iter().enumerate().map(|(i, gap)| {
@@ -151,7 +151,7 @@ pub(super) fn readiness(sheet: &ExportDocs, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// An outlined button, the quieter partner of [`accent_button`].
+/// Returns an outlined button, the quieter partner of [`accent_button`].
 pub(super) fn secondary_button(
     cx: &App,
     id: impl Into<ElementId>,

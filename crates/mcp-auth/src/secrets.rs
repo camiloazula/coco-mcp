@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::{SecretError, parts};
 
-/// A fresh keyring entry name for one server's credential.
+/// Returns a fresh keyring entry name for one server's credential.
 ///
 /// Minted here so the add-server form, the app's config import and the CLI's
 /// cannot disagree about the shape, and so an entry is never shared between
@@ -14,31 +14,39 @@ pub fn new_keyring_id() -> String {
     format!("server:{}", uuid::Uuid::now_v7())
 }
 
-/// Where secrets live. Keys are the `keyring_id`s stored in `ServerSpec`.
+/// Where secrets live.
+///
+/// Keys are the `keyring_id`s stored in `ServerSpec`.
 pub trait SecretStore: Send + Sync {
-    /// Read a secret.
+    /// Reads a secret.
     fn get(&self, key: &str) -> Result<Option<String>, SecretError>;
-    /// Write a secret.
+    /// Writes a secret.
     fn set(&self, key: &str, value: &str) -> Result<(), SecretError>;
-    /// Remove a secret. Missing keys are not an error.
+    /// Removes a secret.
+    ///
+    /// Missing keys are not an error.
     fn delete(&self, key: &str) -> Result<(), SecretError>;
 }
 
-/// How many UTF-16 code units one keyring entry holds. The Windows
-/// Credential Manager takes 2560 bytes (`CRED_MAX_CREDENTIAL_BLOB_SIZE`) and
-/// `keyring` writes text there as UTF-16. The other keyrings have no limit a
-/// credential reaches.
+/// How many UTF-16 code units one keyring entry holds.
+///
+/// The Windows Credential Manager takes 2560 bytes
+/// (`CRED_MAX_CREDENTIAL_BLOB_SIZE`) and `keyring` writes text there as UTF-16.
+/// The other keyrings have no limit a credential reaches.
 #[cfg(windows)]
 const ENTRY_UNITS: usize = 1280;
 #[cfg(not(windows))]
 const ENTRY_UNITS: usize = usize::MAX;
 
-/// One keyring operation at a time in this process: a secret kept in parts
-/// is several entries, and a read must not see half of a write.
+/// Held for each keyring operation, so this process runs one at a time.
+///
+/// A secret kept in parts is several entries, and a read must not see half of a
+/// write.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
-/// The platform keyring (macOS Keychain, Windows Credential Manager,
-/// Secret Service on Linux) through the `keyring` crate.
+/// The platform keyring, through the `keyring` crate.
+///
+/// macOS Keychain, Windows Credential Manager, or Secret Service on Linux.
 ///
 /// A secret longer than one entry holds is kept in several (see the `parts`
 /// module), so its length is never why a write fails.
@@ -81,8 +89,9 @@ impl SecretStore for KeyringStore {
     }
 }
 
-/// The keyring's entries as they are: one secret each, refused when the
-/// platform finds it too long.
+/// The keyring's entries as they are, one secret each.
+///
+/// The platform refuses a secret it finds too long.
 #[derive(Debug, Clone)]
 struct Entries {
     service: String,
@@ -122,12 +131,12 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
-    /// Empty store.
+    /// Creates an empty store.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Number of stored secrets (tests).
+    /// Returns the number of stored secrets (tests).
     pub fn len(&self) -> usize {
         self.entries().len()
     }
@@ -175,8 +184,9 @@ mod tests {
         assert!(store.is_empty());
     }
 
-    /// The Credential Manager itself, which is where a long token was lost:
-    /// it refuses an entry over 1280 characters.
+    /// Checks the Credential Manager itself, where a long token was lost.
+    ///
+    /// It refuses an entry over 1280 characters.
     #[cfg(windows)]
     #[test]
     fn the_windows_keyring_holds_a_token_longer_than_one_entry() {

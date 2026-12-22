@@ -11,7 +11,8 @@ use crate::harness::{
     click_item, clipboard, item_index, response_text, snap, wait_for_request, wait_for_response,
 };
 
-/// The three server-initiated requests, each answered through its dialog.
+/// Drives the three server-initiated requests, each answered through its
+/// dialog.
 pub(crate) fn server_requests_flow(
     cx: &mut HeadlessAppContext,
     handle: WindowHandle<Root>,
@@ -110,8 +111,10 @@ pub(crate) fn server_requests_flow(
     assert_eq!(response_text(cx, state), "declined");
 }
 
-/// Tool call with typed arguments, nested form, Markdown and PNG
-/// resources, and a prompt, all through the real UI.
+/// Drives calls, resources and a prompt, all through the real UI.
+///
+/// They are a tool call with typed arguments, a nested form, Markdown and PNG
+/// resources, and a prompt.
 pub(crate) fn drive_calls(
     cx: &mut HeadlessAppContext,
     handle: WindowHandle<Root>,

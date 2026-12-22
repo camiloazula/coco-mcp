@@ -14,7 +14,7 @@ pub(super) struct Writing {
     pub(super) error: Option<String>,
 }
 
-/// The folder a preview is written to, apart from the chosen one.
+/// Returns the folder a preview is written to, apart from the chosen one.
 fn preview_folder(server: &str) -> PathBuf {
     std::env::temp_dir()
         .join("coco-docs-preview")
@@ -22,8 +22,9 @@ fn preview_folder(server: &str) -> PathBuf {
 }
 
 impl ExportDocs {
-    /// Write the files into the chosen folder, then close and say where they
-    /// went, with a way to open them.
+    /// Writes the files into the chosen folder, then closes.
+    ///
+    /// It says where they went, with a way to open them.
     pub(super) fn export(&mut self, cx: &mut Context<Self>) {
         if self.writing.is_running || self.choices.options.formats.file_names().is_empty() {
             return;
@@ -76,8 +77,9 @@ impl ExportDocs {
         .detach();
     }
 
-    /// Write the page alone to a folder of its own and open it in the
-    /// browser. The chosen folder is not touched.
+    /// Writes the page alone to a folder of its own, for the browser.
+    ///
+    /// It then opens the page there. The chosen folder is not touched.
     pub(super) fn preview(&mut self, cx: &mut Context<Self>) {
         if self.writing.is_running {
             return;

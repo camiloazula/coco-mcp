@@ -1,9 +1,11 @@
-//! Asset source: gpui-kit's default component icons, a few extra Lucide
-//! icons (ISC), and the app's own brand marks.
+//! Asset source: the icons and the app's own brand marks.
 //!
-//! GPUI renders an SVG as an alpha mask tinted with the element's text
-//! colour, so the mark's outline and its eyes are separate files: one is
-//! drawn in `fg`, the other in `accent`, and both follow the theme.
+//! The icons are gpui-kit's default component icons and a few extra Lucide ones
+//! (ISC).
+//!
+//! GPUI renders an SVG as an alpha mask tinted with the element's text colour.
+//! The mark's outline and its eyes are therefore separate files: one is drawn
+//! in `fg`, the other in `accent`, and both follow the theme.
 
 use std::borrow::Cow;
 

@@ -25,7 +25,7 @@ pub struct Palette {
 }
 
 impl Workspace {
-    /// Open the palette (creating its state on first use) and focus its query.
+    /// Opens the palette (creating its state on first use) and focuses its query.
     pub fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Asked for over the Settings sheet (from the menu), it takes its place.
         self.close_settings(window, cx);
@@ -46,7 +46,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Close the palette and return focus to the list.
+    /// Closes the palette and returns focus to the list.
     pub fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.palette.is_open {
             self.palette.is_open = false;
@@ -56,7 +56,7 @@ impl Workspace {
     }
 }
 
-/// The palette overlay, when open.
+/// Returns the palette overlay, when open.
 pub(crate) fn render(
     workspace: &mut Workspace,
     _window: &mut Window,

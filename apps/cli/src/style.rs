@@ -1,13 +1,13 @@
 //! Terminal output in cargo's style.
 //!
-//! `anstyle` holds the palette (no I/O), `anstream` decides at write time
-//! whether the stream gets ANSI codes, gets them stripped, or gets the
-//! Windows console API, honouring `NO_COLOR`, `CLICOLOR_FORCE` and whether
-//! the stream is a terminal. Both already ship with `clap`.
+//! `anstyle` holds the palette (no I/O). `anstream` decides at write time
+//! whether the stream gets ANSI codes, gets them stripped, or gets the Windows
+//! console API. It honours `NO_COLOR`, `CLICOLOR_FORCE` and whether the stream
+//! is a terminal. Both already ship with `clap`.
 //!
-//! Status lines follow cargo's shape: a bold coloured verb right-aligned in
-//! a twelve-column field, then plain text. Everything here writes to stderr
-//! so stdout carries only the JSON result.
+//! Status lines follow cargo's shape: a bold coloured verb right-aligned in a
+//! twelve-column field, then plain text. Everything here writes to stderr so
+//! stdout carries only the JSON result.
 
 use std::fmt::Display;
 
@@ -43,32 +43,33 @@ pub(crate) const CLAP: clap::builder::Styles = clap::builder::Styles::styled()
 /// Column the verb is right-aligned to, as in cargo.
 const VERB_WIDTH: usize = 12;
 
-/// `   Connecting some-server`, the verb bold green.
+/// Prints `   Connecting some-server`, the verb bold green.
 pub(crate) fn status(verb: &str, message: impl Display) {
     status_with(GOOD, verb, message);
 }
 
-/// A status line in another colour.
+/// Prints a status line in another colour.
 pub(crate) fn status_with(style: Style, verb: &str, message: impl Display) {
     let message = plain(message);
     anstream::eprintln!("{style}{verb:>VERB_WIDTH$}{style:#} {message}");
 }
 
-/// `error: …` in bold red.
+/// Prints `error: …`, the word bold red.
 pub(crate) fn error(message: impl Display) {
     let message = plain(message);
     anstream::eprintln!("{ERROR}error{ERROR:#}: {message}");
 }
 
-/// `warning: …` in bold yellow.
+/// Prints `warning: …`, the word bold yellow.
 pub(crate) fn warn(message: impl Display) {
     let message = plain(message);
     anstream::eprintln!("{WARN}warning{WARN:#}: {message}");
 }
 
-/// `text` with every control character but the tab replaced, so a server's
-/// stderr, a log message or an imported name cannot carry an escape
-/// sequence into the terminal.
+/// Returns `text` with every control character but the tab replaced.
+///
+/// A server's stderr, a log message or an imported name then cannot carry an
+/// escape sequence into the terminal.
 pub(crate) fn plain(text: impl Display) -> String {
     text.to_string()
         .chars()
@@ -82,14 +83,17 @@ pub(crate) fn plain(text: impl Display) -> String {
         .collect()
 }
 
-/// Wrap `text` in `style` without disturbing an alignment width applied by
-/// the caller (the width must be applied to the plain text, not the codes).
+/// Wraps `text` in `style` without disturbing an alignment width.
+///
+/// The caller must apply the width to the plain text, not the codes.
 pub(crate) fn paint(style: Style, text: impl Display) -> String {
     format!("{style}{text}{style:#}")
 }
 
-/// Read `--color <when>` before clap parses, so clap's own help and errors
-/// obey it too. Unknown values are left to clap's value parser to reject.
+/// Reads `--color <when>` before clap parses, so clap's own help and errors
+/// obey it too.
+///
+/// Unknown values are left to clap's value parser to reject.
 pub(crate) fn apply_color_from_args() {
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {

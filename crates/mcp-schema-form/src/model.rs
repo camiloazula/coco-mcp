@@ -159,7 +159,7 @@ impl FormModel {
             .unwrap_or(Value::Null)
     }
 
-    /// Presentation metadata of this node.
+    /// Returns the presentation metadata of this node.
     pub fn meta(&self) -> &Meta {
         match self {
             Self::Text { meta, .. }
@@ -174,7 +174,7 @@ impl FormModel {
         }
     }
 
-    /// Mutable presentation metadata.
+    /// Returns the presentation metadata of this node, to change it.
     pub(crate) fn meta_mut(&mut self) -> &mut Meta {
         match self {
             Self::Text { meta, .. }
@@ -189,7 +189,7 @@ impl FormModel {
         }
     }
 
-    /// Short kind name for logs and tests.
+    /// Returns the short kind name for logs and tests.
     pub fn kind(&self) -> &'static str {
         match self {
             Self::Text { .. } => "text",
@@ -204,8 +204,10 @@ impl FormModel {
         }
     }
 
-    /// The kind as a user reads it: `string` for text, `boolean`, `json`
-    /// for a schema without a form, `one of` for alternatives.
+    /// Returns the kind as a user reads it.
+    ///
+    /// `string` for text, `boolean`, `json` for a schema without a form, `one
+    /// of` for alternatives.
     pub fn kind_label(&self) -> &'static str {
         match self.kind() {
             "text" => "string",
@@ -229,7 +231,7 @@ impl FormModel {
         }
     }
 
-    /// Look up a field of an object model by name.
+    /// Looks up a field of an object model by name.
     pub fn field(&self, name: &str) -> Option<&Field> {
         match self {
             Self::Object { fields, .. } => fields.iter().find(|field| field.name == name),

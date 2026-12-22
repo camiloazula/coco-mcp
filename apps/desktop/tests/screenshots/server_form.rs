@@ -17,9 +17,10 @@ use crate::harness::{context, mock_binary, out_dir, snap};
 use crate::lists::{history_flow, palette_flow};
 use crate::protocol::{Live, open};
 
-/// Drive the real UI: `+`, type a name and command, Connect, then watch
-/// the session reach `Connected` against the mock server binary (built by
-/// `just test`).
+/// Drives the real UI from `+` to a live session.
+///
+/// It types a name and command, presses Connect, then watches the session reach
+/// `Connected`. The server is the mock server binary (built by `just test`).
 pub(crate) fn add_server_flow() {
     let mock = mock_binary();
     let mut cx = context();
@@ -107,11 +108,14 @@ pub(crate) fn add_server_flow() {
     );
 }
 
-/// An edit the database refuses (a name already taken) keeps the form
-/// open with the reason and leaves the server's bearer token as it was,
-/// although a new one was typed. The row is written off the UI thread, as
-/// in the app, so the form hears of the refusal after the click; with the
-/// name fixed, the same form saves, and headers it did not touch (one a
+/// Checks that an edit the database refuses keeps the form open.
+///
+/// The name was already taken. The form gives the reason, and leaves the
+/// server's bearer token as it was, although a new one was typed. The row is
+/// written off the UI thread, as in the app, so the form hears of the refusal
+/// after the click.
+///
+/// With the name fixed, the same form saves. Headers it did not touch (one a
 /// `Name: value` line cannot hold) are saved as stored.
 pub(crate) fn refused_edit_keeps_its_token_flow() {
     let store = mcp_store::Store::open_in_memory().unwrap();
@@ -252,18 +256,11 @@ fn free_name_is_saved(live: &mut Live, id: &str, secrets: &MemoryStore) {
     assert_eq!(secrets.len(), 1);
 }
 
-/// An imported stdio server saved through the edit form without a
-/// change keeps its arguments (one with a space, one with line breaks a
-/// single-line input cannot show), its working directory and its
-/// environment (a certificate whose lines a `KEY=value` line cannot hold,
-/// one of them ending in base64 padding, and a value with surrounding
-/// spaces). Retyped with shell quoting, each quoted argument stays whole
-/// and the untouched environment stays as stored; a line a shell could
-/// not split is refused.
-/// The settings pane names its server by id. A save keeps the keyring
-/// entry the server has now, even one an earlier save from the same
-/// form made; and after a delete, the server that takes the deleted
-/// one's place in the list gets its own settings, not the deleted one's.
+/// Checks that the settings pane names its server by id.
+///
+/// A save keeps the keyring entry the server has now, even one an earlier save
+/// from the same form made. After a delete, another server takes the deleted
+/// one's place in the list. It gets its own settings, not the deleted one's.
 pub(crate) fn pane_form_follows_its_server_flow() {
     use coco_mcp::state::Mode;
     use mcp_core::AuthRef;
@@ -386,6 +383,20 @@ pub(crate) fn pane_form_follows_its_server_flow() {
     assert!(store.get_server(&alpha.id).unwrap().is_none());
 }
 
+/// Checks that an imported stdio server saved without a change keeps it all.
+///
+/// The edit form keeps:
+///
+/// - its arguments: one with a space, and one with line breaks a single-line
+///   input cannot show;
+/// - its working directory;
+/// - its environment: a certificate whose lines a `KEY=value` line cannot
+///   hold, one of them ending in base64 padding, and a value with surrounding
+///   spaces.
+///
+/// Retyped with shell quoting, each quoted argument stays whole and the
+/// untouched environment stays as stored. A line a shell could not split is
+/// refused.
 pub(crate) fn edit_form_round_trip_flow() {
     let store = mcp_store::Store::open_in_memory().unwrap();
     let stored_env: BTreeMap<String, String> = [
@@ -496,9 +507,11 @@ pub(crate) fn edit_form_round_trip_flow() {
     assert_eq!(store.list_servers().unwrap().len(), 1);
 }
 
-/// The form belongs to the server it was opened for. `+` while a server
-/// is being edited opens an empty form that adds one; switching from
-/// adding to editing prefills the form, working directory included.
+/// Checks that the form belongs to the server it was opened for.
+///
+/// Pressing `+` while a server is being edited opens an empty form that adds
+/// one. Switching from adding to editing prefills the form, working directory
+/// included.
 pub(crate) fn form_follows_its_target_flow() {
     let store = mcp_store::Store::open_in_memory().unwrap();
     let spec = ServerSpec::Stdio {

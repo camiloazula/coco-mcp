@@ -1,12 +1,12 @@
 //! The line plan of a JSON tree: which lines it shows under its folds.
 //!
-//! A plan holds one entry per line the tree would show under its folds:
-//! where the line sits and which node it is, not what it says. What it says
-//! is read from the value when the line is in view, so a plan of a hundred
-//! thousand lines is a few megabytes and is made in a fraction of a second.
+//! A plan holds one entry per line the tree would show under its folds: where
+//! the line sits and which node it is, not what it says. What it says is read
+//! from the value when the line is in view. A plan of a hundred thousand lines
+//! is then a few megabytes and is made in a fraction of a second.
 //!
-//! Hand-written: this is a walk over `serde_json::Value`, not something a
-//! crate provides.
+//! Hand-written: this is a walk over `serde_json::Value`, not something a crate
+//! provides.
 
 use std::collections::HashSet;
 
@@ -21,8 +21,9 @@ pub(super) enum Kind {
     /// The opening line of a container: its bracket, or the whole of it
     /// folded.
     Open { folded: bool },
-    /// The closing bracket of an open container, which belongs to the node
-    /// its opening line stands for.
+    /// The closing bracket of an open container.
+    ///
+    /// It belongs to the node its opening line stands for.
     Close,
     /// A leaf, or an empty container.
     Leaf,
@@ -33,15 +34,18 @@ pub(super) enum Kind {
 pub(super) struct Line {
     /// Levels under the root.
     pub indent: u16,
-    /// The opening line of the container this line is under; the root's is
-    /// itself, and a closing line's is its own opening line.
+    /// The opening line of the container this line is under.
+    ///
+    /// The root's is itself, and a closing line's is its own opening line.
     pub parent: u32,
-    /// The step from the container's value to this line's; `None` for the
-    /// root and for a closing line.
+    /// The step from the container's value to this line's.
+    ///
+    /// `None` for the root and for a closing line.
     pub segment: Option<Segment>,
     pub kind: Kind,
-    /// Whether the node is the last of its container, so its line ends
-    /// without a comma.
+    /// Whether the node is the last of its container.
+    ///
+    /// Its line then ends without a comma.
     pub last: bool,
 }
 
@@ -54,7 +58,7 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    /// The steps from the root to the node of line `index`.
+    /// Returns the steps from the root to the node of line `index`.
     pub(super) fn path(&self, index: usize) -> Vec<Segment> {
         let mut path = Vec::new();
         let mut at = index;
@@ -73,15 +77,16 @@ impl Plan {
         path
     }
 
-    /// The fold key of the node of line `index`.
+    /// Returns the fold key of the node of line `index`.
     pub(super) fn key_of(&self, path: &[Segment]) -> String {
         path.iter()
             .fold(self.key.clone(), |key, segment| child_key(&key, segment))
     }
 }
 
-/// Plan the tree keyed `key` over `value`, with the containers in
-/// `collapsed` folded.
+/// Returns the plan of the tree keyed `key` over `value`.
+///
+/// The containers in `collapsed` are folded.
 pub(super) fn plan(value: &Value, key: &str, collapsed: &HashSet<String>) -> Plan {
     let mut planner = Planner {
         lines: Vec::new(),

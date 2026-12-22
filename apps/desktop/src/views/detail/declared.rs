@@ -181,9 +181,10 @@ pub(super) fn prompt_detail(
     }
 }
 
-/// Everything the server declared about a resource, template or prompt, as
-/// it was listed and foldable, vendor fields and `_meta` included, the way a
-/// tool's Schema tab shows a tool.
+/// Returns everything the server declared about a resource, template or prompt.
+///
+/// It is shown as it was listed and foldable, vendor fields and `_meta`
+/// included, the way a tool's Schema tab shows a tool.
 pub(super) fn declaration(
     workspace: &Workspace,
     value: serde_json::Value,

@@ -1,5 +1,6 @@
-//! An on/off choice as a switch: a pill with a round thumb, and "on" or
-//! "off" beside it in the track's colour, as the reference draws it.
+//! An on/off choice as a switch: a pill with a round thumb.
+//!
+//! Beside it is "on" or "off" in the track's colour, as the reference draws it.
 
 use std::rc::Rc;
 

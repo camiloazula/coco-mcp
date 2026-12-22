@@ -58,8 +58,10 @@ impl ServerHandler for MockServer {
         }
     }
 
-    /// Discovery as `rmcp` answers it, refused under `legacy_only`. Over
-    /// stdio [`RefuseDiscover`](crate::legacy::RefuseDiscover) answers first, so this matters to HTTP.
+    /// Answers discovery as `rmcp` does, or refuses it under `legacy_only`.
+    ///
+    /// Over stdio [`RefuseDiscover`](crate::legacy::RefuseDiscover) answers
+    /// first, so this matters to HTTP.
     async fn discover(
         &self,
         _context: RequestContext<RoleServer>,
@@ -172,7 +174,7 @@ impl ServerHandler for MockServer {
         Some(requested.clone())
     }
 
-    /// Keep the stream's sink while it is open, for `bump` and
+    /// Keeps the stream's sink while it is open, for `bump` and
     /// `add_resource` to notify through.
     async fn listen(&self, context: SubscriptionContext) -> Result<(), ErrorData> {
         let id = self.next_listener.fetch_add(1, Ordering::Relaxed);
@@ -203,9 +205,10 @@ impl ServerHandler for MockServer {
         Ok(())
     }
 
-    /// Suggestions for the `greet` prompt's `name`, the `summarize` prompt's
-    /// `style`, the item template's `id` and the kind of a large answer,
-    /// filtered by what is typed.
+    /// Suggests values for an argument, filtered by what is typed.
+    ///
+    /// It knows the `greet` prompt's `name`, the `summarize` prompt's `style`,
+    /// the item template's `id` and the kind of a large answer.
     async fn complete(
         &self,
         request: CompleteRequestParams,

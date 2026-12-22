@@ -1,6 +1,7 @@
-//! The server behind a path, as the gateway sees it: something messages are
-//! sent to, and a stream of what it says. A stdio process and an HTTP
-//! session are two ways to be one; a test supplies a third.
+//! The server behind a path, as the gateway sees it.
+//!
+//! It is something messages are sent to, and a stream of what it says. A stdio
+//! process and an HTTP session are two ways to be one; a test supplies a third.
 
 use std::sync::Arc;
 
@@ -16,12 +17,16 @@ pub use crate::stdio::{StdioConnector, stdio_over_streams};
 /// Messages a server can have waiting before the gateway reads them.
 pub(crate) const INCOMING: usize = 256;
 
-/// Longest message kept, in bytes: a line a stdio server wrote, an SSE event
-/// or a JSON response body. A server that sends more is cut off.
+/// Longest message kept, in bytes.
+///
+/// A message is a line a stdio server wrote, an SSE event or a JSON response
+/// body. A server that sends more is cut off.
 pub(crate) const MAX_MESSAGE: usize = 32 * 1024 * 1024;
 
-/// A message the agent sent: parsed to be routed, and as it arrived to be
-/// forwarded to a server that takes the bytes as they are.
+/// A message the agent sent, both parsed and as it arrived.
+///
+/// It is parsed to be routed. As it arrived, it is forwarded to a server that
+/// takes the bytes as they are.
 #[derive(Debug, Clone)]
 pub struct Frame {
     /// The message.
@@ -30,8 +35,10 @@ pub struct Frame {
     pub raw: Bytes,
 }
 
-/// What of the agent's request goes on to an HTTP server: its `Mcp-*`
-/// headers, except the session id, which the gateway keeps for itself.
+/// What of the agent's request goes on to an HTTP server.
+///
+/// Its `Mcp-*` headers do, except the session id, which the gateway keeps for
+/// itself.
 #[derive(Debug, Clone, Default)]
 pub struct RequestContext {
     /// Header names and values.
@@ -41,7 +48,9 @@ pub struct RequestContext {
 /// Why a message could not be sent on.
 #[derive(Debug, Error)]
 pub enum UpstreamError {
-    /// An HTTP server answered with an error. The agent is told the same.
+    /// An HTTP server answered with an error.
+    ///
+    /// The agent is told the same.
     #[error("the server answered HTTP {status}")]
     Http {
         /// The status code.
@@ -62,10 +71,10 @@ pub enum UpstreamError {
 /// An open server.
 #[async_trait]
 pub trait Upstream: Send + Sync + 'static {
-    /// Send one message on.
+    /// Sends one message on.
     async fn send(&self, frame: &Frame, context: &RequestContext) -> Result<(), UpstreamError>;
 
-    /// End the server's session: stop the process, or close the HTTP session.
+    /// Ends the server's session: stops the process, or closes the HTTP session.
     async fn close(&self);
 }
 
@@ -78,7 +87,9 @@ pub struct Opened {
     /// Where to send messages.
     pub upstream: Arc<dyn Upstream>,
     /// Everything the server says, in the order it arrives, however it got
-    /// here. It ends when the server does.
+    /// here.
+    ///
+    /// It ends when the server does.
     pub incoming: mpsc::Receiver<Value>,
 }
 
@@ -88,6 +99,6 @@ pub type StderrSink = Arc<dyn Fn(String) + Send + Sync>;
 /// How to open a server: once for each agent that connects.
 #[async_trait]
 pub trait Connector: Send + Sync + 'static {
-    /// Open the server.
+    /// Opens the server.
     async fn open(&self, stderr: StderrSink) -> Result<Opened, UpstreamError>;
 }

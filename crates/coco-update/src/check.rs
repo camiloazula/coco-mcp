@@ -33,8 +33,10 @@ pub enum Error {
     Write(#[from] std::io::Error),
 }
 
-/// The client every check uses: rustls, [`crate::TIMEOUT`], and a
-/// `User-Agent` naming `version`, which GitHub requires.
+/// Returns the client every check uses.
+///
+/// It has rustls, [`crate::TIMEOUT`], and a `User-Agent` naming `version`,
+/// which GitHub requires.
 pub fn client(version: &str) -> Result<reqwest::Client, Error> {
     Ok(reqwest::Client::builder()
         .timeout(crate::TIMEOUT)
@@ -55,8 +57,10 @@ struct Answer {
     prerelease: bool,
 }
 
-/// Ask `url` for the latest release and record the answer in the state at
-/// `path`. Returns the state written, which also holds the user's choices.
+/// Asks `url` for the latest release and records the answer in the state at
+/// `path`.
+///
+/// Returns the state written, which also holds the user's choices.
 pub async fn check(client: &reqwest::Client, url: &str, path: &Path) -> Result<State, Error> {
     // An answer that named no stable release is not worth keeping: a 304
     // to it would leave nothing to show.
@@ -74,8 +78,10 @@ pub async fn check(client: &reqwest::Client, url: &str, path: &Path) -> Result<S
     answer.map(|_| state)
 }
 
-/// `Ok(None)` when unchanged since `etag`; otherwise the release (or none,
-/// for one that is not stable) and the answer's `ETag`.
+/// Returns the release GitHub names and the answer's `ETag`.
+///
+/// The whole is `None` when nothing changed since `etag`. The release is `None`
+/// when the one named is not stable.
 async fn ask(
     client: &reqwest::Client,
     url: &str,
@@ -103,7 +109,7 @@ async fn ask(
     Ok(Some((release(answer)?, etag)))
 }
 
-/// The release an answer names, `None` for a draft or a prerelease.
+/// Returns the release an answer names, `None` for a draft or a prerelease.
 fn release(answer: Answer) -> Result<Option<Release>, Error> {
     if answer.draft || answer.prerelease {
         return Ok(None);

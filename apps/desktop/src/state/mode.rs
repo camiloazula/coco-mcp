@@ -13,8 +13,10 @@ pub enum Mode {
     Prompts,
     /// Recorded calls of the selected server.
     History,
-    /// What the server said about itself when it connected, the lists it
-    /// could not deliver, and the roots offered to it.
+    /// What the server said about itself when it connected.
+    ///
+    /// It also shows the lists the server could not deliver, and the roots
+    /// offered to it.
     Server,
 }
 
@@ -38,7 +40,7 @@ impl Mode {
         Mode::Server,
     ];
 
-    /// Sidebar label.
+    /// Returns the sidebar label.
     pub fn label(self) -> &'static str {
         match self {
             Self::Tools => "Tools",
@@ -49,7 +51,7 @@ impl Mode {
         }
     }
 
-    /// The list requests whose items this mode shows.
+    /// Returns the list requests whose items this mode shows.
     pub fn list_methods(self) -> &'static [&'static str] {
         match self {
             Self::Tools => &[list_method::TOOLS],
@@ -59,7 +61,7 @@ impl Mode {
         }
     }
 
-    /// Filter placeholder.
+    /// Returns the filter placeholder.
     pub fn placeholder(self) -> &'static str {
         match self {
             Self::Tools => "Filter tools",

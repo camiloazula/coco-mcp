@@ -1,5 +1,7 @@
-//! Answers to server-initiated requests: building the dialog's entities
-//! and turning what the user typed into a [`ServerResponse`].
+//! Answers to server-initiated requests.
+//!
+//! It builds the dialog's entities and turns what the user typed into a
+//! [`ServerResponse`].
 
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::{AppContext as _, Context, Entity, Subscription, Window};
@@ -30,7 +32,7 @@ impl std::fmt::Debug for RequestUi {
 }
 
 impl Workspace {
-    /// Rebuild the dialog entities when the request at the head changes.
+    /// Rebuilds the dialog entities when the request at the head changes.
     pub fn sync_request_ui(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let head = self.state.read(cx).current_request().map(|request| {
             (
@@ -105,7 +107,7 @@ impl Workspace {
         self.request_ui = Some(ui);
     }
 
-    /// Answer the current request with the primary action.
+    /// Answers the current request with the primary action.
     pub fn accept_request(&mut self, cx: &mut Context<Self>) {
         let Some(ui) = &self.request_ui else {
             return;
@@ -162,7 +164,7 @@ impl Workspace {
             .update(cx, |state, cx| state.answer_request(response, cx));
     }
 
-    /// Answer the current request negatively (`Decline` / `Reject`).
+    /// Answers the current request negatively (`Decline` / `Reject`).
     pub fn decline_request(&mut self, cx: &mut Context<Self>) {
         let kind = self
             .state
@@ -184,7 +186,7 @@ impl Workspace {
             .update(cx, |state, cx| state.answer_request(response, cx));
     }
 
-    /// Dismiss the current request (`Cancel` for elicitations, reject otherwise).
+    /// Dismisses the current request (`Cancel` for elicitations, reject otherwise).
     pub fn cancel_request(&mut self, cx: &mut Context<Self>) {
         let kind = self
             .state

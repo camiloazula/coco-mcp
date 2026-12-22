@@ -1,7 +1,9 @@
-//! The page: a sidebar of everything the server offers with a filter, an
-//! overview, and one article per tool, resource, template and prompt, each
-//! at a stable anchor (`#tool-search_files`, see [`crate::anchors`]) so a
-//! link to one can be shared.
+//! The page: a sidebar, an overview, and one article per item.
+//!
+//! The sidebar lists everything the server offers, with a filter. Each tool,
+//! resource, template and prompt has its article at a stable anchor
+//! (`#tool-search_files`, see [`crate::anchors`]), so a link to one can be
+//! shared.
 
 use std::fmt::Write as _;
 
@@ -21,14 +23,18 @@ mod overview;
 
 /// The page's styles, in Coco's colours.
 const CSS: &str = include_str!("page.css");
-/// The page's one script: the filter, the theme switch, the copy buttons and
-/// the current item in the sidebar. Plain JavaScript with no library, and
-/// the page works without it.
+/// The page's one script.
+///
+/// It runs the filter, the theme switch, the copy buttons and the current item
+/// in the sidebar. It is plain JavaScript with no library, and the page works
+/// without it.
 const JS: &str = include_str!("page.js");
 
-/// Nothing but what is inlined: no request leaves the page. The style and
-/// the script are allowed by their hashes, not by `'unsafe-inline'`, so
-/// nothing a server's text could ever smuggle into the page would run.
+/// Returns the policy that allows only what is inlined.
+///
+/// No request leaves the page. The style and the script are allowed by their
+/// hashes, not by `'unsafe-inline'`, so nothing a server's text could ever
+/// smuggle into the page would run.
 fn csp() -> String {
     format!(
         "default-src 'none'; style-src '{}'; script-src '{}'; img-src data:; \
@@ -38,7 +44,7 @@ fn csp() -> String {
     )
 }
 
-/// The CSP source for an inline element whose text is `text`.
+/// Returns the CSP source for an inline element whose text is `text`.
 fn hash(text: &str) -> String {
     let digest = Sha256::digest(text.as_bytes());
     format!(
@@ -71,8 +77,9 @@ struct Entry {
     article: String,
 }
 
-/// The whole document. `spec` says whether `spec.json` is written beside
-/// it, for a link to it.
+/// Returns the whole document.
+///
+/// `spec` says whether `spec.json` is written beside it, for a link to it.
 pub(crate) fn page(snapshot: &Snapshot, sections: Sections, spec: bool) -> String {
     let name = snapshot.server_name().unwrap_or("MCP server");
     let version = snapshot.server_version();
@@ -118,10 +125,10 @@ pub(crate) fn page(snapshot: &Snapshot, sections: Sections, spec: bool) -> Strin
     out
 }
 
-/// The sidebar: the server with the theme switch beside it, the filter and
-/// the contents.
-/// Under 860px wide the contents fold into a "Contents" disclosure, which
-/// needs no script.
+/// Writes the sidebar: the server, the filter and the contents.
+///
+/// The theme switch is beside the server. Under 860px wide the contents fold
+/// into a "Contents" disclosure, which needs no script.
 fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
     let name = snapshot.server_name().unwrap_or("MCP server");
     out.push_str("<aside class=\"side\">\n<div class=\"brand\">");
@@ -198,6 +205,8 @@ fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
     out.push_str("</nav>\n</details>\n</aside>\n");
 }
 
+/// Writes what stands before the articles.
+///
 /// The title, the facts, the server's description, the overview and the
 /// instructions.
 fn header(
@@ -277,7 +286,9 @@ fn header(
     out.push_str("</header>\n");
 }
 
-/// One part's heading, its failure if its list failed, and its articles.
+/// Writes one part: its heading and its articles.
+///
+/// A part whose list failed says so under its heading.
 fn section(out: &mut String, snapshot: &Snapshot, part: &Part) {
     let failure = snapshot
         .list_failures
@@ -316,7 +327,7 @@ fn section(out: &mut String, snapshot: &Snapshot, part: &Part) {
     out.push_str("</section>\n");
 }
 
-/// A link to `slug` that shows on hover, for copying.
+/// Returns a link to `slug` that shows on hover, for copying.
 fn permalink(slug: &str, what: &str) -> String {
     format!(
         "<a class=\"anchor\" href=\"#{slug}\" aria-label=\"Link to {}\">{}</a>",
@@ -366,8 +377,9 @@ fn parts(snapshot: &Snapshot, sections: Sections, anchors: &Anchors) -> Vec<Part
     parts
 }
 
-/// The server's icon, when it is inlined: an icon on the web would be a
-/// request the page does not make.
+/// Returns the server's icon, when it is inlined.
+///
+/// An icon on the web would be a request the page does not make.
 fn icon(snapshot: &Snapshot) -> Option<&str> {
     snapshot
         .server_info

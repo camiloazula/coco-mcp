@@ -2,8 +2,10 @@
 
 use crate::harness::{cli, mockserver, run, run_with, stderr, stdout_json, temp_path};
 
-/// A list one side could not read is not compared, whichever kind of source
-/// that side is, and the diff does not exit 0 as if it had been.
+/// Checks that a list one side could not read is not compared.
+///
+/// It is so whichever kind of source that side is, and the diff does not exit 0
+/// as if it had been.
 #[test]
 fn diff_exits_2_when_a_list_could_not_be_compared() {
     // A `stdio:` source is read like a shell command line, so a path with a

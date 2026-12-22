@@ -195,13 +195,13 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **A doc comment starts with one summary line**: what the item is or does,
   in 15 words at most, ending with a full stop. Details follow after a
-  blank comment line *(ratchet: `long-summary`, `run-on-summary`)*.
+  blank comment line *(limit: `long-summary`, `run-on-summary`)*.
 - **A function's summary opens with a verb in the third person**:
   "Returns", "Reads", "Draws", never "Return", "Read" or "The …". A
   function that returns a `bool` may open with "Whether"
-  *(ratchet: `summary-verb`)*.
+  *(limit: `summary-verb`)*.
 - **One idea per sentence, 30 words at most**
-  *(ratchet: `long-sentence`)*.
+  *(limit: `long-sentence`)*.
 - **Three or more parallel cases are a list**, one case per line.
 - **Say what and why, not history.** No "used to", no ticket, no review.
 - **Keep every fact and every example.** Shortening a comment never drops a
@@ -209,7 +209,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Plain words.** Prefer the common word. A project term is defined once,
   in the [glossary](docs/glossary.md).
 - **A sentence names its subject.** It does not open with "That is" or
-  "It is when" *(ratchet: `compressed-sentence`)*.
+  "It is when" *(limit: `compressed-sentence`)*.
 - **Pages follow the same rules**: 30 words to a sentence and 60 to a table
   cell, on every page of the repository
   *(ratchet: `long-page-sentence`; limit: `long-cell`)*.

@@ -122,7 +122,7 @@ pub struct Prompt {
 // then (tools only) the older `annotations.title`, then the `name`.
 
 impl Tool {
-    /// The name to show a person.
+    /// Returns the name to show a person.
     pub fn display_name(&self) -> &str {
         self.title
             .as_deref()
@@ -137,28 +137,29 @@ impl Tool {
 }
 
 impl Resource {
-    /// The name to show a person.
+    /// Returns the name to show a person.
     pub fn display_name(&self) -> &str {
         self.title.as_deref().unwrap_or(&self.name)
     }
 }
 
 impl ResourceTemplate {
-    /// The name to show a person.
+    /// Returns the name to show a person.
     pub fn display_name(&self) -> &str {
         self.title.as_deref().unwrap_or(&self.name)
     }
 }
 
 impl Prompt {
-    /// The name to show a person.
+    /// Returns the name to show a person.
     pub fn display_name(&self) -> &str {
         self.title.as_deref().unwrap_or(&self.name)
     }
 }
 
-/// The list requests a snapshot is taken with, by JSON-RPC method name. The
-/// session records a failure under one of these and every reader matches
+/// The list requests a snapshot is taken with, by JSON-RPC method name.
+///
+/// The session records a failure under one of these and every reader matches
 /// against the same constant, so a misspelt name cannot compile.
 pub mod list_method {
     /// Tools.
@@ -174,13 +175,16 @@ pub mod list_method {
 }
 
 /// A list the server advertised but could not deliver when the snapshot was
-/// taken. Its field in [`Snapshot`] is left empty.
+/// taken.
+///
+/// Its field in [`Snapshot`] is left empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListFailure {
-    /// The list request, one of [`list_method`]. A string rather than an
-    /// enum so a snapshot file naming a method this version does not know
-    /// still parses.
+    /// The list request, one of [`list_method`].
+    ///
+    /// A string rather than an enum so a snapshot file naming a method this
+    /// version does not know still parses.
     pub method: String,
     /// What went wrong, as the error's text.
     pub error: String,
@@ -212,6 +216,7 @@ pub struct Snapshot {
     #[serde(default)]
     pub prompts: Vec<Prompt>,
     /// Lists that failed, whose fields above are empty for that reason.
+    ///
     /// Absent from the JSON of a complete snapshot.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub list_failures: Vec<ListFailure>,
@@ -221,12 +226,12 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// Server name from `serverInfo`, if present.
+    /// Returns the server name from `serverInfo`, if present.
     pub fn server_name(&self) -> Option<&str> {
         self.server_info.get("name").and_then(Value::as_str)
     }
 
-    /// Server version from `serverInfo`, if present.
+    /// Returns the server version from `serverInfo`, if present.
     pub fn server_version(&self) -> Option<&str> {
         self.server_info.get("version").and_then(Value::as_str)
     }
@@ -238,16 +243,19 @@ impl Snapshot {
             .is_some_and(|value| !value.is_null())
     }
 
-    /// Whether `method` (`tools/list`, `resources/list`, ...) failed, so its
-    /// list is empty for want of an answer rather than by the server's word.
+    /// Whether `method` (`tools/list`, `resources/list`, ...) failed.
+    ///
+    /// Its list is then empty for want of an answer rather than by the server's
+    /// word.
     pub fn list_failed(&self, method: &str) -> bool {
         self.list_failures
             .iter()
             .any(|failure| failure.method == method)
     }
 
-    /// The digest-relevant content: what the server advertises, without
-    /// `taken_at` and without the lists that failed.
+    /// Returns the digest-relevant content: what the server advertises.
+    ///
+    /// `taken_at` and the lists that failed are left out.
     pub fn content(&self) -> Value {
         let mut value = serde_json::to_value(self).unwrap_or(Value::Null);
         if let Some(obj) = value.as_object_mut() {
@@ -257,30 +265,32 @@ impl Snapshot {
         value
     }
 
-    /// Stable SHA-256 hex digest of [`Self::content`] with sorted object keys.
+    /// Returns the SHA-256 hex digest of [`Self::content`].
+    ///
+    /// Object keys are sorted first, so the digest is stable.
     pub fn digest(&self) -> String {
         let canonical = canonicalize(self.content());
         let bytes = serde_json::to_vec(&canonical).unwrap_or_default();
         hex::encode(Sha256::digest(bytes))
     }
 
-    /// Find a tool by name.
+    /// Finds a tool by name.
     pub fn tool(&self, name: &str) -> Option<&Tool> {
         self.tools.iter().find(|tool| tool.name == name)
     }
 
-    /// Find a prompt by name.
+    /// Finds a prompt by name.
     pub fn prompt(&self, name: &str) -> Option<&Prompt> {
         self.prompts.iter().find(|prompt| prompt.name == name)
     }
 
-    /// Find a resource by URI.
+    /// Finds a resource by URI.
     pub fn resource(&self, uri: &str) -> Option<&Resource> {
         self.resources.iter().find(|resource| resource.uri == uri)
     }
 }
 
-/// Recursively sort object keys so serialization is order-independent.
+/// Sorts object keys at every depth, so serialization is order-independent.
 ///
 /// Hand-written (about ten lines) rather than pulling in a canonical-JSON
 /// crate: we only need key ordering, not full RFC 8785 number formatting.

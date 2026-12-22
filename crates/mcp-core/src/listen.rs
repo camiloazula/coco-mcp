@@ -1,12 +1,14 @@
 //! The `subscriptions/listen` stream of a 2026-07-28 session.
 //!
-//! A modern server sends list changes and resource updates only on a stream
-//! the client opened for them. A session keeps one, for the lists the server
-//! says change and the resources subscribed to; subscribing or unsubscribing
-//! opens it again with the new set. Its notifications become the same
-//! [`EventKind::ListChanged`] and [`EventKind::ResourceUpdated`] events a
-//! legacy server's notifications do. `rmcp` routes them to the stream alone,
-//! not to the client handler, so nothing is reported twice.
+//! A modern server sends list changes and resource updates only on a stream the
+//! client opened for them. A session keeps one, for the lists the server says
+//! change and the resources subscribed to; subscribing or unsubscribing opens
+//! it again with the new set.
+//!
+//! Its notifications become the same [`EventKind::ListChanged`] and
+//! [`EventKind::ResourceUpdated`] events as a legacy server's. `rmcp` routes
+//! them to the stream alone, not to the client handler, so nothing is reported
+//! twice.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -21,15 +23,16 @@ use tokio_util::sync::CancellationToken;
 use crate::event::{EventKind, EventSink, ListKind};
 use crate::{Error, Result};
 
-/// How long an abruptly ended stream waits before it opens again, doubled
-/// after each failure up to [`LAST_RETRY`].
+/// How long an abruptly ended stream waits before it opens again.
+///
+/// The wait doubles after each failure, up to [`LAST_RETRY`].
 const FIRST_RETRY: Duration = Duration::from_millis(250);
 const LAST_RETRY: Duration = Duration::from_secs(30);
 
 /// The topic of the notes the stream leaves in the log.
 const TOPIC: &str = "subscriptions/listen";
 
-/// The lists whose changes a server with `capabilities` announces.
+/// Returns the lists whose changes a server with `capabilities` announces.
 pub(crate) fn list_filter(capabilities: &Value) -> SubscriptionFilter {
     let announces = |list: &str| {
         capabilities
@@ -59,8 +62,9 @@ enum Change {
 
 type Reply = oneshot::Sender<Result<()>>;
 
-/// The task keeping a session's stream open, and the way to change what it
-/// listens for.
+/// The task keeping a session's stream open.
+///
+/// It is also the way to change what the stream listens for.
 #[derive(Debug)]
 pub(crate) struct Listener {
     changes: mpsc::UnboundedSender<(Change, Reply)>,
@@ -74,7 +78,7 @@ impl Drop for Listener {
 }
 
 impl Listener {
-    /// Listen on `peer` for `lists` and, later, the resources subscribed to,
+    /// Listens on `peer` for `lists` and, later, the resources subscribed to,
     /// until `cancel`.
     pub(crate) fn spawn(
         peer: Peer<RoleClient>,
@@ -87,13 +91,15 @@ impl Listener {
         Self { changes, task }
     }
 
-    /// Add `uri` and wait until the server accepted it on the reopened
-    /// stream, or did not.
+    /// Adds `uri` and waits until the server accepted it on the reopened
+    /// stream.
+    ///
+    /// Fails when the server did not.
     pub(crate) async fn subscribe(&self, uri: &str) -> Result<()> {
         self.change(Change::Subscribe(uri.to_owned())).await
     }
 
-    /// Leave `uri` out of the stream.
+    /// Leaves `uri` out of the stream.
     pub(crate) async fn unsubscribe(&self, uri: &str) -> Result<()> {
         self.change(Change::Unsubscribe(uri.to_owned())).await
     }
@@ -210,7 +216,7 @@ async fn run(
     }
 }
 
-/// `lists` plus a subscription to each of `uris`.
+/// Returns `lists` plus a subscription to each of `uris`.
 fn filter(lists: &SubscriptionFilter, uris: &BTreeSet<String>) -> SubscriptionFilter {
     let mut filter = lists.clone();
     if !uris.is_empty() {
@@ -235,8 +241,9 @@ fn apply(
     waiting.push((change, reply));
 }
 
-/// Answer the changes waiting for a stream that did not open (`failure`), or
-/// that is not needed.
+/// Answers the changes waiting for a stream that will not open.
+///
+/// It failed to open (`failure`), or is not needed.
 fn settle(uris: &mut BTreeSet<String>, waiting: &mut Vec<(Change, Reply)>, failure: Option<&str>) {
     for (change, reply) in waiting.drain(..) {
         let answer = match (change, failure) {
@@ -250,8 +257,10 @@ fn settle(uris: &mut BTreeSet<String>, waiting: &mut Vec<(Change, Reply)>, failu
     }
 }
 
-/// Answer the changes waiting for a stream the server acknowledged with
-/// `accepted`: a subscription it left out is refused and forgotten.
+/// Answers the changes waiting for a stream the server acknowledged.
+///
+/// `accepted` is what it acknowledged: a subscription it left out is refused
+/// and forgotten.
 fn settle_accepted(
     uris: &mut BTreeSet<String>,
     waiting: &mut Vec<(Change, Reply)>,
@@ -276,7 +285,7 @@ fn settle_accepted(
     }
 }
 
-/// Wait for a change, then apply it. `false` when the session is over.
+/// Waits for a change, then applies it. `false` when the session is over.
 async fn idle(
     changes: &mut mpsc::UnboundedReceiver<(Change, Reply)>,
     uris: &mut BTreeSet<String>,
@@ -295,8 +304,9 @@ async fn idle(
     }
 }
 
-/// Wait `delay`, cut short by a change, which is applied. `false` when the
-/// session is over.
+/// Waits `delay`, cut short by a change, which is applied.
+///
+/// Returns `false` when the session is over.
 async fn pause(
     delay: Duration,
     changes: &mut mpsc::UnboundedReceiver<(Change, Reply)>,
@@ -317,7 +327,7 @@ async fn pause(
     }
 }
 
-/// Say in the log what the server left out of what was asked for.
+/// Says in the log what the server left out of what was asked for.
 fn note_declined(sink: &EventSink, wanted: &SubscriptionFilter, accepted: &SubscriptionFilter) {
     let mut declined = Vec::new();
     for (name, asked, kept) in [

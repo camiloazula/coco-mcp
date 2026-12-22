@@ -11,9 +11,10 @@
 
 use crate::{SecretError, SecretStore};
 
-/// What the entry under a key starts with when it names parts. A secret that
-/// starts with it is stored in parts whatever its length, so an entry that
-/// starts with it is always a header.
+/// What the entry under a key starts with when it names parts.
+///
+/// A secret that starts with it is stored in parts whatever its length, so an
+/// entry that starts with it is always a header.
 const HEADER: &str = "coco-mcp-parts:1:";
 
 /// The parts of one secret: `count` entries named after `id`.
@@ -39,13 +40,14 @@ impl Parts {
         format!("{HEADER}{}:{}", self.id, self.count)
     }
 
-    /// The entry name of part `index` of the secret under `key`.
+    /// Returns the entry name of part `index` of the secret under `key`.
     fn entry(&self, key: &str, index: usize) -> String {
         format!("{key}:part:{}:{index}", self.id)
     }
 
-    /// Remove the parts, written or not. Every one is tried; the first
-    /// failure is returned.
+    /// Removes the parts, written or not.
+    ///
+    /// Every one is tried; the first failure is returned.
     fn remove(&self, entries: &dyn SecretStore, key: &str) -> Result<(), SecretError> {
         let mut removed = Ok(());
         for index in 0..self.count {
@@ -55,12 +57,12 @@ impl Parts {
     }
 }
 
-/// The parts the entry under `key` names, if it names any.
+/// Returns the parts the entry under `key` names, if it names any.
 fn parts_of(entries: &dyn SecretStore, key: &str) -> Option<Parts> {
     Parts::parse(&entries.get(key).ok()??)
 }
 
-/// Read the secret under `key`, joining its parts.
+/// Reads the secret under `key`, joining its parts.
 pub(crate) fn get(entries: &dyn SecretStore, key: &str) -> Result<Option<String>, SecretError> {
     let Some(entry) = entries.get(key)? else {
         return Ok(None);
@@ -86,10 +88,10 @@ pub(crate) fn get(entries: &dyn SecretStore, key: &str) -> Result<Option<String>
     Ok(Some(secret))
 }
 
-/// Write `value` under `key`, in parts when it is over `limit` UTF-16 code
-/// units, then remove the parts of the value it replaces.
+/// Writes `value` under `key`, then removes the parts it replaces.
 ///
-/// A write that fails leaves the value that was there readable.
+/// A value over `limit` UTF-16 code units is written in parts. A write that
+/// fails leaves the value that was there readable.
 pub(crate) fn set(
     entries: &dyn SecretStore,
     limit: usize,
@@ -125,8 +127,9 @@ pub(crate) fn set(
     Ok(())
 }
 
-/// Remove the secret under `key` and its parts. The parts go first, so a
-/// removal that fails midway can be tried again.
+/// Removes the secret under `key` and its parts.
+///
+/// The parts go first, so a removal that fails midway can be tried again.
 pub(crate) fn delete(entries: &dyn SecretStore, key: &str) -> Result<(), SecretError> {
     if let Some(parts) = parts_of(entries, key) {
         parts.remove(entries, key)?;
@@ -134,7 +137,7 @@ pub(crate) fn delete(entries: &dyn SecretStore, key: &str) -> Result<(), SecretE
     entries.delete(key)
 }
 
-/// Cut `value` into pieces of at most `limit` UTF-16 code units, never
+/// Cuts `value` into pieces of at most `limit` UTF-16 code units, never
 /// inside a character.
 fn split(value: &str, limit: usize) -> Vec<&str> {
     let mut pieces = Vec::new();

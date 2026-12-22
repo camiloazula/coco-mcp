@@ -1,8 +1,14 @@
-//! The OAuth 2.1 authorization flow for one server, on top of rmcp's
-//! `AuthorizationManager`: stored credentials are reused when present;
-//! otherwise discovery, registration (or a pre-registered client), PKCE,
-//! the browser round trip through the loopback listener, and the token
-//! exchange run once, and the result is saved to the secret store.
+//! The OAuth 2.1 authorization flow for one server, on rmcp's
+//! `AuthorizationManager`.
+//!
+//! Stored credentials are reused when present. Otherwise these run once, and
+//! the result is saved to the secret store:
+//!
+//! 1. discovery;
+//! 2. registration, or a pre-registered client;
+//! 3. PKCE;
+//! 4. the browser round trip through the loopback listener;
+//! 5. the token exchange.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,8 +19,9 @@ use rmcp::transport::auth::{
 
 use crate::{Error, KeyringCredentialStore, Loopback, Result, SecretStore};
 
-/// Opens the authorization URL for the user (a browser in the app, an HTTP
-/// client in tests).
+/// Opens the authorization URL for the user.
+///
+/// A browser in the app, an HTTP client in tests.
 pub type Opener = Arc<dyn Fn(String) + Send + Sync>;
 
 /// Knobs for [`authorized_client`].
@@ -59,7 +66,7 @@ impl Default for OAuthOptions {
     }
 }
 
-/// Opener that launches the system browser.
+/// Returns an opener that launches the system browser.
 pub fn browser_opener() -> Opener {
     Arc::new(|url: String| {
         if let Err(error) = open::that_detached(&url) {
@@ -68,9 +75,11 @@ pub fn browser_opener() -> Opener {
     })
 }
 
-/// The same client from stored credentials alone: never a browser, never a
-/// prompt. For what runs unattended (the gateway), which tells the person to
-/// sign in from the app when there are none.
+/// Returns the same client from stored credentials alone: never a browser,
+/// never a prompt.
+///
+/// For what runs unattended (the gateway), which tells the person to sign in
+/// from the app when there are none.
 pub async fn stored_client(
     url: &str,
     secrets: Arc<dyn SecretStore>,
@@ -86,8 +95,9 @@ pub async fn stored_client(
     }
 }
 
-/// A server's access token from its stored login, fetched and refreshed as
-/// needed, for what runs unattended. The login is read from the secret
+/// A server's access token from its stored login, for what runs unattended.
+///
+/// It is fetched and refreshed as needed. The login is read from the secret
 /// store on first use; [`Error::MissingSecret`] says there is none.
 pub struct StoredToken {
     url: String,
@@ -105,7 +115,7 @@ impl std::fmt::Debug for StoredToken {
 }
 
 impl StoredToken {
-    /// The login of the server at `url`, kept under `keyring_id`.
+    /// Returns the login of the server at `url`, kept under `keyring_id`.
     pub fn new(url: &str, secrets: Arc<dyn SecretStore>, keyring_id: &str) -> Self {
         Self {
             url: url.to_owned(),
@@ -115,7 +125,7 @@ impl StoredToken {
         }
     }
 
-    /// A token that is good now.
+    /// Returns a token that is good now.
     pub async fn access_token(&self) -> Result<String> {
         let client = self
             .client
@@ -125,8 +135,9 @@ impl StoredToken {
     }
 }
 
-/// An HTTP client that attaches (and refreshes) the server's token, running
-/// the browser flow first when the secret store holds no credentials.
+/// Returns an HTTP client that attaches (and refreshes) the server's token.
+///
+/// The browser flow runs first when the secret store holds no credentials.
 pub async fn authorized_client(
     url: &str,
     secrets: Arc<dyn SecretStore>,
@@ -168,10 +179,11 @@ pub async fn authorized_client(
     Ok(AuthClient::new(http, session.auth_manager))
 }
 
-/// The authorization endpoint as a URL a browser may be sent to: `https`,
-/// or `http` on the local machine. The endpoint comes from metadata the
-/// server pointed at, so a `file:` or custom scheme here would launch
-/// whatever handles it, not a sign-in page.
+/// Returns the authorization endpoint as a URL a browser may be sent to.
+///
+/// Only `https`, or `http` on the local machine, is let through. The endpoint
+/// comes from metadata the server pointed at, so a `file:` or custom scheme
+/// here would launch whatever handles it, not a sign-in page.
 fn browser_url(url: &str) -> Result<reqwest::Url> {
     let failed = |message: String| {
         Error::OAuth(rmcp::transport::auth::AuthError::AuthorizationFailed(
@@ -193,7 +205,7 @@ fn browser_url(url: &str) -> Result<reqwest::Url> {
     }
 }
 
-/// Remove stored credentials for a server.
+/// Removes stored credentials for a server.
 pub fn forget(secrets: &dyn SecretStore, keyring_id: &str) -> Result<()> {
     secrets.delete(keyring_id).map_err(Error::Secrets)
 }

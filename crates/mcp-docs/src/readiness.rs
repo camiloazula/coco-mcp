@@ -1,6 +1,8 @@
-//! What a page will hold, and the gaps a reader would trip on, found before
-//! anyone else reads it: a page is only as good as the text the server
-//! ships, and the person exporting is often the one who can fix it.
+//! What a page will hold, and the gaps a reader would trip on.
+//!
+//! They are found before anyone else reads it. A page is only as good as the
+//! text the server ships, and the person exporting is often the one who can fix
+//! it.
 
 use std::fmt::Write as _;
 
@@ -23,7 +25,7 @@ pub enum ItemKind {
 }
 
 impl ItemKind {
-    /// The word for one of them.
+    /// Returns the word for one of them.
     pub fn noun(self) -> &'static str {
         match self {
             Self::Tool => "tool",
@@ -61,7 +63,7 @@ pub enum Gap {
 }
 
 impl Gap {
-    /// One line for a person.
+    /// Returns one line for a person.
     pub fn text(&self) -> String {
         match self {
             Self::ListFailed { method, error } => {
@@ -98,7 +100,9 @@ impl Gap {
     }
 }
 
-/// Names joined, the first few of a long list followed by how many more.
+/// Returns the names joined.
+///
+/// A long list gives its first few names, then how many more there are.
 fn list(names: &[String]) -> String {
     const SHOWN: usize = 5;
     let mut out = names
@@ -129,8 +133,9 @@ pub struct Readiness {
 }
 
 impl Readiness {
-    /// "20 tools · 8 resources · 2 templates · 3 prompts", leaving out what is
-    /// not documented.
+    /// Returns "20 tools · 8 resources · 2 templates · 3 prompts".
+    ///
+    /// What is not documented is left out.
     pub fn summary(&self) -> String {
         let parts: Vec<String> = [
             (self.tools, "tool"),
@@ -157,7 +162,7 @@ fn undescribed<'a>(items: impl Iterator<Item = (&'a str, Option<&'a str>)>) -> V
         .collect()
 }
 
-/// Read what a page of `snapshot` with `sections` will hold.
+/// Reads what a page of `snapshot` with `sections` will hold.
 pub fn readiness(snapshot: &Snapshot, sections: Sections) -> Readiness {
     let mut out = Readiness::default();
     let wanted = [

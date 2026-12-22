@@ -1,6 +1,7 @@
-//! Base64 blobs in a response: images are drawn, anything else shows its
-//! size, and both can be saved to a file. Each is decoded once and kept in
-//! [`Decoded`] while it is drawn.
+//! Base64 blobs in a response.
+//!
+//! Images are drawn, anything else shows its size, and both can be saved to a
+//! file. Each is decoded once and kept in [`Decoded`] while it is drawn.
 
 use std::sync::Arc;
 
@@ -17,15 +18,16 @@ use crate::theme::tokens;
 use crate::views::muted;
 use crate::{clip, state};
 
-/// Decode a blob's base64, and draw it as an image when it has a `format`.
+/// Decodes a blob's base64, and draws it as an image when it has a `format`.
 pub(super) fn decode(text: &str, format: Option<ImageFormat>) -> Contents {
     let bytes = base64::engine::general_purpose::STANDARD.decode(text.trim())?;
     let image = format.map(|format| Arc::new(Image::from_bytes(format, bytes.clone())));
     Ok((image, Arc::from(bytes)))
 }
 
-/// File stem for a saved blob: the last meaningful part of its URI, so
-/// `weather://city/paris.png` saves as `paris.png`.
+/// Returns the file stem for a saved blob: the last meaningful part of its URI.
+///
+/// For example, `weather://city/paris.png` saves as `paris.png`.
 pub(super) fn blob_stem(content: &Value) -> String {
     let uri = content.get("uri").and_then(Value::as_str).unwrap_or("");
     let tail = uri
@@ -51,7 +53,9 @@ pub(super) fn blob_stem(content: &Value) -> String {
     }
 }
 
-/// File extension for a mime type, for the name the save panel suggests.
+/// Returns the file extension for a mime type.
+///
+/// It goes on the name the save panel suggests.
 fn extension(mime: &str) -> &'static str {
     match mime {
         "image/png" => "png",
@@ -70,9 +74,11 @@ fn extension(mime: &str) -> &'static str {
     }
 }
 
-/// Base64 blob by mime: images are decoded and drawn; anything else shows its
-/// size. Either way the bytes can be saved, which is the only route out of
-/// the app for a binary resource.
+/// Draws a base64 blob by mime.
+///
+/// Images are decoded and drawn; anything else shows its size. Either way the
+/// bytes can be saved, which is the only route out of the app for a binary
+/// resource.
 pub(super) fn render_blob(
     blob: &str,
     mime: &str,

@@ -1,7 +1,7 @@
 //! Transport construction from a [`ServerSpec`] and wire-level tracing.
 //!
-//! Hand-written because `rmcp` offers no observer hook on its transports:
-//! the only way to see every raw JSON-RPC message with timing is to wrap the
+//! Hand-written because `rmcp` offers no observer hook on its transports. The
+//! only way to see every raw JSON-RPC message with timing is to wrap the
 //! [`Transport`] itself. [`TracedTransport`] does exactly that and nothing
 //! else; all protocol logic stays in `rmcp`.
 
@@ -32,10 +32,12 @@ use crate::{Error, Result};
 #[derive(Debug, Clone, Default)]
 pub struct TransportOptions {
     /// Bearer token for HTTP servers, sent as `Authorization: Bearer <token>`.
+    ///
     /// Resolved by `mcp-auth` from the keyring; never persisted here.
     pub bearer_token: Option<String>,
-    /// An OAuth-aware HTTP client (attaches and refreshes tokens). Built by
-    /// `mcp-auth`; takes precedence over `auth_header`.
+    /// An OAuth-aware HTTP client (attaches and refreshes tokens).
+    ///
+    /// Built by `mcp-auth`; takes precedence over `auth_header`.
     pub oauth: Option<AuthClient<reqwest::Client>>,
 }
 
@@ -84,8 +86,10 @@ impl Transport<RoleClient> for HttpTransport {
     }
 }
 
-/// Spawn a stdio server. Returns the transport plus its captured stderr, which
-/// the caller forwards to the event sink.
+/// Spawns a stdio server.
+///
+/// Returns the transport plus its captured stderr, which the caller forwards to
+/// the event sink.
 pub fn spawn_stdio(
     command: &str,
     args: &[String],
@@ -107,12 +111,13 @@ pub fn spawn_stdio(
         .map_err(|error| Error::Transport(format!("failed to spawn `{command}`: {error}")))
 }
 
-/// Bytes of one stderr line kept; what a child writes past that before a
-/// newline is counted, not held, so a child that never writes one cannot
-/// grow a string without bound.
+/// Bytes of one stderr line kept.
+///
+/// What a child writes past that before a newline is counted, not held. A child
+/// that never writes one cannot grow a string without bound.
 pub const STDERR_LINE_LIMIT: usize = 64 * 1024;
 
-/// Forward a child's stderr, line by line, into the event sink.
+/// Forwards a child's stderr, line by line, into the event sink.
 pub fn forward_stderr(
     stderr: tokio::process::ChildStderr,
     sink: EventSink,
@@ -159,8 +164,9 @@ pub fn forward_stderr(
     })
 }
 
-/// One stderr line as text, its trailing `\r` gone and the bytes left out
-/// past [`STDERR_LINE_LIMIT`] named.
+/// Returns one stderr line as text, its trailing `\r` gone.
+///
+/// It names how many bytes were left out past [`STDERR_LINE_LIMIT`].
 fn stderr_line(bytes: &[u8], dropped: usize) -> String {
     let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
     let mut text = String::from_utf8_lossy(bytes).into_owned();
@@ -170,9 +176,11 @@ fn stderr_line(bytes: &[u8], dropped: usize) -> String {
     text
 }
 
-/// An HTTP client builder for requests to `url`. A server on this machine
-/// is never reached through a proxy: one set for the network outside
-/// (`HTTP_PROXY`, `ALL_PROXY`) cannot reach it, and would answer for it.
+/// Returns an HTTP client builder for requests to `url`.
+///
+/// A server on this machine is never reached through a proxy: one set for the
+/// network outside (`HTTP_PROXY`, `ALL_PROXY`) cannot reach it, and would
+/// answer for it.
 pub fn http_client_builder(url: &str) -> reqwest::ClientBuilder {
     let builder = reqwest::Client::builder();
     if is_loopback(url) {
@@ -195,7 +203,7 @@ fn is_loopback(url: &str) -> bool {
     }
 }
 
-/// Build a streamable-HTTP transport for `url`.
+/// Builds a streamable-HTTP transport for `url`.
 pub fn build_http(
     url: &str,
     headers: &BTreeMap<String, String>,
@@ -229,7 +237,7 @@ pub fn build_http(
     ))
 }
 
-/// Validate that a spec can be turned into a transport (cheap, no I/O).
+/// Validates that a spec can be turned into a transport (cheap, no I/O).
 pub fn check_spec(spec: &ServerSpec) -> Result<()> {
     match spec {
         ServerSpec::Stdio { command, .. } if command.trim().is_empty() => {
@@ -260,10 +268,11 @@ pub struct TracedTransport<T> {
     heard: Heard,
 }
 
-/// What a traced transport knows about the server's liveness: when it last
-/// received a message, and whether a request of ours still waits on an
-/// answer. Cloned out before the transport is handed to the service, so the
-/// session's keepalive can read it.
+/// What a traced transport knows about the server's liveness.
+///
+/// It knows when it last received a message, and whether a request of ours
+/// still waits on an answer. Cloned out before the transport is handed to the
+/// service, so the session's keepalive can read it.
 #[derive(Debug, Clone)]
 pub struct Heard {
     at: Arc<Mutex<Instant>>,
@@ -277,22 +286,24 @@ impl Heard {
         }
     }
 
-    /// Time since the last message from the server arrived.
+    /// Returns the time since the last message from the server arrived.
     pub fn since(&self) -> std::time::Duration {
         self.at.lock().map(|at| at.elapsed()).unwrap_or_default()
     }
 
-    /// Strike a request this client sent, given up on before an answer:
-    /// a timed-out or cancelled request must not count as work in the
-    /// server's hands, or the keepalive would never ping again.
+    /// Strikes a request this client sent, given up on before an answer.
+    ///
+    /// A timed-out or cancelled request must not count as work in the server's
+    /// hands, or the keepalive would never ping again.
     pub fn forget(&self, id: &str) {
         if let Ok(mut map) = self.inflight.lock() {
             map.remove(&(Direction::Inbound, id.to_owned()));
         }
     }
 
-    /// Whether a request this client sent has not been answered yet, so the
-    /// server is known to have work of ours in hand.
+    /// Whether a request this client sent has not been answered yet.
+    ///
+    /// The server is then known to have work of ours in hand.
     pub fn awaiting_server(&self) -> bool {
         self.inflight.lock().is_ok_and(|map| {
             map.keys()
@@ -310,7 +321,7 @@ impl<T> fmt::Debug for TracedTransport<T> {
 }
 
 impl<T> TracedTransport<T> {
-    /// Wrap `inner`, reporting to `sink`.
+    /// Wraps `inner`, reporting to `sink`.
     pub fn new(inner: T, sink: EventSink) -> Self {
         let inflight = Arc::new(Mutex::new(HashMap::new()));
         Self {
@@ -324,13 +335,13 @@ impl<T> TracedTransport<T> {
         }
     }
 
-    /// A handle on when the server was last heard from.
+    /// Returns a handle on when the server was last heard from.
     pub fn heard(&self) -> Heard {
         self.heard.clone()
     }
 }
 
-/// Emit the event for one message. `direction` is the sender.
+/// Emits the event for one message. `direction` is the sender.
 fn record<M: Serialize>(
     message: &M,
     direction: Direction,

@@ -34,7 +34,9 @@ pub struct ServerEntry {
     pub status: Status,
     /// Live session when connected.
     pub session: Option<Session>,
-    /// Last snapshot. Private so that every change bumps `rev`.
+    /// Last snapshot.
+    ///
+    /// Private so that every change bumps `rev`.
     pub(super) snapshot: Option<Snapshot>,
     /// What the server and its client said, for the drawer.
     pub log: ServerLog,
@@ -44,13 +46,16 @@ pub struct ServerEntry {
     pub banner: ChangeBanner,
     /// The recorded calls.
     pub history: CallHistory,
-    /// Bumped whenever `snapshot` or `history` changes, so the middle list
-    /// built from them is rebuilt only then.
+    /// Bumped whenever `snapshot` or `history` changes.
+    ///
+    /// The middle list built from them is rebuilt only then.
     pub(super) rev: u64,
     /// Bumped on every connect so stale futures are ignored.
     pub(super) generation: u64,
     /// Items a `list_changed` added or altered, marked in the list until
-    /// selected. Private so that every change bumps `rev`.
+    /// selected.
+    ///
+    /// Private so that every change bumps `rev`.
     pub(super) changed_items: HashSet<(Mode, String)>,
     /// The resources this session is subscribed to.
     pub subscriptions: Subscriptions,
@@ -58,8 +63,10 @@ pub struct ServerEntry {
     pub log_level: Option<String>,
     /// Whether the last connect was turned away for want of authorization.
     pub unauthorized: bool,
-    /// The `WWW-Authenticate` challenge of that answer, which the next
-    /// authorization starts from instead of guessed metadata locations.
+    /// The `WWW-Authenticate` challenge of that answer.
+    ///
+    /// The next authorization starts from it instead of guessed metadata
+    /// locations.
     pub auth_challenge: Option<String>,
     /// The roots offered to this server, once read or answered.
     pub roots: Option<Vec<Root>>,
@@ -88,7 +95,9 @@ impl ServerEntry {
         self.last_call_ms = None;
     }
 
-    /// Shows the session just opened. Returns why its roots were not read.
+    /// Shows the session just opened.
+    ///
+    /// Returns why its roots were not read.
     pub(super) fn opened(&mut self, opened: Opened) -> Option<String> {
         self.set_snapshot(Some(opened.snapshot));
         self.unauthorized = false;
@@ -113,11 +122,12 @@ impl ServerEntry {
         }
     }
 
-    /// The last connect failed with `error`. `unauthorized` says whether this
-    /// one wants credentials (the server turned it away, or the sign-in did
-    /// not complete), so a later failure of another kind is not taken for a
-    /// refusal; the challenge of the last refusal is kept either way for the
-    /// next authorization.
+    /// Records that the last connect failed with `error`.
+    ///
+    /// `unauthorized` says whether this one wants credentials: the server
+    /// turned it away, or the sign-in did not complete. A later failure of
+    /// another kind is then not taken for a refusal. The challenge of the last
+    /// refusal is kept either way for the next authorization.
     pub fn connect_failed(&mut self, error: &mcp_core::Error) {
         self.unauthorized = matches!(
             error,
@@ -129,18 +139,21 @@ impl ServerEntry {
         self.status = Status::Error(explain(error, Some(&self.record.spec)));
     }
 
-    /// The connect stopped before it had a result (its task failed). That
-    /// is no refusal, whatever the last connect was.
+    /// Records that the connect stopped before it had a result (its task
+    /// failed).
+    ///
+    /// It is no refusal, whatever the last connect was.
     pub fn connect_stopped(&mut self) {
         self.unauthorized = false;
         self.status = Status::Error("The connect stopped before it finished.".into());
     }
 
-    /// The server refused the credentials a request of its session went
-    /// with. An OAuth login it no longer takes cannot be mended from inside
-    /// the session: the session ends, and the server is shown as its
-    /// settings, wanting a sign-in, with Authorize. Other servers keep their
-    /// session, and the response says what to change.
+    /// Records that the server refused a request's credentials.
+    ///
+    /// An OAuth login it no longer takes cannot be mended from inside the
+    /// session. The session ends, and the server is shown as its settings,
+    /// wanting a sign-in, with Authorize. Other servers keep their session, and
+    /// the response says what to change.
     pub fn session_refused(&mut self, challenge: Option<String>) {
         let oauth = matches!(
             self.record.spec,
@@ -160,8 +173,10 @@ impl ServerEntry {
         self.connect_failed(&mcp_core::Error::AuthRequired { challenge });
     }
 
-    /// What this server can do now: its feature table, from the era of the
-    /// version its last session agreed on and the capabilities it declared.
+    /// Returns what this server can do now: its feature table.
+    ///
+    /// It comes from the era of the version its last session agreed on and the
+    /// capabilities it declared.
     pub fn features(&self) -> Features {
         let none = Value::Null;
         let snapshot = self.snapshot();
@@ -200,16 +215,17 @@ impl ServerEntry {
         self.changed_items.contains(&(mode, name.to_owned()))
     }
 
-    /// Stop marking item `name` of `mode` as changed.
+    /// Stops marking item `name` of `mode` as changed.
     pub(super) fn seen(&mut self, mode: Mode, name: &str) {
         if self.changed_items.remove(&(mode, name.to_owned())) {
             self.rev += 1;
         }
     }
 
-    /// Put the lists of `kinds` from `fresh` in place of the current ones and
-    /// mark the items added or altered. The other lists stay as they are now:
-    /// a relist of another kind may have replaced them meanwhile.
+    /// Puts the lists of `kinds` from `fresh` in place of the current ones.
+    ///
+    /// The items added or altered are marked. The other lists stay as they are
+    /// now: a relist of another kind may have replaced them meanwhile.
     pub(super) fn apply_relisted(&mut self, mut fresh: Snapshot, kinds: &[ListKind]) {
         let Some(current) = self.snapshot.as_mut() else {
             return;
@@ -267,12 +283,12 @@ impl ServerEntry {
         self.rev += 1;
     }
 
-    /// Last snapshot.
+    /// Returns the last snapshot.
     pub fn snapshot(&self) -> Option<&Snapshot> {
         self.snapshot.as_ref()
     }
 
-    /// Replace the last snapshot.
+    /// Replaces the last snapshot.
     pub fn set_snapshot(&mut self, snapshot: Option<Snapshot>) {
         self.snapshot = snapshot;
         self.rev += 1;
@@ -283,7 +299,7 @@ impl ServerEntry {
         self.rev + self.history.rev + self.subscriptions.rev
     }
 
-    /// The transport as a label: `Stdio` or `HTTP`.
+    /// Returns the transport as a label: `Stdio` or `HTTP`.
     pub fn transport(&self) -> &'static str {
         match self.record.spec {
             ServerSpec::Stdio { .. } => "Stdio",
@@ -292,8 +308,9 @@ impl ServerEntry {
     }
 }
 
-/// Names of the items of `fresh` that `current` did not list, or listed in
-/// another form.
+/// Returns the names of the items of `fresh` that are new or changed.
+///
+/// `current` did not list them, or listed them in another form.
 fn altered<'a, T: PartialEq>(
     current: &'a [T],
     fresh: &'a [T],
@@ -309,7 +326,7 @@ fn altered<'a, T: PartialEq>(
         .map(move |item| name(item).clone())
 }
 
-/// The keyring entry a spec's auth refers to, if any.
+/// Returns the keyring entry a spec's auth refers to, if any.
 pub fn keyring_id(spec: &ServerSpec) -> Option<String> {
     match spec {
         ServerSpec::Http {

@@ -1,4 +1,5 @@
 //! Left column: servers and the Tools / Resources / Prompts switch.
+//!
 //! Sidebar 200px, `sunk`, rows 28px, padding 0 12px.
 
 mod server_actions;

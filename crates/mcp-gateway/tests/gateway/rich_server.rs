@@ -10,11 +10,15 @@ use tokio::sync::mpsc;
 use crate::fake_server::reply;
 use crate::harness::{Harness, initialize, messages, session_of, start};
 
-/// A server with something to say about each part of the protocol, named
-/// `namespace`: tools, resources, a template, a prompt (when asked for), a
-/// page break in its tool list (when asked for), a `sampling` request in the
-/// middle of the `ask` tool, and tools that hang, die or cancel their own
-/// request.
+/// A server with something to say about each part of the protocol.
+///
+/// It is named `namespace`, and has:
+///
+/// - tools, resources and a template;
+/// - a prompt, when asked for;
+/// - a page break in its tool list, when asked for;
+/// - a `sampling` request in the middle of the `ask` tool;
+/// - tools that hang, die or cancel their own request.
 pub(crate) struct Rich {
     pub(crate) namespace: &'static str,
     pub(crate) prompts: bool,

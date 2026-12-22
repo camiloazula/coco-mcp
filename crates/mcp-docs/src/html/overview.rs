@@ -1,6 +1,7 @@
-//! The overview under the title: how many of each kind the page holds, each
-//! a link to its part, and the capabilities the server declared, as one
-//! compact row.
+//! The overview under the title, as one compact row.
+//!
+//! It says how many of each kind the page holds, each a link to its part, and
+//! the capabilities the server declared.
 
 use std::fmt::Write as _;
 
@@ -54,7 +55,7 @@ pub(super) fn overview(out: &mut String, snapshot: &Snapshot, sections: Sections
     out.push_str("</section>\n");
 }
 
-/// What the server declared it can do, as a row of short chips.
+/// Returns what the server declared it can do, as a row of short chips.
 fn capabilities(snapshot: &Snapshot) -> String {
     let mut chips = String::new();
     for capability in crate::capabilities::capabilities(snapshot) {

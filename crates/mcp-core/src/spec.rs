@@ -1,12 +1,16 @@
-//! How to reach an MCP server. Persisted by `mcp-store`, consumed by `Session`.
+//! How to reach an MCP server.
+//!
+//! Persisted by `mcp-store`, consumed by `Session`.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// Reference to a stored credential. Secrets never live in this struct;
-/// `mcp-auth` resolves the reference through the OS keyring.
+/// Reference to a stored credential.
+///
+/// Secrets never live in this struct; `mcp-auth` resolves the reference through
+/// the OS keyring.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AuthRef {
@@ -35,7 +39,9 @@ pub enum ServerSpec {
         /// Arguments passed verbatim.
         #[serde(default)]
         args: Vec<String>,
-        /// Extra environment variables. Values must not be secrets.
+        /// Extra environment variables.
+        ///
+        /// Values must not be secrets.
         #[serde(default)]
         env: BTreeMap<String, String>,
         /// Working directory; inherits the app's when `None`.
@@ -61,8 +67,10 @@ impl AuthRef {
     }
 }
 
-/// Which protocol era a session speaks. Saved with each server, beside its
-/// [`ServerSpec`] rather than inside it, since both transports take it.
+/// Which protocol era a session speaks.
+///
+/// Saved with each server, beside its [`ServerSpec`] rather than inside it,
+/// since both transports take it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProtocolMode {
@@ -70,8 +78,9 @@ pub enum ProtocolMode {
     /// the server answers with.
     #[default]
     Legacy,
-    /// Ask with `server/discover` for 2026-07-28 and fall back to the
-    /// handshake when the server does not speak it.
+    /// Ask with `server/discover` for 2026-07-28 first.
+    ///
+    /// The handshake follows when the server does not speak it.
     Auto,
     /// 2026-07-28 only, without a handshake.
     Modern,
@@ -81,7 +90,7 @@ impl ProtocolMode {
     /// All modes, in the order the server form offers them.
     pub const ALL: [Self; 3] = [Self::Legacy, Self::Auto, Self::Modern];
 
-    /// Its name in the database and on the command line.
+    /// Returns its name in the database and on the command line.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Legacy => "legacy",
@@ -90,7 +99,7 @@ impl ProtocolMode {
         }
     }
 
-    /// Its label in the app.
+    /// Returns its label in the app.
     pub fn label(self) -> &'static str {
         match self {
             Self::Legacy => "Legacy",
@@ -99,7 +108,7 @@ impl ProtocolMode {
         }
     }
 
-    /// Parse [`Self::as_str`] (case-insensitive).
+    /// Parses [`Self::as_str`] (case-insensitive).
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
@@ -108,9 +117,10 @@ impl ProtocolMode {
 }
 
 impl ServerSpec {
-    /// Short human label used in lists and logs. A stdio command is quoted
-    /// the way the server form shows it, so two argument lists never share
-    /// a label.
+    /// Returns the short human label used in lists and logs.
+    ///
+    /// A stdio command is quoted the way the server form shows it, so two
+    /// argument lists never share a label.
     pub fn label(&self) -> String {
         match self {
             Self::Stdio { command, args, .. } => crate::command_line(

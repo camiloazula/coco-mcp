@@ -1,11 +1,13 @@
-//! A JSON Schema read for a person: the rows of a parameter table, and a
-//! value that fits the schema for an example request.
+//! A JSON Schema read for a person.
 //!
-//! Only what a reader needs is read: properties, `required`, `type`,
-//! `format`, `enum`, `const`, `default`, `items`, `oneOf`/`anyOf`/`allOf`
-//! and local `$ref`s into `$defs` or `definitions`. A schema that nests
-//! deeper than [`MAX_DEPTH`] or refers back to itself stops there rather
-//! than unrolling forever.
+//! It gives the rows of a parameter table, and a value that fits the schema for
+//! an example request.
+//!
+//! Only what a reader needs is read: properties, `required`, `type`, `format`,
+//! `enum`, `const`, `default`, `items`, `oneOf`/`anyOf`/`allOf` and local
+//! `$ref`s into `$defs` or `definitions`. A schema that nests deeper than
+//! [`MAX_DEPTH`] or refers back to itself stops there rather than unrolling
+//! forever.
 
 use serde_json::{Map, Value, json};
 
@@ -36,14 +38,15 @@ pub struct Param {
     /// Its bounds, as the schema states them: `("Minimum", 0)`,
     /// `("Pattern", "^[a-z]+$")`.
     pub limits: Vec<(&'static str, Value)>,
-    /// Set on a row that opens one variant of a `oneOf`/`anyOf` of objects:
-    /// the variant's name (its tag's constant, its `title` or its
-    /// definition's name). The rows one level deeper that follow, up to
-    /// the next variant, are its properties, with its own required flags.
+    /// The variant this row opens, of a `oneOf`/`anyOf` of objects.
+    ///
+    /// It is named by its tag's constant, its `title` or its definition's name.
+    /// The rows one level deeper that follow, up to the next variant, are its
+    /// properties, with its own required flags.
     pub variant: Option<String>,
 }
 
-/// The rows of `schema`'s properties, nested properties under their parent.
+/// Returns the rows of `schema`'s properties, nested properties under their parent.
 pub fn params(schema: &Value) -> Vec<Param> {
     let mut rows = Rows {
         root: schema,
@@ -58,15 +61,18 @@ pub fn params(schema: &Value) -> Vec<Param> {
     rows.rows
 }
 
-/// A value that fits `schema`: its own example, default or first choice
-/// where it has one, else a placeholder of its type. An object gets its
-/// required properties, or all of them when none is required.
+/// Returns a value that fits `schema`.
+///
+/// It is the schema's own example, default or first choice where it has one,
+/// else a placeholder of its type. An object gets its required properties, or
+/// all of them when none is required.
 pub fn example_value(schema: &Value) -> Value {
     example(schema, schema, 0, &mut Vec::new())
 }
 
-/// `schema` with a local `$ref` followed, and the name of the definition it
-/// pointed at.
+/// Returns `schema` with a local `$ref` followed.
+///
+/// The name is that of the definition it pointed at.
 fn resolve<'a>(root: &'a Value, schema: &'a Value) -> (&'a Value, Option<String>) {
     let Some(reference) = schema.get("$ref").and_then(Value::as_str) else {
         return (schema, None);
@@ -81,8 +87,10 @@ fn resolve<'a>(root: &'a Value, schema: &'a Value) -> (&'a Value, Option<String>
     }
 }
 
-/// The object schemas whose properties count as `schema`'s own: itself
-/// and its `allOf` parts. `oneOf`/`anyOf` variants are [`variants`].
+/// Returns the object schemas whose properties count as `schema`'s own.
+///
+/// They are itself and its `allOf` parts. `oneOf`/`anyOf` variants are
+/// [`variants`].
 fn object_parts<'a>(root: &'a Value, schema: &'a Value) -> Vec<&'a Value> {
     let mut parts = vec![schema];
     if let Some(list) = schema.get("allOf").and_then(Value::as_array) {
@@ -91,8 +99,9 @@ fn object_parts<'a>(root: &'a Value, schema: &'a Value) -> Vec<&'a Value> {
     parts
 }
 
-/// The variants of `schema`'s `oneOf`/`anyOf` that are objects, each with
-/// the name of the definition it came from.
+/// Returns the variants of `schema`'s `oneOf`/`anyOf` that are objects.
+///
+/// Each comes with the name of the definition it came from.
 fn variants<'a>(root: &'a Value, schema: &'a Value) -> Vec<(&'a Value, Option<String>)> {
     ["oneOf", "anyOf"]
         .iter()
@@ -107,8 +116,10 @@ fn variants<'a>(root: &'a Value, schema: &'a Value) -> Vec<(&'a Value, Option<St
         .collect()
 }
 
-/// What a variant is called: the constant of its tag property (`circle`),
-/// its `title`, the definition it came from, or its place.
+/// Returns what a variant is called.
+///
+/// The first of these it has: the constant of its tag property (`circle`), its
+/// `title`, the definition it came from, its place.
 fn variant_label(root: &Value, variant: &Value, reference: Option<String>, index: usize) -> String {
     let tag = variant
         .get("properties")
@@ -252,7 +263,7 @@ impl Rows<'_> {
     }
 }
 
-/// The bounds `schema` states, in the order a person checks them.
+/// Returns the bounds `schema` states, in the order a person checks them.
 fn limits(schema: &Value) -> Vec<(&'static str, Value)> {
     [
         ("minimum", "Minimum"),
@@ -292,8 +303,10 @@ fn text(schema: &Value, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The values `schema` allows: its `enum`, its `const`, or the constants of
-/// a `oneOf`/`anyOf` made of constants alone.
+/// Returns the values `schema` allows.
+///
+/// They are its `enum`, its `const`, or the constants of a `oneOf`/`anyOf` made
+/// of constants alone.
 fn choices(schema: &Value) -> Vec<Value> {
     if let Some(values) = schema.get("enum").and_then(Value::as_array) {
         return values.clone();
@@ -315,7 +328,7 @@ fn choices(schema: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-/// The type of `schema` as a person reads it.
+/// Returns the type of `schema` as a person reads it.
 fn type_label(root: &Value, schema: &Value, depth: usize) -> String {
     let (resolved, reference) = resolve(root, schema);
     if depth > 2 {

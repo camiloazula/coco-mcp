@@ -1,7 +1,11 @@
-//! The About window: the mark, the `coco` wordmark, the build it came from,
-//! whether a newer release is out, two links, and the licence line, which
-//! opens the third-party notices. 320 × 400, not resizable, with the
+//! The About window.
+//!
+//! It shows the mark, the `coco` wordmark, the build it came from, whether a
+//! newer release is out, two links, and the licence line. That line opens the
+//! third-party notices. The window is 320 × 400, not resizable, with the
 //! platform's own window controls in the 36px header.
+
+mod build;
 
 use gpui_kit::component::{TitleBar, h_flex, v_flex};
 use gpui_kit::{
@@ -12,9 +16,10 @@ use gpui_kit::{
 };
 
 use crate::assets;
-use crate::clock;
 use crate::theme::tokens;
 use crate::views::{mono, muted};
+
+use build::{build_date, build_line, notices_url};
 
 /// Window size from the design.
 const WINDOW: (f32, f32) = (320., 400.);
@@ -26,31 +31,6 @@ const INLINE_MARK: f32 = 20.;
 /// Where the two buttons go.
 const SOURCE: &str = "https://github.com/camiloazula/coco-mcp";
 const ISSUES: &str = "https://github.com/camiloazula/coco-mcp/issues";
-/// The notices of the crates compiled into the binary, in the repository.
-const NOTICES: &str = "THIRD-PARTY-NOTICES.md";
-
-/// `0.1.0 (a3f9c2e)`, or just the version when the build carries no commit.
-pub fn build_line() -> String {
-    match clock::commit(option_env!("COCO_COMMIT")) {
-        Some(commit) => format!("{} ({commit})", env!("CARGO_PKG_VERSION")),
-        None => env!("CARGO_PKG_VERSION").to_owned(),
-    }
-}
-
-/// Commit date of the build, when it has one.
-pub fn build_date() -> Option<String> {
-    clock::build_date(option_env!("COCO_DATE"))
-}
-
-/// The third-party notices as they were for this build: at its commit, or
-/// at the version's tag when the build carries no commit.
-pub fn notices_url() -> String {
-    let rev = match option_env!("COCO_COMMIT") {
-        Some(commit) => commit.to_owned(),
-        None => format!("v{}", env!("CARGO_PKG_VERSION")),
-    };
-    format!("{SOURCE}/blob/{rev}/{NOTICES}")
-}
 
 /// The About window's contents.
 #[derive(Debug)]
@@ -59,14 +39,14 @@ pub struct About {
 }
 
 impl About {
-    /// Build the view.
+    /// Builds the view.
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             focus: cx.focus_handle(),
         }
     }
 
-    /// The mark: outline in `fg`, eyes in `accent`, stacked as two masks.
+    /// Returns the mark: outline in `fg`, eyes in `accent`, stacked as two masks.
     fn mark(&self, height: f32, bold: bool, cx: &App) -> AnyElement {
         let theme = *tokens(cx);
         let (outline, eyes) = if bold {
@@ -92,7 +72,7 @@ impl About {
             .into_any_element()
     }
 
-    /// `c`, the mark, `co`: mono 28px, bottoms aligned.
+    /// Returns `c`, the mark, `co`: mono 28px, bottoms aligned.
     fn wordmark(&self, cx: &App) -> AnyElement {
         let letter = |text: &'static str| {
             mono(cx, 28., text)
@@ -109,8 +89,10 @@ impl About {
             .into_any_element()
     }
 
-    /// Whether a newer release is out, once a check said: the release in
-    /// the accent, opening its page, or that this is the latest.
+    /// Returns the line on whether a newer release is out, once a check said.
+    ///
+    /// It names the release in the accent and opens its page, or says that this
+    /// is the latest.
     fn update_line(&self, cx: &App) -> Option<AnyElement> {
         let theme = *tokens(cx);
         let update = cx.try_global::<crate::update::Update>()?;
@@ -140,7 +122,7 @@ impl About {
         })
     }
 
-    /// An outlined full-width button that opens `url`.
+    /// Returns an outlined full-width button that opens `url`.
     fn link(
         &self,
         id: &'static str,
@@ -172,8 +154,9 @@ impl About {
             .into_any_element()
     }
 
-    /// The licence, and the notices of the crates in the binary, which the
-    /// line opens in the browser.
+    /// Returns the licence line.
+    ///
+    /// It opens the notices of the crates in the binary, in the browser.
     fn licence_line(&self, cx: &App) -> AnyElement {
         let theme = *tokens(cx);
         div()
@@ -271,7 +254,7 @@ pub fn window_options(cx: &App) -> WindowOptions {
     }
 }
 
-/// Open the About window, or raise the one already open.
+/// Opens the About window, or raises the one already open.
 pub fn open(
     existing: Option<&WindowHandle<gpui_kit::component::Root>>,
     cx: &mut App,
@@ -293,38 +276,5 @@ pub fn open(
             tracing::error!("cannot open the About window: {error}");
             None
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_build_line_carries_the_version() {
-        let line = build_line();
-        assert!(line.starts_with(env!("CARGO_PKG_VERSION")), "{line}");
-        if let Some(commit) = option_env!("COCO_COMMIT") {
-            assert!(line.ends_with(&format!("({commit})")), "{line}");
-            assert_eq!(commit.len(), 7, "short hash");
-        }
-    }
-
-    #[test]
-    fn the_notices_are_those_of_this_build() {
-        let url = notices_url();
-        assert!(url.starts_with(&format!("{SOURCE}/blob/")), "{url}");
-        assert!(url.ends_with(&format!("/{NOTICES}")), "{url}");
-        let rev = &url[SOURCE.len() + "/blob/".len()..url.len() - NOTICES.len() - 1];
-        match option_env!("COCO_COMMIT") {
-            Some(commit) => assert_eq!(rev, commit),
-            None => assert_eq!(rev, format!("v{}", env!("CARGO_PKG_VERSION"))),
-        }
-        // The link points into the repository at the build's commit, where
-        // the file must be, under that name, at the root.
-        let in_repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .join(NOTICES);
-        assert!(in_repo.is_file(), "{} is missing", in_repo.display());
     }
 }

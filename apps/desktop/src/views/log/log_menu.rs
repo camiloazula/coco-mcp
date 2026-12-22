@@ -1,20 +1,21 @@
 //! What right-clicking a log row offers.
 //!
-//! A row is one frame of the session, so it copies as the payload the drawer
-//! shows, as the whole JSON-RPC message, and, for something the app sent to
-//! an HTTP server, as the `curl` that would send it again. A row whose payload
-//! was cut keeps only its head, which would not send the same request, so it
-//! offers no `curl`. The entries are
-//! built from the model when the menu opens: printing every drawn row's
-//! payload on every frame, in case someone right-clicks it, is more than a
-//! long log can afford.
+//! A row is one frame of the session. It copies as the payload the drawer
+//! shows, or as the whole JSON-RPC message. Something the app sent to an HTTP
+//! server also copies as the `curl` that would send it again. A row whose
+//! payload was cut keeps only its head, which would not send the same request,
+//! so it offers no `curl`.
+//!
+//! The entries are built from the model when the menu opens. Printing every
+//! drawn row's payload on every frame, in case someone right-clicks it, is more
+//! than a long log can afford.
 
 use mcp_core::ServerSpec;
 
 use crate::clip::MenuEntry;
 use crate::state::{Dir, LogRow};
 
-/// The entries for `row`, logged by the server `spec` describes.
+/// Returns the entries for `row`, logged by the server `spec` describes.
 pub(crate) fn row_entries(row: &LogRow, spec: &ServerSpec) -> Vec<MenuEntry> {
     let mut entries = vec![MenuEntry::new(
         "Copy message",

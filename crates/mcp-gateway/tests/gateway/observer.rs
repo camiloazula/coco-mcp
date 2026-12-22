@@ -12,7 +12,7 @@ impl Recorder {
         self.0.lock().unwrap().clone()
     }
 
-    /// What was said about one server, in order.
+    /// Returns what was said about one server, in order.
     pub(crate) fn of(&self, namespace: &str) -> Vec<String> {
         self.1
             .lock()

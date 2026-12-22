@@ -1,12 +1,15 @@
-//! Header auth and OAuth 2.1 (PKCE, dynamic client registration) with
-//! keyring storage.
+//! Header auth and OAuth 2.1 (PKCE, dynamic client registration) with keyring
+//! storage.
 //!
 //! The protocol work (discovery from a `WWW-Authenticate` challenge,
-//! registration, PKCE, token exchange and refresh) is `rmcp`'s `auth`
-//! module. This crate adds what an application needs around it: a secret
-//! store backed by the OS keyring, a loopback redirect listener, a browser
-//! opener, and [`resolve`] which turns an [`AuthRef`] into the transport
-//! options `mcp-core` connects with.
+//! registration, PKCE, token exchange and refresh) is `rmcp`'s `auth` module.
+//! This crate adds what an application needs around it:
+//!
+//! - a secret store backed by the OS keyring;
+//! - a loopback redirect listener;
+//! - a browser opener;
+//! - [`resolve`], which turns an [`AuthRef`] into the transport options
+//!   `mcp-core` connects with.
 //!
 //! UI-free: must never depend on `gpui` or `gpui-kit`.
 
@@ -32,9 +35,10 @@ pub use oauth::{
 };
 pub use secrets::{KeyringStore, MemoryStore, SecretStore, new_keyring_id};
 
-/// Turn a server's [`AuthRef`] into transport options: a bearer header read
-/// from the secret store, or an OAuth client that has valid credentials
-/// (running the browser flow when it has none).
+/// Turns a server's [`AuthRef`] into transport options.
+///
+/// They hold a bearer header read from the secret store, or an OAuth client
+/// with valid credentials. The browser flow runs when there are none.
 pub async fn resolve(
     auth: &AuthRef,
     url: &str,

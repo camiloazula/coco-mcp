@@ -18,16 +18,19 @@ use crate::theme::tokens;
 use crate::views::json::{Fit, json_tree, json_tree_rc};
 use crate::views::{labelled, muted};
 
-/// A Markdown text longer than this scrolls even beside other blocks: about
-/// five hundred lines, past which laying out every block costs a frame.
+/// A Markdown text longer than this scrolls even beside other blocks.
+///
+/// It is about five hundred lines, past which laying out every block costs a
+/// frame.
 const SCROLLED_MARKDOWN_BYTES: usize = 32 * 1024;
 
 /// The height of a Markdown document scrolling beside other blocks.
 const SCROLLED_MARKDOWN_HEIGHT: f32 = 480.;
 
-/// One MCP content block (`text`, `image`, `audio`, `resource`,
-/// `resource_link`), and whether it fills the height it is given. `lone`
-/// says it is the only block, so a text may.
+/// Returns one MCP content block, and whether it fills the height it is given.
+///
+/// The block is `text`, `image`, `audio`, `resource` or `resource_link`. `lone`
+/// says it is the only block, so a text may fill the height.
 pub(super) fn content_block(
     block: &Value,
     prefix: &str,
@@ -78,8 +81,9 @@ pub(super) fn content_block(
     (element, false)
 }
 
-/// A link to a resource the server did not embed: where it is and what it
-/// is, with the URI to copy.
+/// Returns a link to a resource the server did not embed.
+///
+/// It says where the resource is and what it is, with the URI to copy.
 pub(super) fn resource_link(block: &Value, prefix: &str, cx: &App) -> AnyElement {
     let theme = *tokens(cx);
     let uri = text_field(block, "uri").unwrap_or_default().to_owned();
@@ -108,19 +112,24 @@ pub(super) fn resource_link(block: &Value, prefix: &str, cx: &App) -> AnyElement
     labelled(cx, "Resource link", copy, body).into_any_element()
 }
 
-/// Whether `text`, of type `mime`, is read as JSON: under a JSON type
-/// always, under Markdown never, and otherwise when it starts like a
-/// document or an array.
+/// Whether `text`, of type `mime`, is read as JSON.
+///
+/// It always is under a JSON type, and never under Markdown. Otherwise it is
+/// when it starts like a document or an array.
 fn is_json_text(text: &str, mime: &str) -> bool {
     mime.contains("json")
         || (!mime.contains("markdown") && text.trim_start().starts_with(['{', '[']))
 }
 
-/// Text by mime: JSON becomes a tree (under any type but Markdown, when the
-/// text parses as JSON), Markdown is rendered, everything else is a
-/// read-only text area. The flag says the block fills the height it is
-/// given, which `lone` (the only block of the response) lets a text area
-/// or a document do.
+/// Draws text by mime.
+///
+/// - JSON becomes a tree, when the text parses as JSON under any type but
+///   Markdown.
+/// - Markdown is rendered.
+/// - Everything else is a read-only text area.
+///
+/// The flag says the block fills the height it is given. A text area or a
+/// document does when it is `lone`, the only block of the response.
 pub(super) fn render_text(
     text: &str,
     mime: &str,
@@ -150,10 +159,10 @@ pub(super) fn render_text(
     let label = if mime.is_empty() { "text" } else { mime };
     if mime.contains("markdown") {
         // The text view lays out every block of a document on every frame
-        // unless it scrolls, when it draws the blocks in view through a
-        // list. So a document scrolls, in the whole panel when it is the
-        // response and in a box of its own beside other blocks, except a
-        // short one beside others, which reads better at its own height.
+        // unless it scrolls, when it draws the blocks in view through a list.
+        // So a document scrolls: in the whole panel when it is the response,
+        // and in a box of its own beside other blocks. A short one beside
+        // others is the exception, which reads better at its own height.
         let long = text.len() > SCROLLED_MARKDOWN_BYTES;
         let scrolls = lone || long;
         let view = TextView::markdown(SharedString::from(format!("{prefix}md")), shared)

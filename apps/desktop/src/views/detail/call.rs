@@ -46,7 +46,7 @@ impl std::fmt::Debug for Selection {
 }
 
 impl Workspace {
-    /// Ensure the per-selection entities match the current selection.
+    /// Ensures the per-selection entities match the current selection.
     pub fn sync_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.state.read(cx).response_key();
         if self.selection.key == key {
@@ -70,7 +70,7 @@ impl Workspace {
         }
     }
 
-    /// Get or create the input for a named string argument.
+    /// Gets or creates the input for a named string argument.
     pub fn arg_input(
         &mut self,
         name: &str,
@@ -108,8 +108,10 @@ impl Workspace {
         })
     }
 
-    /// Run the request for the current selection. Does nothing while the
-    /// previous request for it is still waiting for its answer.
+    /// Runs the request for the current selection.
+    ///
+    /// Does nothing while the previous request for it is still waiting for its
+    /// answer.
     pub fn perform_call(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.read(cx).form.screen != Screen::Detail {
             return;
@@ -177,9 +179,10 @@ impl Workspace {
         }
     }
 
-    /// Move the keyboard into the selection's first field: the tool form's,
-    /// or the first prompt argument or template variable, so typing starts
-    /// there and ⌘⏎ sends.
+    /// Moves the keyboard into the selection's first field.
+    ///
+    /// It is the tool form's, or the first prompt argument or template
+    /// variable. Typing starts there and ⌘⏎ sends.
     pub fn focus_detail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sync_selection(window, cx);
         if let Some(form) = self.selection.form.clone() {
@@ -206,8 +209,10 @@ impl Workspace {
         }
     }
 
-    /// Load the selected history row into the tool form (or select the
-    /// prompt/resource it came from) so it can be edited before resending.
+    /// Loads the selected history row so it can be edited before resending.
+    ///
+    /// A tool call goes into the tool form. For any other, the prompt or
+    /// resource it came from is selected.
     pub fn open_call_in_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(record) = self.state.read(cx).selected_call().cloned() else {
             return;

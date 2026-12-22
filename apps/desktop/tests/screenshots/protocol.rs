@@ -1,8 +1,12 @@
-//! Headless flows for the protocol a live session carries beyond calls:
-//! cancelling, progress, output schemas, lists that change, subscriptions,
-//! the server's log level, completions, a server that stops answering, the
-//! Server view and roots, and requests a server withdraws. Each drives the
-//! real UI against the mock server binary.
+//! Headless flows for the protocol a live session carries beyond calls.
+//!
+//! - Cancelling, progress and output schemas.
+//! - Lists that change, subscriptions and the server's log level.
+//! - Completions, and a server that stops answering.
+//! - The Server view and roots.
+//! - Requests a server withdraws.
+//!
+//! Each drives the real UI against the mock server binary.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -36,7 +40,7 @@ pub(crate) fn live(args: &[&str], keepalive: Option<Duration>) -> Live {
     live_in(mcp_core::ProtocolMode::Legacy, args, keepalive)
 }
 
-/// [`live`], with the server saved to connect in `protocol`.
+/// Starts as [`live`] does, with the server saved to connect in `protocol`.
 pub(crate) fn live_in(
     protocol: mcp_core::ProtocolMode,
     args: &[&str],
@@ -70,7 +74,7 @@ pub(crate) fn live_in(
     live
 }
 
-/// A window on `model`, which `store` backs if anything does.
+/// Returns a window on `model`, which `store` backs if anything does.
 pub(crate) fn open(model: AppState, store: mcp_store::Store) -> Live {
     let mut cx = context();
     let state = cx.update(|cx| cx.new(|_| model));
@@ -93,7 +97,7 @@ pub(crate) fn open(model: AppState, store: mcp_store::Store) -> Live {
 }
 
 impl Live {
-    /// Pump frames until `done` holds for the model.
+    /// Pumps frames until `done` holds for the model.
     pub(crate) fn wait(&mut self, what: &str, done: impl Fn(&AppState) -> bool) {
         let state = self.state.clone();
         for _ in 0..400 {
@@ -158,7 +162,7 @@ impl Live {
             .unwrap()
     }
 
-    /// Run `action` against the window, with a frame drawn before and after.
+    /// Runs `action` against the window, with a frame drawn before and after.
     pub(crate) fn ui<R>(
         &mut self,
         action: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R,
@@ -184,8 +188,9 @@ impl Live {
         self.ui(|window, cx| click_item(window, index, cx));
     }
 
-    /// Select tool `name` and call it with `args`, as the Call button does
-    /// once the form is filled in.
+    /// Selects tool `name` and calls it with `args`.
+    ///
+    /// The Call button does the same once the form is filled in.
     pub(crate) fn call(&mut self, name: &str, args: Value) {
         self.select(Mode::Tools, name);
         let name = name.to_owned();
@@ -195,7 +200,7 @@ impl Live {
         });
     }
 
-    /// The selection's finished response.
+    /// Returns the selection's finished response.
     pub(crate) fn answered(&mut self) -> (ResponseStatus, Value) {
         self.wait("the response arrives", |state| {
             state
@@ -228,8 +233,9 @@ impl Live {
     }
 }
 
-/// A call that reports progress shows it with a running clock, and Cancel
-/// (the button, then ⌘.) stops it and tells the server.
+/// Drives a call that reports progress, shown with a running clock.
+///
+/// Cancel (the button, then ⌘.) stops it and tells the server.
 pub(crate) fn cancel_and_progress_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("progress", json!({"steps": 200, "delay_ms": 40}));
@@ -260,8 +266,10 @@ pub(crate) fn cancel_and_progress_flow() {
     assert_eq!(live.answered().0, ResponseStatus::Cancelled);
 }
 
-/// A result whose `structuredContent` breaks the tool's declared output
-/// schema is flagged above the result; a conforming one is not.
+/// Checks that a result that breaks its tool's output schema is flagged.
+///
+/// The flag is above the result, and says where `structuredContent` breaks the
+/// schema. A conforming result has none.
 pub(crate) fn output_schema_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("add", json!({"a": 2, "b": 3}));
@@ -280,8 +288,9 @@ pub(crate) fn output_schema_flow() {
     snap(&mut live.cx, live.handle, "36-output-schema");
 }
 
-/// A server that announces a changed list has it read again in place: the
-/// session stays, and the new item is marked until it is selected.
+/// Checks that a list a server says changed is read again in place.
+///
+/// The session stays, and the new item is marked until it is selected.
 pub(crate) fn list_changed_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("add_resource", json!({"name": "notes"}));
@@ -307,8 +316,9 @@ pub(crate) fn list_changed_flow() {
     });
 }
 
-/// Subscribing to a resource marks its row, and a change the server
-/// reports reads it again under the response already shown.
+/// Checks that subscribing to a resource marks its row.
+///
+/// A change the server reports reads it again under the response already shown.
 pub(crate) fn subscription_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Resources, "mock://counter");
@@ -336,8 +346,9 @@ pub(crate) fn subscription_flow() {
     });
 }
 
-/// The drawer sets the server's log level, and a server error it logs is
-/// shown, and filtered, as an error.
+/// Checks that the drawer sets the server's log level.
+///
+/// A server error it logs is shown, and filtered, as an error.
 pub(crate) fn log_level_flow() {
     use coco_mcp::state::LogFilter;
     let mut live = live(&["--schema", "v1"], None);
@@ -379,8 +390,9 @@ pub(crate) fn log_level_flow() {
     snap(&mut live.cx, live.handle, "39-log-level");
 }
 
-/// Prompt arguments and template variables are completed by the server as
-/// they are typed; a suggestion fills the input.
+/// Drives completion of prompt arguments and template variables.
+///
+/// The server completes them as they are typed; a suggestion fills the input.
 pub(crate) fn completion_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Prompts, "greet");
@@ -457,8 +469,10 @@ pub(crate) fn completion_flow() {
     });
 }
 
-/// A server that stops answering while its transport stays open is noticed
-/// by the keepalive and shown as failed, instead of reading as connected.
+/// Checks that a server that stops answering is shown as failed.
+///
+/// Its transport stays open. The keepalive notices, so it does not go on
+/// reading as connected.
 pub(crate) fn keepalive_flow() {
     let mut live = live(
         &["--schema", "v1", "--ignore-pings"],
@@ -474,9 +488,10 @@ pub(crate) fn keepalive_flow() {
     });
 }
 
-/// The Server view shows what the server said about itself and which lists
-/// came back; roots saved there are stored, announced to the server and
-/// offered when it asks.
+/// Drives the Server view.
+///
+/// It shows what the server said about itself and which lists came back. Roots
+/// saved there are stored, announced to the server and offered when it asks.
 pub(crate) fn server_view_flow() {
     let mut live = live(&["--schema", "v1", "--no-templates"], None);
     live.show(Mode::Server);
@@ -518,7 +533,7 @@ pub(crate) fn server_view_flow() {
     assert!(live.logged("roots/list"));
 }
 
-/// A request the server withdraws closes its dialog without an answer.
+/// Checks that a request the server withdraws closes its dialog unanswered.
 pub(crate) fn withdrawn_request_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call(
@@ -535,9 +550,11 @@ pub(crate) fn withdrawn_request_flow() {
     assert_eq!(live.text(), "withdrawn");
 }
 
-/// A server that turns a connect away for want of authorization is shown as
-/// its settings, where credentials are set; one with OAuth also offers
-/// Authorize, which runs the browser flow again, stored credentials dropped.
+/// Drives a server that turns a connect away for want of authorization.
+///
+/// It is shown as its settings, where credentials are set. One with OAuth also
+/// offers Authorize, which runs the browser flow again, stored credentials
+/// dropped.
 pub(crate) fn authorize_flow() {
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let server = futures::executor::block_on(bridge.run(async move {

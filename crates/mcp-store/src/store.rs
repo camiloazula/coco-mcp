@@ -17,15 +17,18 @@ use crate::records::{
 };
 use crate::{Error, Result};
 
-/// Make `path` readable and writable by its owner alone. Best effort: a
-/// filesystem that has no modes, or refuses, leaves the default.
+/// Makes `path` readable and writable by its owner alone.
+///
+/// Best effort: a filesystem that has no modes, or refuses, leaves the default.
 #[cfg(unix)]
 fn owner_only(path: &Path) {
     use std::os::unix::fs::PermissionsExt;
     let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
 }
 
-/// Windows has no mode bits; the profile directory is the user's own.
+/// Does nothing: Windows has no mode bits.
+///
+/// The profile directory is the user's own.
 #[cfg(not(unix))]
 fn owner_only(_path: &Path) {}
 
@@ -63,7 +66,7 @@ pub struct NewServer<'a> {
 }
 
 impl Store {
-    /// Open (creating if needed) the database at `path` and migrate it.
+    /// Opens (creating if needed) the database at `path` and migrates it.
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -76,12 +79,12 @@ impl Store {
         Self::init(conn)
     }
 
-    /// A private in-memory database (tests, `coco` without `--db`).
+    /// Returns a private in-memory database (tests, `coco` without `--db`).
     pub fn open_in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?)
     }
 
-    /// `coco.db` in the platform's data directory for
+    /// Returns `coco.db` in the platform's data directory for
     /// `coco-mcp`.
     pub fn default_path() -> Option<PathBuf> {
         directories::ProjectDirs::from("", "", "coco-mcp")
@@ -103,7 +106,7 @@ impl Store {
 
     // ------------------------------------------------------------------ servers
 
-    /// Reject specs that would persist a secret in plain text.
+    /// Rejects specs that would persist a secret in plain text.
     fn check_spec(spec: &ServerSpec) -> Result<()> {
         if let ServerSpec::Http { headers, .. } = spec {
             for key in headers.keys() {
@@ -132,7 +135,7 @@ impl Store {
         Ok(())
     }
 
-    /// Save a new server, connected with the handshake
+    /// Saves a new server, connected with the handshake
     /// ([`ProtocolMode::Legacy`]). `name` must be unique.
     pub fn add_server(
         &self,
@@ -143,7 +146,7 @@ impl Store {
         self.add_server_with(name, spec, policy, ProtocolMode::Legacy)
     }
 
-    /// [`Self::add_server`], connected in `protocol`.
+    /// Saves a server as [`Self::add_server`] does, connected in `protocol`.
     pub fn add_server_with(
         &self,
         name: &str,
@@ -167,9 +170,11 @@ impl Store {
             .ok_or_else(|| Error::NotFound(format!("server {id}")))
     }
 
-    /// Save several servers in one transaction: all of them or, when one
-    /// is refused or fails, none. Names must be unique, among themselves as
-    /// well as against the servers already saved.
+    /// Saves several servers in one transaction.
+    ///
+    /// All of them are saved or, when one is refused or fails, none. Names must
+    /// be unique, among themselves as well as against the servers already
+    /// saved.
     pub fn add_servers(&self, servers: &[NewServer<'_>]) -> Result<Vec<ServerRecord>> {
         for server in servers {
             Self::check_spec(server.spec)?;
@@ -200,7 +205,7 @@ impl Store {
             .collect()
     }
 
-    /// Update name, spec, policy and protocol of an existing server.
+    /// Updates name, spec, policy and protocol of an existing server.
     pub fn update_server(&self, record: &ServerRecord) -> Result<()> {
         Self::check_spec(&record.spec)?;
         let changed = self.conn()?.execute(
@@ -219,7 +224,7 @@ impl Store {
         Ok(())
     }
 
-    /// Fetch a server by id.
+    /// Fetches a server by id.
     pub fn get_server(&self, id: &str) -> Result<Option<ServerRecord>> {
         self.conn()?
             .query_row(
@@ -231,7 +236,7 @@ impl Store {
             .transpose()
     }
 
-    /// Fetch a server by its unique name.
+    /// Fetches a server by its unique name.
     pub fn find_server_by_name(&self, name: &str) -> Result<Option<ServerRecord>> {
         self.conn()?
             .query_row(
@@ -243,7 +248,7 @@ impl Store {
             .transpose()
     }
 
-    /// Fetch the server named `name`, creating it when missing.
+    /// Fetches the server named `name`, creating it when missing.
     pub fn get_or_add_server(&self, name: &str, spec: &ServerSpec) -> Result<ServerRecord> {
         match self.find_server_by_name(name)? {
             Some(existing) => Ok(existing),
@@ -251,7 +256,7 @@ impl Store {
         }
     }
 
-    /// All servers, by name.
+    /// Returns all servers, by name.
     pub fn list_servers(&self) -> Result<Vec<ServerRecord>> {
         let conn = self.conn()?;
         let mut stmt =
@@ -260,7 +265,7 @@ impl Store {
         rows.map(|row| row?).collect()
     }
 
-    /// Delete a server and, by cascade, its snapshots and calls.
+    /// Deletes a server and, by cascade, its snapshots and calls.
     pub fn delete_server(&self, id: &str) -> Result<bool> {
         Ok(self
             .conn()?
@@ -270,11 +275,13 @@ impl Store {
 
     // ---------------------------------------------------------------- snapshots
 
-    /// Store a snapshot for `server_id`. A snapshot with a list that failed
-    /// ([`Snapshot::list_failures`]) is not stored and gives `Ok(None)`: it
-    /// would become the baseline later snapshots and `saved:` diffs are
-    /// measured against, with that list unread. The rule lives here so the
-    /// app and `coco --db` cannot keep different baselines in one database.
+    /// Stores a snapshot for `server_id`.
+    ///
+    /// A snapshot with a list that failed ([`Snapshot::list_failures`]) is not
+    /// stored and gives `Ok(None)`. It would become the baseline later
+    /// snapshots and `saved:` diffs are measured against, with that list
+    /// unread. The rule lives here so the app and `coco --db` cannot keep
+    /// different baselines in one database.
     pub fn add_snapshot(
         &self,
         server_id: &str,
@@ -307,7 +314,7 @@ impl Store {
         }))
     }
 
-    /// The most recent snapshot of `server_id`.
+    /// Returns the most recent snapshot of `server_id`.
     pub fn latest_snapshot(&self, server_id: &str) -> Result<Option<SnapshotRecord>> {
         self.conn()?
             .query_row(
@@ -319,7 +326,7 @@ impl Store {
             .transpose()
     }
 
-    /// Fetch a snapshot by id.
+    /// Fetches a snapshot by id.
     pub fn get_snapshot(&self, id: &str) -> Result<Option<SnapshotRecord>> {
         self.conn()?
             .query_row(
@@ -331,7 +338,7 @@ impl Store {
             .transpose()
     }
 
-    /// Snapshot summaries of `server_id`, newest first.
+    /// Returns the snapshot summaries of `server_id`, newest first.
     pub fn list_snapshots(&self, server_id: &str, limit: usize) -> Result<Vec<SnapshotSummary>> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
@@ -359,7 +366,7 @@ impl Store {
 
     // -------------------------------------------------------------------- calls
 
-    /// Append a call to the history.
+    /// Appends a call to the history.
     pub fn record_call(&self, call: NewCall) -> Result<CallRecord> {
         let id = new_id();
         let at = now();
@@ -398,11 +405,12 @@ impl Store {
         })
     }
 
-    /// Calls, newest first, optionally restricted to one server.
+    /// Returns calls, newest first, optionally restricted to one server.
     ///
-    /// Ordered by the time `at` names, not its text: RFC 3339 drops trailing
-    /// zeros from the fraction, so `…05.1Z` would sort after `…05.12Z`.
-    /// Calls within the same millisecond fall back to their time-ordered ids.
+    /// They are ordered by the time `at` names, not its text: RFC 3339 drops
+    /// trailing zeros from the fraction, so `…05.1Z` would sort after
+    /// `…05.12Z`. Calls within the same millisecond fall back to their
+    /// time-ordered ids.
     pub fn list_calls(&self, server_id: Option<&str>, limit: usize) -> Result<Vec<CallRecord>> {
         let conn = self.conn()?;
         let sql = match server_id {
@@ -418,7 +426,7 @@ impl Store {
         rows.map(|row| row?).collect()
     }
 
-    /// Fetch one call.
+    /// Fetches one call.
     pub fn get_call(&self, id: &str) -> Result<Option<CallRecord>> {
         self.conn()?
             .query_row(
@@ -430,9 +438,11 @@ impl Store {
             .transpose()
     }
 
-    /// Keep the newest `keep` calls agents made through the gateway to
-    /// `server_id`, and delete the older ones. A call made in Coco is never
-    /// touched. Returns how many rows were removed.
+    /// Keeps the newest `keep` calls agents made through the gateway to
+    /// `server_id`.
+    ///
+    /// The older ones are deleted. A call made in Coco is never touched.
+    /// Returns how many rows were removed.
     pub fn prune_agent_calls(&self, server_id: &str, keep: usize) -> Result<usize> {
         Ok(self.conn()?.execute(
             "DELETE FROM calls WHERE server_id = ?1 AND agent IS NOT NULL AND id NOT IN (
@@ -442,7 +452,9 @@ impl Store {
         )?)
     }
 
-    /// Delete one recorded call. Returns whether a row was removed.
+    /// Deletes one recorded call.
+    ///
+    /// Returns whether a row was removed.
     pub fn delete_call(&self, id: &str) -> Result<bool> {
         let removed = self
             .conn()?
@@ -450,7 +462,9 @@ impl Store {
         Ok(removed > 0)
     }
 
-    /// Delete history, optionally for one server. Returns rows removed.
+    /// Deletes history, optionally for one server.
+    ///
+    /// Returns rows removed.
     pub fn clear_calls(&self, server_id: Option<&str>) -> Result<usize> {
         let conn = self.conn()?;
         Ok(match server_id {
@@ -461,7 +475,7 @@ impl Store {
 
     // ----------------------------------------------------------------- settings
 
-    /// Read a typed setting.
+    /// Reads a typed setting.
     pub fn get_setting<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         let raw: Option<String> = self
             .conn()?
@@ -475,7 +489,7 @@ impl Store {
             .transpose()
     }
 
-    /// Write a typed setting (upsert).
+    /// Writes a typed setting (upsert).
     pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
         self.conn()?.execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -484,7 +498,9 @@ impl Store {
         Ok(())
     }
 
-    /// Remove a setting. Returns whether it existed.
+    /// Removes a setting.
+    ///
+    /// Returns whether it existed.
     pub fn delete_setting(&self, key: &str) -> Result<bool> {
         Ok(self
             .conn()?

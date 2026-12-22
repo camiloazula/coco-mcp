@@ -1,8 +1,8 @@
 //! Addressing and rendering one node of a JSON tree.
 //!
-//! The tree views identify a node by the steps taken from the root rather
-//! than by a printed path, because a key may itself contain `.` or `[`; a
-//! path string is produced only when someone asks to copy one.
+//! The tree views identify a node by the steps taken from the root rather than
+//! by a printed path, because a key may itself contain `.` or `[`. A path
+//! string is produced only when someone asks to copy one.
 
 use std::fmt::Write as _;
 
@@ -17,7 +17,7 @@ pub enum Segment {
     Index(usize),
 }
 
-/// Follow `path` from `root`.
+/// Follows `path` from `root`.
 pub fn resolve<'a>(root: &'a Value, path: &[Segment]) -> Option<&'a Value> {
     let mut current = root;
     for segment in path {
@@ -29,7 +29,9 @@ pub fn resolve<'a>(root: &'a Value, path: &[Segment]) -> Option<&'a Value> {
     Some(current)
 }
 
-/// `path` in the JSONPath-ish form the trees display: `$.tools[0].name`.
+/// Returns `path` in the JSONPath-ish form the trees display:
+/// `$.tools[0].name`.
+///
 /// A key that is not a bare identifier is bracketed and quoted.
 pub fn path_string(path: &[Segment]) -> String {
     let mut out = String::from("$");
@@ -60,22 +62,25 @@ fn is_identifier(key: &str) -> bool {
             .all(|character| character.is_alphanumeric() || character == '_' || character == '-')
 }
 
-/// Indented JSON, the shape a person reads.
+/// Returns indented JSON, the shape a person reads.
 pub fn pretty(value: &Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
 }
 
-/// Bytes `value` takes as compact JSON, the length `to_string` would have,
-/// counted without building the string.
+/// Returns the bytes `value` takes as compact JSON.
 ///
-/// A debugger measures a result before deciding whether to draw it, so the
-/// measurement must not cost what drawing would.
+/// It is the length `to_string` would have, counted without building the
+/// string. A debugger measures a result before deciding whether to draw it, so
+/// the measurement must not cost what drawing would.
 pub fn json_size(value: &Value) -> usize {
     json_head(value, 0).1
 }
 
-/// The first `limit` bytes of `value` as compact JSON, cut back to a
-/// character boundary, and the bytes the whole of it takes.
+/// Returns the first `limit` bytes of `value` as compact JSON, and its full
+/// size.
+///
+/// The text is cut back to a character boundary. The size is the bytes the
+/// whole of it takes.
 ///
 /// One serialization answers both how large a payload is and what to keep of
 /// it, so a log can bound what it holds without printing a message twice.
@@ -115,12 +120,12 @@ impl std::io::Write for Head {
     }
 }
 
-/// What copying a node should put on the clipboard.
+/// Returns what copying a node should put on the clipboard.
 ///
-/// A string copies as its text. Quoting it would mean deleting two
-/// characters every time someone lifts an error message, a URI or a base64
-/// blob out of a response, which is most of what copying from a debugger
-/// is for. Everything else copies as indented JSON.
+/// A string copies as its text. Quoting it would mean deleting two characters
+/// every time someone lifts an error message, a URI or a base64 blob out of a
+/// response. Most of what is copied from a debugger is such a string.
+/// Everything else copies as indented JSON.
 pub fn copy_text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),

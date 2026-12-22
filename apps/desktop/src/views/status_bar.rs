@@ -1,6 +1,7 @@
-//! The 24px line under everything: what the selected server is doing, whether
-//! changes are being saved, a newer release, and the way into the command
-//! palette.
+//! The 24px line under everything.
+//!
+//! It shows what the selected server is doing, whether changes are being saved,
+//! a newer release, and the way into the command palette.
 
 use gpui_kit::component::h_flex;
 use gpui_kit::{
@@ -11,7 +12,7 @@ use gpui_kit::{
 use crate::theme::tokens;
 use crate::views::{Workspace, kbd};
 
-/// Render the status bar.
+/// Renders the status bar.
 pub(crate) fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
     let theme = *tokens(cx);
     // A confirmation takes the line for a few seconds: the status bar is
@@ -93,7 +94,7 @@ const SHOW_FOLDER: &str = if cfg!(target_os = "macos") {
     "Show folder"
 };
 
-/// "Open" and "Show in Finder" after a note that files were written.
+/// Returns "Open" and "Show in Finder", after a note that files were written.
 fn written_links(cx: &mut Context<Workspace>) -> Vec<AnyElement> {
     let theme = *tokens(cx);
     let Some((folder, page)) = crate::clip::written(cx) else {

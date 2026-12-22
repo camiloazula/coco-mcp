@@ -60,11 +60,15 @@ pub struct Workspace {
     pub decoded: Decoded,
     /// Where the separator between input and response sits, per selection.
     pub(crate) splits: Splits,
-    /// The diff-banner row whose before/after values are open, identified by
-    /// the change itself so it cannot follow an index onto another server.
+    /// The diff-banner row whose before/after values are open.
+    ///
+    /// It is identified by the change itself, so it cannot follow an index onto
+    /// another server.
     pub expanded_change: Option<String>,
-    /// The Server view's roots editor: the server it edits, whether its
-    /// stored roots were read when it was filled, and the field.
+    /// The Server view's roots editor.
+    ///
+    /// It holds the server it edits, whether its stored roots were read when it
+    /// was filled, and the field.
     pub roots_editor: Option<(String, bool, Entity<TextareaState>)>,
     _subscriptions: Vec<Subscription>,
 }
@@ -78,7 +82,7 @@ impl std::fmt::Debug for Workspace {
 }
 
 impl Workspace {
-    /// Build the root view over `state`.
+    /// Builds the root view over `state`.
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (filter, filter_typed) = ListFilter::new(window, cx);
         let (log_drawer, [level_chosen, log_typed]) = LogDrawer::new(window, cx);
@@ -115,7 +119,7 @@ impl Workspace {
         workspace
     }
 
-    /// Keep the theme, the menus and the form in step with the model.
+    /// Keeps the theme, the menus and the form in step with the model.
     fn sync_after_change(&mut self, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
         let dark = state.preferences.dark;
@@ -132,14 +136,14 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Drop what the window kept for rows, a server or calls that are gone.
+    /// Drops what the window kept for rows, a server or calls that are gone.
     fn forget(&mut self, gone: &Gone) {
         self.tree_folds.forget(gone);
         self.splits.forget(gone);
         self.log_drawer.hits.forget(gone);
     }
 
-    /// Show the add-server form; render creates and focuses it.
+    /// Shows the add-server form; render creates and focuses it.
     pub fn open_add_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_settings(window, cx);
         self.state.update(cx, AppState::show_add_server);
@@ -159,7 +163,7 @@ impl Workspace {
         self.perform_call(window, cx);
     }
 
-    /// Switch the tool form between `Form` and `Raw`.
+    /// Switches the tool form between `Form` and `Raw`.
     pub fn set_raw(&mut self, raw: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.selection.schema_tab = false;
         if let Some(form) = &self.selection.form {
@@ -168,14 +172,14 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Show a resource's, template's or prompt's detail again instead of its
+    /// Shows a resource's, template's or prompt's detail again instead of its
     /// declaration.
     pub fn set_detail_tab(&mut self, cx: &mut Context<Self>) {
         self.selection.schema_tab = false;
         cx.notify();
     }
 
-    /// Show the tool's declared schemas instead of the argument editor.
+    /// Shows the tool's declared schemas instead of the argument editor.
     pub fn set_schema_tab(&mut self, cx: &mut Context<Self>) {
         self.selection.schema_tab = true;
         cx.notify();

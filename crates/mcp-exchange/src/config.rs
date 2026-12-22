@@ -11,19 +11,20 @@ use serde_json::{Map, Value, json};
 pub struct ClientConfig {
     /// The `mcpServers` object.
     pub value: Value,
-    /// Credentials that were left out, one line each, for the person pasting
-    /// the config to act on.
+    /// Credentials that were left out, one line each.
+    ///
+    /// The person pasting the config acts on them.
     pub notes: Vec<String>,
 }
 
 impl ClientConfig {
-    /// The configuration as indented JSON.
+    /// Returns the configuration as indented JSON.
     pub fn text(&self) -> String {
         crate::pretty(&self.value)
     }
 }
 
-/// Turn saved servers into the `mcpServers` block MCP clients read.
+/// Turns saved servers into the `mcpServers` block MCP clients read.
 ///
 /// A bearer token becomes `Bearer <token>` and never leaves the keyring: this
 /// output is meant to be committed to a repository or pasted into a chat.
@@ -85,11 +86,12 @@ pub fn client_config(servers: &[ServerRecord]) -> ClientConfig {
 /// The placeholder an exported gateway entry carries for the access token.
 pub const GATEWAY_TOKEN_PLACEHOLDER: &str = "<gateway token>";
 
-/// The `mcpServers` block that points an agent at the gateway: one entry per
-/// path, named by its namespace, each with the `Authorization` header the
-/// gateway wants. The access token is a credential and, like a server's
-/// bearer token, is never written: the entry carries a placeholder and a
-/// note says where the real one is copied from.
+/// Returns the `mcpServers` block that points an agent at the gateway.
+///
+/// It has one entry per path, named by its namespace, each with the
+/// `Authorization` header the gateway wants. The access token is a credential
+/// and, like a server's bearer token, is never written. The entry carries a
+/// placeholder, and a note says where the real one is copied from.
 pub fn gateway_config(entries: &[(String, String)]) -> ClientConfig {
     let mut map = Map::new();
     for (namespace, url) in entries {
@@ -121,9 +123,10 @@ pub struct ImportedServer {
     pub name: String,
     /// How to connect.
     pub spec: ServerSpec,
-    /// A bearer token the file carried, to be put in the keyring. `None`
-    /// when the file had a placeholder instead, which is what this crate's
-    /// own export writes.
+    /// A bearer token the file carried, to be put in the keyring.
+    ///
+    /// `None` when the file had a placeholder instead, which is what this
+    /// crate's own export writes.
     pub token: Option<String>,
 }
 
@@ -132,8 +135,10 @@ pub struct ImportedServer {
 pub struct ImportedConfig {
     /// Servers in file order.
     pub servers: Vec<ImportedServer>,
-    /// Entries that could not be read: the name, and why. Kept apart from
-    /// `notes` so a caller can count them without reading English.
+    /// Entries that could not be read: the name, and why.
+    ///
+    /// Kept apart from `notes` so a caller can count them without reading
+    /// English.
     pub skipped: Vec<(String, EntryError)>,
     /// Advisory lines about servers that were read.
     pub notes: Vec<String>,
@@ -164,7 +169,7 @@ pub enum EntryError {
     NoCommandOrUrl,
 }
 
-/// Read an `mcpServers` block.
+/// Reads an `mcpServers` block.
 ///
 /// The protocol specifies the wire format, not the config file, so this is a
 /// convention rather than a standard. Accepts what clients write in
@@ -257,7 +262,7 @@ fn read_entry(name: &str, entry: &Value) -> Result<(ImportedServer, Option<Strin
     ))
 }
 
-/// Split an `Authorization` header into an auth mode and a real token.
+/// Splits an `Authorization` header into an auth mode and a real token.
 fn bearer(name: &str, header: &str, note: &mut Option<String>) -> (AuthRef, Option<String>) {
     let value = header.trim_start_matches("Bearer").trim();
     let auth = AuthRef::Bearer {

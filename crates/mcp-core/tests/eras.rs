@@ -1,6 +1,7 @@
-//! Connecting in each protocol era against the in-process mock server, and
-//! what works differently once connected: input requests, subscriptions,
-//! the log level, roots.
+//! Connecting in each protocol era against the in-process mock server.
+//!
+//! What works differently once connected is proven too: input requests,
+//! subscriptions, the log level, roots.
 
 #![expect(
     clippy::unwrap_used,
@@ -39,7 +40,7 @@ fn options(protocol: ProtocolMode) -> SessionOptions {
     }
 }
 
-/// Connect to a mock with `faults`, over as many transports as the connect
+/// Connects to a mock with `faults`, over as many transports as the connect
 /// asks for.
 async fn connect(protocol: ProtocolMode, faults: Faults) -> mcp_core::Result<Session> {
     Session::connect_with_transports(
@@ -50,7 +51,7 @@ async fn connect(protocol: ProtocolMode, faults: Faults) -> mcp_core::Result<Ses
     .await
 }
 
-/// Connect to a healthy mock, reporting to `sink`.
+/// Connects to a healthy mock, reporting to `sink`.
 async fn connect_with(protocol: ProtocolMode, sink: EventSink) -> Session {
     let options = SessionOptions {
         protocol,
@@ -62,7 +63,7 @@ async fn connect_with(protocol: ProtocolMode, sink: EventSink) -> Session {
         .unwrap()
 }
 
-/// Answer every request the session asks a person about with `answer`.
+/// Answers every request the session asks a person about with `answer`.
 fn answering(sink: &EventSink, answer: fn(&ServerRequestKind) -> ServerResponse) {
     let mut events = sink.subscribe();
     tokio::spawn(async move {
@@ -81,7 +82,7 @@ fn answering(sink: &EventSink, answer: fn(&ServerRequestKind) -> ServerResponse)
     });
 }
 
-/// Wait for an event `wanted` accepts.
+/// Waits for an event `wanted` accepts.
 async fn wait_for(events: &mut broadcast::Receiver<Event>, wanted: impl Fn(&EventKind) -> bool) {
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {

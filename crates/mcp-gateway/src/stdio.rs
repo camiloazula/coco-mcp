@@ -61,8 +61,10 @@ impl Connector for StdioConnector {
     }
 }
 
-/// A server spoken to over a pair of byte streams: a process's pipes, or,
-/// in a test, the two ends of a duplex. `child` is stopped with the session.
+/// Returns a server spoken to over a pair of byte streams.
+///
+/// They are a process's pipes, or, in a test, the two ends of a duplex. `child`
+/// is stopped with the session.
 pub fn stdio_over_streams<R, W>(
     reader: R,
     writer: W,
@@ -133,7 +135,7 @@ impl Upstream for Process {
     }
 }
 
-/// The messages a server writes, one to a line, until it stops.
+/// Sends on the messages a server writes, one to a line, until it stops.
 async fn read_messages<R: AsyncRead + Unpin>(reader: R, tx: mpsc::Sender<Value>) {
     let mut lines = FramedRead::new(reader, LinesCodec::new_with_max_length(MAX_MESSAGE));
     while let Some(line) = lines.next().await {
@@ -162,7 +164,7 @@ async fn read_messages<R: AsyncRead + Unpin>(reader: R, tx: mpsc::Sender<Value>)
     }
 }
 
-/// A process's stderr, a line at a time, to `sink`.
+/// Hands a process's stderr to `sink`, a line at a time.
 async fn forward_stderr(pipe: tokio::process::ChildStderr, sink: StderrSink) {
     let mut lines = FramedRead::new(pipe, LinesCodec::new_with_max_length(STDERR_LINE));
     while let Some(line) = lines.next().await {

@@ -36,8 +36,10 @@ impl Authorizer for KeyringBearer {
     }
 }
 
-/// A server's OAuth login as the app stored it. The gateway never signs
-/// anyone in: without stored credentials it says to do that in the app.
+/// A server's OAuth login as the app stored it.
+///
+/// The gateway never signs anyone in: without stored credentials it says to do
+/// that in the app.
 struct StoredOAuth(mcp_auth::StoredToken);
 
 #[async_trait]
@@ -58,7 +60,7 @@ fn failed(reason: impl std::fmt::Display) -> UpstreamError {
     UpstreamError::Failed(reason.to_string())
 }
 
-/// How to open `record` for an agent, with the credentials it is called with.
+/// Returns how to open `record` for an agent, with the credentials it is called with.
 pub(super) fn connector(
     record: &ServerRecord,
     secrets: &Arc<dyn SecretStore>,
@@ -106,7 +108,7 @@ pub(super) fn connector(
     }
 }
 
-/// The access token: the one in the keyring, or a new one kept there.
+/// Returns the access token: the one in the keyring, or a new one kept there.
 pub(super) fn token_from(secrets: &Arc<dyn SecretStore>) -> Result<String, SecretError> {
     if let Some(token) = secrets.get(TOKEN_KEY)? {
         return Ok(token);

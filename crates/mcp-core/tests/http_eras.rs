@@ -1,6 +1,8 @@
 //! Both protocol eras over streamable HTTP, against the mock server's HTTP
-//! mode: a 2026-07-28 request is served without a session, so what works
-//! over a duplex is proven again here.
+//! mode.
+//!
+//! A 2026-07-28 request is served without a session, so what works over a
+//! duplex is proven again here.
 
 #![expect(
     clippy::unwrap_used,

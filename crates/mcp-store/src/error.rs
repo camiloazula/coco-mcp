@@ -30,10 +30,11 @@ pub enum Error {
 }
 
 impl Error {
-    /// Whether the store turned a write down for what it holds rather than
-    /// failing to make it: a spec with a secret in it, or a value a unique
-    /// column already has, such as a server name that is taken. The same
-    /// write is refused again; nothing was lost.
+    /// Whether the store turned a write down for what it holds.
+    ///
+    /// It did not fail to make it. The write holds a spec with a secret in it,
+    /// or a value a unique column already has, such as a server name that is
+    /// taken. The same write is refused again; nothing was lost.
     pub fn is_refusal(&self) -> bool {
         match self {
             Self::SecretInSpec(_) => true,

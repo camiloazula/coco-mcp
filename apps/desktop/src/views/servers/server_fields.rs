@@ -1,6 +1,8 @@
-//! The server form's text and the values it stands for: the command line,
-//! the working directory, and `KEY=value` lines for environment and headers.
-//! Plain functions, so the form's round trip is tested without a window.
+//! The server form's text and the values it stands for.
+//!
+//! They are the command line, the working directory, and `KEY=value` lines for
+//! environment and headers. Plain functions, so the form's round trip is tested
+//! without a window.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -48,8 +50,10 @@ pub(super) struct KeptText<T> {
 }
 
 impl<T: Clone> KeptText<T> {
-    /// `value`, shown in its field as `text` (read back from the input, so
-    /// any rewrite the input made is part of it).
+    /// Returns `value`, shown in its field as `text`.
+    ///
+    /// `text` is read back from the input, so any rewrite the input made is
+    /// part of it.
     pub(super) fn new(text: impl Into<String>, value: T) -> Self {
         Self {
             text: text.into(),
@@ -58,8 +62,9 @@ impl<T: Clone> KeptText<T> {
     }
 }
 
-/// The kept value while `current` is still the prefilled text, otherwise
-/// what `parse` makes of `current`.
+/// Returns the kept value while `current` is still the prefilled text.
+///
+/// Otherwise it returns what `parse` makes of `current`.
 pub(super) fn resolve<T: Clone>(
     kept: Option<&KeptText<T>>,
     current: &str,
@@ -71,23 +76,26 @@ pub(super) fn resolve<T: Clone>(
     }
 }
 
-/// The program and its arguments from a typed command line, split the way a
-/// POSIX shell would split it.
+/// Returns the program and its arguments from a typed command line.
+///
+/// It is split the way a POSIX shell would split it.
 pub(super) fn parse_command(text: &str) -> Result<(String, Vec<String>), FieldError> {
     let mut words = mcp_exchange::split_command_line(text)?.into_iter();
     let command = words.next().ok_or(FieldError::NoCommand)?;
     Ok((command, words.collect()))
 }
 
-/// A typed working directory; empty means the app's own.
+/// Returns a typed working directory; empty means the app's own.
 pub(super) fn parse_cwd(text: &str) -> Option<PathBuf> {
     let text = text.trim();
     (!text.is_empty()).then(|| PathBuf::from(text))
 }
 
-/// One `KEY<sep> value` line per entry, as a stored map is shown. Parsed
-/// back by [`parse_pairs`] only while no value holds a line break or
-/// surrounding spaces, so an untouched field keeps its map through [`KeptText`].
+/// Returns one `KEY<sep> value` line per entry, as a stored map is shown.
+///
+/// Parsed back by [`parse_pairs`] only while no value holds a line break or
+/// surrounding spaces, so an untouched field keeps its map through
+/// [`KeptText`].
 pub(super) fn join_pairs(map: &BTreeMap<String, String>, sep: char) -> String {
     map.iter()
         .map(|(key, value)| match sep {
@@ -98,10 +106,12 @@ pub(super) fn join_pairs(map: &BTreeMap<String, String>, sep: char) -> String {
         .join("\n")
 }
 
-/// Typed `KEY<sep>value` lines: the text is split by line and at each line's
-/// first separator, blank lines are skipped, keys and values trimmed. A value
-/// with a line break or surrounding spaces cannot be typed; a stored one
-/// survives only through [`KeptText`].
+/// Returns the pairs of typed `KEY<sep>value` lines.
+///
+/// The text is split by line and at each line's first separator. Blank lines
+/// are skipped, and keys and values trimmed. A value with a line break or
+/// surrounding spaces cannot be typed; a stored one survives only through
+/// [`KeptText`].
 pub(super) fn parse_pairs(text: &str, sep: char) -> Result<BTreeMap<String, String>, FieldError> {
     let mut map = BTreeMap::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {

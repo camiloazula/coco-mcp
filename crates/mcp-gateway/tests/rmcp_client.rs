@@ -1,7 +1,9 @@
-//! rmcp's streamable HTTP client reaches the gateway: what an agent built on
-//! it does, with the token alone in `auth_header` (rmcp adds `Bearer `
-//! itself), at the root and on a server's path, and what it gets without
-//! the token or with the prefix given twice.
+//! rmcp's streamable HTTP client reaches the gateway, as an agent built on it
+//! does.
+//!
+//! The token is alone in `auth_header`, because rmcp adds `Bearer ` itself. It
+//! is tried at the root and on a server's path, without the token, and with the
+//! prefix given twice.
 
 #![expect(clippy::unwrap_used, reason = "a test fails loudly")]
 
@@ -40,8 +42,9 @@ async fn gateway() -> Gateway {
         .unwrap()
 }
 
-/// What an agent does: initialize, list every tool, end the session. The
-/// error is the text of whichever step failed.
+/// Returns what an agent does: initialize, list every tool, end the session.
+///
+/// The error is the text of whichever step failed.
 async fn tool_names(url: &str, auth_header: Option<&str>) -> Result<Vec<String>, String> {
     let mut config = StreamableHttpClientTransportConfig::with_uri(url.to_owned());
     if let Some(token) = auth_header {
@@ -131,8 +134,10 @@ async fn without_the_token_it_is_turned_away() {
     gateway.stop().await;
 }
 
-/// `auth_header` takes the bare token and adds `Bearer ` itself, so passing
-/// it with the prefix sends `Bearer Bearer …`: what an agent got wrong.
+/// Checks a token passed with its prefix, which an agent got wrong.
+///
+/// `auth_header` takes the bare token and adds `Bearer ` itself, so the prefix
+/// makes it send `Bearer Bearer …`.
 #[tokio::test]
 async fn the_prefix_given_twice_is_turned_away_too() {
     let gateway = gateway().await;

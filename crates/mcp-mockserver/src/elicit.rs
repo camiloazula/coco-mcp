@@ -24,7 +24,7 @@ pub(crate) fn text_result(text: impl Into<String>) -> CallToolResponse {
     CallToolResult::success(vec![ContentBlock::text(text.into())]).into()
 }
 
-/// A result asking for `request` under `key`, carrying `state`.
+/// Returns a result asking for `request` under `key`, carrying `state`.
 pub(crate) fn asking(
     key: &str,
     request: serde_json::Value,
@@ -39,7 +39,7 @@ pub(crate) fn asking(
     }
 }
 
-/// What `elicit` returns to a legacy client, asked with `elicitation/create`.
+/// Returns what `elicit` returns to a legacy client, asked with `elicitation/create`.
 pub(crate) async fn elicit_over(peer: &Peer<RoleServer>, args: ElicitArgs) -> String {
     let timeout = args.timeout_ms.map(std::time::Duration::from_millis);
     if let Some(url) = args.url {
@@ -78,9 +78,10 @@ pub(crate) async fn elicit_over(peer: &Peer<RoleServer>, args: ElicitArgs) -> St
     }
 }
 
-/// What `elicit` returns to a 2026-07-28 client: the input request, until it
-/// has been answered `repeat` times, counted in `requestState`; then the
-/// answer, in the words the legacy path uses.
+/// Returns what `elicit` returns to a 2026-07-28 client.
+///
+/// It is the input request, until it has been answered `repeat` times, counted
+/// in `requestState`. Then it is the answer, in the words the legacy path uses.
 pub(crate) fn elicit_in_rounds(
     responses: Option<rmcp::model::InputResponses>,
     state: Option<String>,
@@ -123,7 +124,7 @@ pub(crate) fn elicit_in_rounds(
     )
 }
 
-/// An elicitation answer in the words the legacy path returns.
+/// Returns an elicitation answer in the words the legacy path returns.
 fn elicitation_outcome(answer: &serde_json::Value, url: bool) -> String {
     match answer.get("action").and_then(serde_json::Value::as_str) {
         Some("accept") if url => "accepted".into(),

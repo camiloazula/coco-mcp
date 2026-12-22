@@ -122,9 +122,10 @@ fn snapshot_warns_about_a_list_that_failed() {
     assert!(out.status.success(), "{}", stderr(&out));
 }
 
-/// A snapshot missing a list is printed but not stored with `--db`, the rule
-/// the app follows too, so it never becomes the baseline a `saved:` diff is
-/// measured against.
+/// Checks that a snapshot missing a list is printed but not stored with `--db`.
+///
+/// The app follows the same rule, so such a snapshot never becomes the baseline
+/// a `saved:` diff is measured against.
 #[test]
 fn a_snapshot_missing_a_list_is_not_stored() {
     let db = temp_path("partial.db");

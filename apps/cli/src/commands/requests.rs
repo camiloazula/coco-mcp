@@ -27,7 +27,7 @@ struct Answer {
     is_tool_error: bool,
 }
 
-/// Calls a tool and prints its result.
+/// Runs a tool and prints its result.
 pub(super) async fn call(
     ctx: &Ctx,
     source: &SourceArgs,

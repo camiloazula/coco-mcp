@@ -1,6 +1,7 @@
-//! The docs of the mock server, the same server every other crate's tests
-//! talk to: every tool, resource, template and prompt it offers is on the
-//! page, at its anchor, and the spec is the snapshot.
+//! The docs of the mock server, which every other crate's tests talk to too.
+//!
+//! Every tool, resource, template and prompt it offers is on the page, at its
+//! anchor, and the spec is the snapshot.
 
 #![expect(clippy::unwrap_used, reason = "a test fails loudly")]
 
@@ -59,8 +60,9 @@ async fn every_item_has_its_anchor() {
     );
 }
 
-/// Every link within the page lands on an element, every id is used once,
-/// and no rustdoc link is left in brackets.
+/// Checks that every link within the page lands on an element.
+///
+/// Every id is used once, and no rustdoc link is left in brackets.
 #[tokio::test]
 async fn every_link_lands() {
     let snap = snapshot().await;

@@ -1,5 +1,7 @@
-//! The drawer's text filter: its field in the header, and where a row drawn
-//! under it matched, so the row shows why it is there.
+//! The drawer's text filter: its field in the header.
+//!
+//! It also finds where a row drawn under it matched, so the row shows why it is
+//! there.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -40,7 +42,7 @@ pub(super) fn search_field(
 }
 
 impl Workspace {
-    /// Put the keyboard in the filter's field, showing the drawer first when
+    /// Puts the keyboard in the filter's field, showing the drawer first when
     /// it is hidden.
     pub(crate) fn on_filter_log(
         &mut self,
@@ -63,15 +65,18 @@ impl Workspace {
     }
 }
 
-/// The narrowest window whose header holds the field at its narrowest and
-/// the deprecation note of the level beside it, with the longest count.
+/// The narrowest window whose header holds the field and the level's note.
+///
+/// The field is then at its narrowest, the deprecation note of the level is
+/// beside it, and the count is the longest.
 pub(super) const ROOMY: f32 = 960.;
 
 /// What a row's body cell shows under the text filter, and the match in it.
 pub(super) type Marked = (SharedString, Range<usize>);
 
-/// The body cells of the rows drawn under the text filter, by row id. A
-/// match past the start of the preview is looked for in the whole payload,
+/// The body cells of the rows drawn under the text filter, by row id.
+///
+/// A match past the start of the preview is looked for in the whole payload,
 /// which is printed for it: once per row and filter, not on every frame.
 #[derive(Debug, Default)]
 pub(crate) struct Hits {
@@ -83,7 +88,7 @@ pub(crate) struct Hits {
 }
 
 impl Hits {
-    /// The body cell of `row`, of `server`'s log, under the filter `needle`.
+    /// Returns the body cell of `row`, of `server`'s log, under the filter `needle`.
     pub(super) fn body(
         &mut self,
         server: &SharedString,
@@ -106,7 +111,7 @@ impl Hits {
             .clone()
     }
 
-    /// Drop the cells of rows, or of a server, that are gone.
+    /// Drops the cells of rows, or of a server, that are gone.
     pub(crate) fn forget(&mut self, gone: &Gone) {
         let ours = |id: &str| self.server.as_deref() == Some(id);
         match gone {
@@ -119,8 +124,10 @@ impl Hits {
     }
 }
 
-/// What the body cell of `row` shows under `needle`: the preview when the
-/// match is near its start, else the payload around its first match.
+/// Returns what the body cell of `row` shows under `needle`.
+///
+/// It is the preview when the match is near its start, else the payload around
+/// its first match.
 fn body(row: &LogRow, needle: &str) -> Option<Marked> {
     // The lowercased copy says whether the payload has it at all, before
     // the payload is printed to find where. Without it the row is there
@@ -141,7 +148,7 @@ fn body(row: &LogRow, needle: &str) -> Option<Marked> {
     previewed.map(|hit| (row.body.clone().into(), hit))
 }
 
-/// `text` with `hit` in the accent, the way a selection is filled.
+/// Returns `text` with `hit` in the accent, the way a selection is filled.
 pub(super) fn marked(text: SharedString, hit: Option<Range<usize>>, theme: &Tokens) -> AnyElement {
     let Some(hit) = hit else {
         return text.into_any_element();
@@ -156,9 +163,10 @@ pub(super) fn marked(text: SharedString, hit: Option<Range<usize>>, theme: &Toke
         .into_any_element()
 }
 
-/// The filter's field, between the count and the kind filters. It gives way
-/// to them in a narrow window, and a click in it does not reach the header's
-/// toggle.
+/// Returns the filter's field, between the count and the kind filters.
+///
+/// It gives way to them in a narrow window, and a click in it does not reach
+/// the header's toggle.
 pub(super) fn field(workspace: &Workspace, cx: &Context<Workspace>) -> AnyElement {
     let theme = *tokens(cx);
     div()
@@ -181,8 +189,10 @@ pub(super) fn field(workspace: &Workspace, cx: &Context<Workspace>) -> AnyElemen
         .into_any_element()
 }
 
-/// What the empty drawer says: nothing logged, or nothing passing the kind
-/// filter, the level and the text filter in force.
+/// Returns what the empty drawer says.
+///
+/// Nothing is logged, or nothing passes the kind filter, the level and the text
+/// filter in force.
 pub(super) fn empty_text(filter: LogFilter, min_level: Option<&str>, query: &str) -> String {
     if filter == LogFilter::All && min_level.is_none() && query.is_empty() {
         return "No messages yet".to_owned();

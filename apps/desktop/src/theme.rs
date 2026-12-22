@@ -1,5 +1,7 @@
-//! Design tokens (the project's fixed palette), applied to gpui-kit's theme so
-//! library widgets match, and exposed as a global for hand-drawn views.
+//! Design tokens: the project's fixed palette.
+//!
+//! They are applied to gpui-kit's theme so library widgets match, and exposed
+//! as a global for hand-drawn views.
 //!
 //! Every value here is part of the design; nothing is invented.
 
@@ -45,7 +47,7 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    /// Dark theme (first).
+    /// Returns the dark theme, which comes first.
     pub fn dark() -> Self {
         Self {
             bg: rgb(0x161719).into(),
@@ -65,7 +67,7 @@ impl Tokens {
         }
     }
 
-    /// Light theme (second).
+    /// Returns the light theme, which comes second.
     pub fn light() -> Self {
         Self {
             bg: rgb(0xfafafa).into(),
@@ -88,12 +90,14 @@ impl Tokens {
 
 impl Global for Tokens {}
 
-/// The active token set.
+/// Returns the active token set.
 pub fn tokens(cx: &App) -> &Tokens {
     cx.global::<Tokens>()
 }
 
-/// Monospace family in use (Geist Mono when installed, else the platform default).
+/// Returns the monospace family in use.
+///
+/// It is Geist Mono when installed, else the platform default.
 pub fn mono(cx: &App) -> SharedString {
     cx.theme().mono_font_family.clone()
 }
@@ -124,8 +128,9 @@ fn hex(color: Hsla) -> String {
     }
 }
 
-/// gpui-kit theme JSON for one token set. Text selection colour is the
-/// design's `rgba(90,200,200,.3)`.
+/// Returns the gpui-kit theme JSON for one token set.
+///
+/// Text selection colour is the design's `rgba(90,200,200,.3)`.
 fn theme_config(name: &str, theme: &Tokens, font: &str, mono: &str) -> serde_json::Value {
     json!({
         "name": name,
@@ -225,11 +230,12 @@ fn theme_config(name: &str, theme: &Tokens, font: &str, mono: &str) -> serde_jso
     })
 }
 
-/// Bundled faces, both under the SIL Open Font License 1.1 (texts next to
-/// the files in `assets/fonts/`). Inter stands in for the neo-grotesque UI
-/// face of the design; Geist Mono is the design's mono face. Embedding them
-/// makes rendering identical on every platform and keeps proprietary system
-/// fonts out of the app.
+/// Bundled faces, both under the SIL Open Font License 1.1.
+///
+/// The licence texts are next to the files in `assets/fonts/`. Inter stands in
+/// for the neo-grotesque UI face of the design; Geist Mono is the design's mono
+/// face. Embedding them makes rendering identical on every platform and keeps
+/// proprietary system fonts out of the app.
 const BUNDLED_FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/Inter-Regular.ttf"),
     include_bytes!("../assets/fonts/Inter-Medium.ttf"),
@@ -249,7 +255,7 @@ fn first_installed(candidates: &[&str], installed: &[String]) -> Option<String> 
         .map(|family| (*family).to_owned())
 }
 
-/// Register both token sets with gpui-kit and activate the dark one.
+/// Registers both token sets with gpui-kit and activates the dark one.
 pub fn install(cx: &mut App) -> anyhow::Result<()> {
     if let Err(error) = cx.text_system().add_fonts(
         BUNDLED_FONTS
@@ -298,7 +304,7 @@ pub fn install(cx: &mut App) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Switch between the two token sets.
+/// Switches between the two token sets.
 pub fn set_dark(dark: bool, window: Option<&mut Window>, cx: &mut App) {
     cx.set_global(if dark {
         Tokens::dark()

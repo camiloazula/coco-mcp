@@ -29,8 +29,9 @@ pub enum Direction {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConnectionState {
-    /// The transport is being established and the session is starting,
-    /// through the `initialize` handshake or `server/discover`.
+    /// The transport is being established and the session is starting.
+    ///
+    /// It starts through the `initialize` handshake or `server/discover`.
     Connecting,
     /// The session started and the protocol version is agreed.
     Connected,
@@ -177,16 +178,18 @@ pub enum EventKind {
     },
     /// The server asked the client for something; answer with [`ServerRequest::respond`].
     ServerRequest(ServerRequest),
-    /// The server withdrew a request it sent (`notifications/cancelled`), so
-    /// whatever is asking a person for its answer can stop.
+    /// The server withdrew a request it sent (`notifications/cancelled`).
+    ///
+    /// Whatever is asking a person for its answer can stop.
     RequestCancelled {
         /// JSON-RPC id of the withdrawn request.
         id: Value,
         /// Why, if the server said.
         reason: Option<String>,
     },
-    /// Something the session did on its own that the wire alone does not
-    /// explain, such as reopening a subscription stream.
+    /// Something the session did that the wire alone does not explain.
+    ///
+    /// Reopening a subscription stream is one such thing.
     Note {
         /// What it is about, usually a method name.
         topic: String,
@@ -198,7 +201,7 @@ pub enum EventKind {
 }
 
 impl EventKind {
-    /// Coarse category for filtering.
+    /// Returns the coarse category, for filtering.
     pub fn category(&self) -> EventCategory {
         match self {
             Self::Request { .. } => EventCategory::Request,
@@ -216,7 +219,7 @@ impl EventKind {
         }
     }
 
-    /// One-line summary suitable for a log row.
+    /// Returns a one-line summary suitable for a log row.
     pub fn summary(&self) -> String {
         match self {
             Self::Request {
@@ -285,7 +288,7 @@ impl EventKind {
     }
 }
 
-/// A progress notification's fields in a few words: `2 (40%): copying`.
+/// Returns a progress notification's fields in a few words: `2 (40%): copying`.
 pub fn progress_label(progress: f64, total: Option<f64>, message: Option<&str>) -> String {
     let pct = total
         .filter(|total| *total > 0.0)
@@ -337,7 +340,7 @@ pub enum ServerRequestKind {
 }
 
 impl ServerRequestKind {
-    /// JSON-RPC method name.
+    /// Returns the JSON-RPC method name.
     pub fn method(&self) -> &'static str {
         match self {
             Self::Sampling(_) => "sampling/createMessage",
@@ -359,8 +362,10 @@ pub enum ElicitationMode {
     Url {
         /// URL to open.
         url: String,
-        /// Correlation id. A 2026-07-28 server answers the elicitation inside
-        /// its round trip and sends none.
+        /// Correlation id.
+        ///
+        /// A 2026-07-28 server answers the elicitation inside its round trip
+        /// and sends none.
         elicitation_id: Option<String>,
     },
 }
@@ -408,12 +413,14 @@ pub struct Root {
     pub name: Option<String>,
 }
 
-/// Cloneable single-use answer slot. The first `respond` wins.
+/// Cloneable single-use answer slot.
+///
+/// The first `respond` wins.
 #[derive(Debug, Clone)]
 struct Responder(Arc<Mutex<Option<oneshot::Sender<ServerResponse>>>>);
 
 impl ServerRequest {
-    /// Create a request and the receiver the handler awaits.
+    /// Creates a request and the receiver the handler awaits.
     pub(crate) fn new(
         id: Value,
         kind: ServerRequestKind,
@@ -427,8 +434,10 @@ impl ServerRequest {
         (request, rx)
     }
 
-    /// Deliver the answer. Returns `false` if it was already answered or the
-    /// handler stopped waiting.
+    /// Delivers the answer.
+    ///
+    /// Returns `false` if it was already answered or the handler stopped
+    /// waiting.
     pub fn respond(&self, response: ServerResponse) -> bool {
         let Ok(mut slot) = self.responder.0.lock() else {
             return false;
@@ -445,7 +454,9 @@ impl ServerRequest {
     }
 }
 
-/// Broadcast sender with sequence numbering. Cheap to clone.
+/// Broadcast sender with sequence numbering.
+///
+/// Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct EventSink {
     tx: broadcast::Sender<Event>,
@@ -453,7 +464,7 @@ pub struct EventSink {
 }
 
 impl EventSink {
-    /// Create a sink whose subscribers keep at most `capacity` unread events.
+    /// Creates a sink whose subscribers keep at most `capacity` unread events.
     pub fn new(capacity: usize) -> Self {
         let (tx, _rx) = broadcast::channel(capacity.max(16));
         Self {
@@ -462,17 +473,19 @@ impl EventSink {
         }
     }
 
-    /// Subscribe to future events.
+    /// Subscribes to future events.
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
         self.tx.subscribe()
     }
 
-    /// Number of live subscribers.
+    /// Returns the number of live subscribers.
     pub fn receiver_count(&self) -> usize {
         self.tx.receiver_count()
     }
 
-    /// Emit an event now. Dropped silently when nobody listens.
+    /// Emits an event now.
+    ///
+    /// Dropped silently when nobody listens.
     pub fn emit(&self, kind: EventKind) -> Event {
         let event = Event {
             seq: self.seq.fetch_add(1, Ordering::Relaxed) + 1,

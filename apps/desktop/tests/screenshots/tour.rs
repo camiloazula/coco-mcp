@@ -2,8 +2,10 @@
 
 use crate::harness::out_dir;
 
-/// The screens the README's animated tour shows, in order, with how
-/// long each stays. Every name is a render a flow above wrote.
+/// The screens the README's animated tour shows, in order, with how long each
+/// stays.
+///
+/// Every name is a render a flow above wrote.
 const TOUR: &[(&str, u32)] = &[
     ("04-add-server-placeholder", 1800),
     ("01-connected", 1800),
@@ -15,12 +17,15 @@ const TOUR: &[(&str, u32)] = &[
     ("21-command-palette", 2400),
 ];
 
-/// Width of the tour: half the render, so the file stays small and the
-/// README column is not asked for more than it has.
+/// Width of the tour: half the render.
+///
+/// The file then stays small, and the README column is not asked for more than
+/// it has.
 const TOUR_WIDTH: u32 = 1200;
 
-/// Write `tour.gif` from the renders in [`TOUR`], looping. Built from
-/// the same frames the flows just wrote, so it never drifts from the
+/// Writes `tour.gif` from the renders in [`TOUR`], looping.
+///
+/// Built from the same frames the flows just wrote, so it never drifts from the
 /// UI; the file is copied into `docs/` by hand when it changes.
 pub(crate) fn assemble_tour() {
     use image::codecs::gif::{GifEncoder, Repeat};

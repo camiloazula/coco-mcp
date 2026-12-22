@@ -16,7 +16,7 @@ pub enum Severity {
 }
 
 impl Severity {
-    /// Lowercase label.
+    /// Returns the lowercase label.
     pub fn label(self) -> &'static str {
         match self {
             Self::Breaking => "breaking",

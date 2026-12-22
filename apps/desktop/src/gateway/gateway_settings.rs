@@ -56,8 +56,9 @@ pub struct GatewaySettings {
     pub on: bool,
     /// The port it listens on.
     pub port: u16,
-    /// Choices made for a server, by its id. A server with none is included
-    /// under a namespace made from its name.
+    /// Choices made for a server, by its id.
+    ///
+    /// A server with none is included under a namespace made from its name.
     pub servers: BTreeMap<String, Included>,
 }
 
@@ -72,7 +73,7 @@ impl Default for GatewaySettings {
 }
 
 impl GatewaySettings {
-    /// Read the settings, taking the default for what is missing or unreadable.
+    /// Reads the settings, taking the default for what is missing or unreadable.
     pub fn load(store: &Store) -> mcp_store::Result<Self> {
         Ok(Self {
             on: store.get_setting(ON_SETTING)?.unwrap_or(false),
@@ -84,17 +85,19 @@ impl GatewaySettings {
         })
     }
 
-    /// Write the settings.
+    /// Writes the settings.
     pub(super) fn save(&self, store: &Store) -> mcp_store::Result<()> {
         store.set_setting(ON_SETTING, &self.on)?;
         store.set_setting(PORT_SETTING, &self.port)?;
         store.set_setting(SERVERS_SETTING, &self.servers)
     }
 
-    /// Each server's part, in the order the servers are listed: what was
-    /// chosen for it, or inclusion under a namespace made from its name. A
-    /// namespace that is not valid, or that an earlier server holds, is
-    /// replaced by a free one, so two servers never share a path.
+    /// Returns each server's part, in the order the servers are listed.
+    ///
+    /// It is what was chosen for the server, or inclusion under a namespace
+    /// made from its name. A namespace that is not valid, or that an earlier
+    /// server holds, is replaced by a free one. Two servers therefore never
+    /// share a path.
     pub fn plan(&self, servers: &[ServerRecord]) -> Vec<(String, Included)> {
         let mut taken: Vec<String> = Vec::new();
         let mut plan = Vec::new();
@@ -119,7 +122,7 @@ impl GatewaySettings {
 }
 
 impl AppState {
-    /// Read the gateway's settings; called with the other settings at start.
+    /// Reads the gateway's settings; called with the other settings at start.
     pub(crate) fn load_gateway(&mut self, store: &Store) {
         let settings = GatewaySettings::load(store);
         if let Some(settings) = self.note_write("gateway settings could not be read", settings) {
@@ -132,7 +135,7 @@ impl AppState {
         self.gateway.settings.on
     }
 
-    /// Remember the settings.
+    /// Remembers the settings.
     fn save_gateway(&mut self, cx: &mut Context<Self>) {
         let Ok(Some(store)) = self.writable_store() else {
             return;
@@ -148,7 +151,7 @@ impl AppState {
         );
     }
 
-    /// Turn the gateway on or off.
+    /// Turns the gateway on or off.
     pub fn gateway_set_on(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.gateway.settings.on == on {
             return;
@@ -163,7 +166,9 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Listen on `port` from now on. A port below [`MIN_PORT`] is refused.
+    /// Listens on `port` from now on.
+    ///
+    /// A port below [`MIN_PORT`] is refused.
     pub fn gateway_set_port(
         &mut self,
         port: u16,
@@ -184,8 +189,9 @@ impl AppState {
         Ok(())
     }
 
-    /// Include server `id` or not, and/or name its path. A namespace that is
-    /// not valid or that another server holds is refused.
+    /// Includes server `id` or not, and/or name its path.
+    ///
+    /// A namespace that is not valid or that another server holds is refused.
     pub fn gateway_set_server(
         &mut self,
         id: &str,

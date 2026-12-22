@@ -15,8 +15,9 @@ use super::*;
 use crate::state::Status;
 use crate::views::Workspace;
 
-/// A window over one server with a snapshot whose `bare` tool has no
-/// description, and the workspace in it.
+/// Returns a window over one server, and the workspace in it.
+///
+/// The server has a snapshot whose `bare` tool has no description.
 fn window(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Workspace>) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -178,8 +179,9 @@ fn export_writes_the_files_and_closes(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A chip changed while last time's choices are still being read keeps
-/// its change; the folder read back fills in, and both are kept.
+/// Checks a chip changed while last time's choices are still being read.
+///
+/// It keeps its change; the folder read back fills in, and both are kept.
 #[gpui_kit::test]
 fn a_change_made_before_the_choices_are_read_back_stays(cx: &mut TestAppContext) {
     cx.update(|cx| {

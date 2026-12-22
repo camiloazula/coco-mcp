@@ -73,7 +73,7 @@ impl Harness {
     }
 }
 
-/// The messages of an event stream that has ended.
+/// Returns the messages of an event stream that has ended.
 pub(crate) async fn messages(response: reqwest::Response) -> Vec<Value> {
     assert_eq!(response.status(), 200);
     let text = response.text().await.unwrap();

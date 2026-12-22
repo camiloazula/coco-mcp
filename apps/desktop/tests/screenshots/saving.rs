@@ -14,9 +14,10 @@ use mcp_core::ServerSpec;
 use crate::copying::import_small_config;
 use crate::harness::{clipboard, context, item_index, mock_binary, snap, wait_for_response};
 
-/// A database that could not be opened: the status bar says so from the
-/// first frame, and nothing is added that could not be kept, not even a
-/// token in the keyring.
+/// Drives the app over a database that could not be opened.
+///
+/// The status bar says so from the first frame. Nothing is added that could not
+/// be kept, not even a token in the keyring.
 pub(crate) fn persistence_unavailable_flow() {
     let mut cx = context();
     let secrets = std::sync::Arc::new(mcp_auth::MemoryStore::new());
@@ -84,9 +85,10 @@ pub(crate) fn persistence_unavailable_flow() {
     assert!(secrets.is_empty(), "no token was left in the keyring");
 }
 
-/// The database is open but refuses a write: the row of a connected
-/// server went missing, so neither its snapshot nor a call to it can be
-/// stored, and the status bar names the last write that failed.
+/// Drives the app over a database that is open but refuses a write.
+///
+/// The row of a connected server went missing, so neither its snapshot nor a
+/// call to it can be stored. The status bar names the last write that failed.
 pub(crate) fn failed_write_flow() {
     let mock = mock_binary();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
@@ -182,9 +184,11 @@ pub(crate) fn failed_write_flow() {
     });
 }
 
-/// The stored bearer token of an edited server is read off the UI thread:
-/// until it arrives the form will not save an empty token, a token typed
-/// before it arrives is kept, and Copy Bearer Token copies it once read.
+/// Checks that an edited server's stored bearer token is read off the UI
+/// thread.
+///
+/// Until it arrives the form will not save an empty token. A token typed before
+/// it arrives is kept, and Copy Bearer Token copies it once read.
 pub(crate) fn stored_token_read_later_flow() {
     use mcp_auth::SecretStore as _;
     let store = mcp_store::Store::open_in_memory().unwrap();

@@ -1,11 +1,12 @@
-//! Where each item lives on the page: one slug per entry, used for both its
-//! `id` and every link to it, so a link never depends on how a browser
-//! encodes a server's raw name or URI.
+//! Where each item lives on the page: one slug per entry.
+//!
+//! The slug is both the entry's `id` and every link to it, so a link never
+//! depends on how a browser encodes a server's raw name or URI.
 //!
 //! A slug is the kind and the name with everything outside `A-Z a-z 0-9 _ .`
-//! turned into `-` (`tool-search_files`, `resource-hello.txt`); a second
-//! item that would take the same slug gets `-2`, `-3`, ... The prefix keeps
-//! item slugs apart from the page's own ids (`tools`, `overview`, `filter`).
+//! turned into `-` (`tool-search_files`, `resource-hello.txt`). A second item
+//! that would take the same slug gets `-2`, `-3`, ... The prefix keeps item
+//! slugs apart from the page's own ids (`tools`, `overview`, `filter`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,8 +15,9 @@ use mcp_core::Snapshot;
 use crate::ItemKind;
 use crate::text::escape;
 
-/// The slugs of a page's items, and the items a name in a description can
-/// link to.
+/// The slugs of a page's items.
+///
+/// It also knows the items a name in a description can link to.
 #[derive(Debug, Default)]
 pub(crate) struct Anchors {
     /// Slugs by kind, in server order.
@@ -23,11 +25,13 @@ pub(crate) struct Anchors {
     resources: Vec<String>,
     templates: Vec<String>,
     prompts: Vec<String>,
-    /// An item's escaped name to its slug; the first item in page order
-    /// with a name keeps it.
+    /// An item's escaped name to its slug.
+    ///
+    /// The first item in page order with a name keeps it.
     by_name: HashMap<String, String>,
-    /// `kind/name`, the form a link to an item took before slugs, with the
-    /// name escaped, to its slug.
+    /// `kind/name`, with the name escaped, to the item's slug.
+    ///
+    /// A link to an item took this form before slugs.
     by_path: HashMap<String, String>,
 }
 
@@ -44,7 +48,7 @@ const PAGE_IDS: [&str; 8] = [
 ];
 
 impl Anchors {
-    /// The slugs of every item in `snapshot`, in page order.
+    /// Returns the slugs of every item in `snapshot`, in page order.
     pub(crate) fn of(snapshot: &Snapshot) -> Self {
         let mut taken = HashSet::new();
         let mut anchors = Self::default();
@@ -79,7 +83,7 @@ impl Anchors {
         anchors
     }
 
-    /// The slug of the `index`th item of `kind`.
+    /// Returns the slug of the `index`th item of `kind`.
     pub(crate) fn slug(&self, kind: ItemKind, index: usize) -> &str {
         let list = match kind {
             ItemKind::Tool => &self.tools,
@@ -90,9 +94,10 @@ impl Anchors {
         list.get(index).map_or("", String::as_str)
     }
 
-    /// Where a link to `#fragment` (as written in the page's HTML) lands:
-    /// the fragment itself when it is an id on the page, the item's slug
-    /// for `kind/name`, or nothing.
+    /// Returns where a link to `#fragment` lands, or `None`.
+    ///
+    /// `fragment` is as written in the page's HTML. It lands on itself when it
+    /// is an id on the page, and `kind/name` lands on the item's slug.
     pub(crate) fn fragment(&self, fragment: &str) -> Option<&str> {
         let slugs = [&self.tools, &self.resources, &self.templates, &self.prompts];
         if let Some(id) = PAGE_IDS.iter().find(|id| **id == fragment) {
@@ -108,15 +113,18 @@ impl Anchors {
         self.by_path.get(fragment).map(String::as_str)
     }
 
-    /// The slug of the item called `escaped` (a name as it reads in the
-    /// page's HTML), if there is one.
+    /// Returns the slug of the item called `escaped`, if there is one.
+    ///
+    /// `escaped` is a name as it reads in the page's HTML.
     pub(crate) fn named(&self, escaped: &str) -> Option<&str> {
         self.by_name.get(escaped).map(String::as_str)
     }
 }
 
-/// `kind-name`, with every character outside `A-Za-z0-9_.` a `-`, runs of
-/// them one `-`, and none at the ends of the name.
+/// Returns `kind-name`, with only the characters a slug may hold.
+///
+/// Every character of the name outside `A-Za-z0-9_.` becomes a `-`. A run of
+/// them becomes one `-`, and the ends of the name get none.
 pub(crate) fn slug(kind: &str, name: &str) -> String {
     let mut stem = String::with_capacity(name.len());
     for ch in name.chars() {
@@ -134,7 +142,7 @@ pub(crate) fn slug(kind: &str, name: &str) -> String {
     }
 }
 
-/// `slug`, or `slug-2`, `slug-3`, ... when it is taken.
+/// Returns `slug`, or `slug-2`, `slug-3`, ... when it is taken.
 fn unique(taken: &mut HashSet<String>, slug: &str) -> String {
     let mut candidate = slug.to_owned();
     let mut n = 2;

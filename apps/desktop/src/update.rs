@@ -1,11 +1,13 @@
-//! The update notice in the window: what the last check found, the check
-//! run at launch and by hand, and the user's answers to it.
+//! The update notice in the window.
 //!
-//! A global rather than workspace state, like the copy menu: the status bar,
+//! It holds what the last check found, the check run at launch and by hand, and
+//! the user's answers to it.
+//!
+//! A global rather than workspace state, like the copy menu. The status bar,
 //! its popover and the About window, a window of its own, all read it. The
-//! check and every write of `update.json` run on the runtime, never on the
-//! GPUI thread; the file and the rules live in `coco-update`, which the
-//! command line shares.
+//! check and every write of `update.json` run on the runtime, never on the GPUI
+//! thread. The file and the rules live in `coco-update`, which the command line
+//! shares.
 
 use std::path::PathBuf;
 
@@ -24,8 +26,10 @@ pub struct Update {
     path: Option<PathBuf>,
     channel: Channel,
     state: State,
-    /// Checks are off in the environment (`COCO_NO_UPDATE_CHECK`,
-    /// `DO_NOT_TRACK`); only a check asked for by hand is made.
+    /// Whether checks are off in the environment.
+    ///
+    /// `COCO_NO_UPDATE_CHECK` or `DO_NOT_TRACK` turns them off; only a check
+    /// asked for by hand is made then.
     env_off: bool,
     checking: Checking,
     notice: NoticeView,
@@ -63,7 +67,7 @@ enum NoticeView {
 impl Global for Update {}
 
 impl Update {
-    /// A model over `state`, for the headless renders: no file, no check.
+    /// Returns a model over `state`, for the headless renders: no file, no check.
     pub fn fixed(bridge: Bridge, channel: Channel, state: State) -> Self {
         Self {
             bridge,
@@ -76,15 +80,16 @@ impl Update {
         }
     }
 
-    /// The same model with the environment's say changed, for the renders
-    /// of the Settings sheet, which draws a choice the environment decided
-    /// differently from one the person may make.
+    /// Returns the same model with the environment's say changed.
+    ///
+    /// It is for the renders of the Settings sheet, which draws a choice the
+    /// environment decided differently from one the person may make.
     pub fn with_env_off(mut self, env_off: bool) -> Self {
         self.env_off = env_off;
         self
     }
 
-    /// What to show in the status bar and the popover, if anything.
+    /// Returns what to show in the status bar and the popover, if anything.
     pub fn notice(&self) -> Option<Notice> {
         if self.notice == NoticeView::Dismissed {
             return None;
@@ -97,9 +102,10 @@ impl Update {
         self.notice == NoticeView::Popover
     }
 
-    /// The About window's line, and the release page it opens: a newer
-    /// release, even one skipped or closed, or that there is none. Nothing
-    /// before a first check.
+    /// Returns the About window's line, and the release page it opens.
+    ///
+    /// The line names a newer release, even one skipped or closed, or says that
+    /// there is none. Nothing before a first check.
     pub fn about_line(&self) -> Option<(String, Option<String>)> {
         if let Some(latest) = self.state.newer(VERSION) {
             Some((
@@ -119,10 +125,11 @@ impl Update {
         !self.state.off && !self.env_off
     }
 
-    /// What a check asked for by hand found, at `now`. A newer release is
-    /// named even when skipped or with checks off, since the user asked;
-    /// one that Homebrew or npm has not caught up with yet says so, rather
-    /// than offering a command that would install this version again.
+    /// Returns what a check asked for by hand found, at `now`.
+    ///
+    /// A newer release is named even when skipped or with checks off, since the
+    /// user asked. One that Homebrew or npm has not caught up with yet says so.
+    /// A command offered then would install this version again.
     pub fn report(&self, now: i64) -> String {
         if let Some(notice) = self.state.notice(VERSION, self.channel, now) {
             return format!("{} is available", notice.latest.version);
@@ -142,8 +149,9 @@ impl Update {
     }
 }
 
-/// Read what the last check found, and check if one is due. Called once at
-/// launch.
+/// Reads what the last check found, and checks if one is due.
+///
+/// Called once at launch.
 pub fn start(bridge: Bridge, cx: &mut App) {
     let path = State::default_path();
     let env_off = coco_update::disabled_by_env(|name| std::env::var(name).ok());
@@ -240,7 +248,7 @@ pub fn check(asked: Asked, cx: &mut App) {
     .detach();
 }
 
-/// Open or close the popover.
+/// Opens or closes the popover.
 pub fn toggle(cx: &mut App) {
     with(cx, |update| {
         update.notice = if update.is_open() {
@@ -251,19 +259,19 @@ pub fn toggle(cx: &mut App) {
     });
 }
 
-/// Close the popover, keeping the status bar's note.
+/// Closes the popover, keeping the status bar's note.
 pub fn close(cx: &mut App) {
     if cx.try_global::<Update>().is_some_and(Update::is_open) {
         with(cx, |update| update.notice = NoticeView::Note);
     }
 }
 
-/// Close the popover and the note until the next launch.
+/// Closes the popover and the note until the next launch.
 pub fn dismiss(cx: &mut App) {
     with(cx, |update| update.notice = NoticeView::Dismissed);
 }
 
-/// Stop announcing the release on offer until a newer one.
+/// Stops announcing the release on offer until a newer one.
 pub fn skip(cx: &mut App) {
     let Some(version) = cx
         .try_global::<Update>()
@@ -276,14 +284,16 @@ pub fn skip(cx: &mut App) {
     close(cx);
 }
 
-/// Whether checks run, and whether the environment alone turned them off
-/// (which the window cannot change). Without a model, off by the environment.
+/// Whether checks run, and whether the environment alone turned them off.
+///
+/// The window cannot change the environment's say. Without a model, checks are
+/// off by the environment.
 pub fn checks(cx: &App) -> (bool, bool) {
     cx.try_global::<Update>()
         .map_or((false, true), |update| (update.on(), update.env_off))
 }
 
-/// Turn checks on or off from the window, for the command line too.
+/// Turns checks on or off from the window, for the command line too.
 pub fn toggle_checks(cx: &mut App) {
     let Some(update) = cx.try_global::<Update>() else {
         return;
@@ -315,7 +325,7 @@ pub fn toggle_checks(cx: &mut App) {
     }
 }
 
-/// Apply `edit` at once, and to the file on the runtime.
+/// Applies `edit` at once, and to the file on the runtime.
 fn change(edit: impl Fn(&mut State) + Send + 'static, cx: &mut App) {
     let Some(update) = cx.try_global::<Update>() else {
         return;
@@ -338,7 +348,7 @@ fn set_state(state: State, cx: &mut App) {
     with(cx, |update| update.state = state);
 }
 
-/// Change the model, if there is one, and redraw every window that shows it.
+/// Changes the model, if there is one, and redraws every window that shows it.
 fn with(cx: &mut App, change: impl FnOnce(&mut Update)) {
     if cx.has_global::<Update>() {
         change(cx.global_mut::<Update>());

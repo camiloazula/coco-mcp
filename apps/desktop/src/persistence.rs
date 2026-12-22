@@ -1,8 +1,8 @@
 //! Whether what the user changes reaches the database and the keyring.
 //!
-//! A failed write is never only a log line: the outcome lives on the model as
-//! [`Persistence`] and the status bar shows it, so a server that looks saved
-//! is saved.
+//! A failed write is never only a log line. The outcome lives on the model as
+//! [`Persistence`] and the status bar shows it, so a server that looks saved is
+//! saved.
 
 use std::collections::HashSet;
 use std::fmt::Display;
@@ -19,7 +19,7 @@ use crate::state::{AppState, MAX_HISTORY, demo_record, keyring_id};
 /// Resolves once a server has been saved, or with the reason it was not.
 pub type Saving = oneshot::Receiver<Result<(), Failure>>;
 
-/// A [`Saving`] that is already refused.
+/// Returns a [`Saving`] that is already refused.
 pub(crate) fn refused(reason: Failure) -> Saving {
     let (done, saving) = oneshot::channel();
     let _ = done.send(Err(reason));
@@ -31,13 +31,19 @@ pub(crate) fn refused(reason: Failure) -> Saving {
 pub enum Persistence {
     /// Every write so far reached the database.
     Saved,
-    /// No database on purpose (demo data, tests). Nothing to report.
+    /// No database on purpose (demo data, tests).
+    ///
+    /// Nothing to report.
     Memory,
-    /// The app wanted a database and could not open one. Nothing is saved
-    /// this session, so adding, editing and importing servers are refused.
+    /// The app wanted a database and could not open one.
+    ///
+    /// Nothing is saved this session, so adding, editing and importing servers
+    /// are refused.
     Unavailable(String),
-    /// The database is open but a write failed. Kept for the session and
-    /// naming the last failure; later writes still try.
+    /// The database is open but a write failed.
+    ///
+    /// Kept for the session and naming the last failure; later writes still
+    /// try.
     Failed(String),
 }
 
@@ -53,7 +59,9 @@ impl Persistence {
 }
 
 impl AppState {
-    /// Pass `result` through, remembering a failure as [`Persistence::Failed`].
+    /// Passes `result` through, remembering a failure as
+    /// [`Persistence::Failed`].
+    ///
     /// `what` says what was lost, e.g. "call to `add` was not recorded".
     pub(crate) fn note_write<T, E: Display>(
         &mut self,
@@ -69,8 +77,10 @@ impl AppState {
         }
     }
 
-    /// Remember a failed write. An unavailable database stays the headline:
-    /// it already says that nothing is saved.
+    /// Remembers a failed write.
+    ///
+    /// An unavailable database stays the headline: it already says that nothing
+    /// is saved.
     pub(crate) fn note_failure(&mut self, what: &str, error: impl Display) {
         tracing::warn!("{what}: {error}");
         if !matches!(self.persistence, Persistence::Unavailable(_)) {
@@ -78,9 +88,10 @@ impl AppState {
         }
     }
 
-    /// The store a change must be written to before the model shows it.
-    /// `Ok(None)` for a model kept in memory on purpose; an error when the
-    /// database could not be opened, so nothing pretends to be saved.
+    /// Returns the store a change must be written to before the model shows it.
+    ///
+    /// `Ok(None)` stands for a model kept in memory on purpose. An error means
+    /// the database could not be opened, so nothing pretends to be saved.
     pub(crate) fn writable_store(&self) -> Result<Option<Store>, Failure> {
         match &self.persistence {
             Persistence::Unavailable(reason) => Err(Failure::NoDatabase(reason.clone())),
@@ -89,10 +100,12 @@ impl AppState {
         }
     }
 
-    /// Run blocking database or keyring `work` on the runtime's blocking
-    /// pool, then hand its result to `done` on the model. A model without a
-    /// bridge (demos, tests) runs both in place. `done` receives `None` when
-    /// the work panicked.
+    /// Runs blocking database or keyring `work`, then hands its result to
+    /// `done`.
+    ///
+    /// The work runs on the runtime's blocking pool, and `done` on the model. A
+    /// model without a bridge (demos, tests) runs both in place. `done`
+    /// receives `None` when the work panicked.
     pub(crate) fn in_background<R: Send + 'static>(
         &mut self,
         work: impl FnOnce() -> R + Send + 'static,
@@ -113,14 +126,15 @@ impl AppState {
     }
 }
 
-/// Compare `snapshot` with the last one stored for `server_id` and store it
-/// when its content changed, so reconnects do not pile up identical rows. A
-/// snapshot with a list that failed is compared but not stored:
-/// [`Store::add_snapshot`] refuses it for the app and `coco --db` alike.
-/// Blocking.
+/// Compares `snapshot` with the last one stored for `server_id`, and stores it.
 ///
-/// Returns the diff (`None` when the stored one could not be read) and the
-/// text of the first error.
+/// It is stored when its content changed, so reconnects do not pile up
+/// identical rows. A snapshot with a list that failed is compared but not
+/// stored: [`Store::add_snapshot`] refuses it for the app and `coco --db`
+/// alike. Blocking.
+///
+/// Returns the diff (`None` when the stored one could not be read) and the text
+/// of the first error.
 pub fn compare_and_store(
     store: &Store,
     server_id: &str,
@@ -144,9 +158,11 @@ pub fn compare_and_store(
     (Some(diff), error.map(|error| error.to_string()))
 }
 
-/// A server's recorded calls once its stored history is read: the calls
-/// recorded this session while it was being read, and the stored ones, each
-/// once, newest first as the store lists them, at most [`MAX_HISTORY`].
+/// Returns a server's recorded calls once its stored history is read.
+///
+/// They are the calls recorded this session while it was being read, and the
+/// stored ones, each once. They come newest first, as the store lists them, at
+/// most [`MAX_HISTORY`].
 pub fn merge_history(session: Vec<CallRecord>, stored: Vec<CallRecord>) -> Vec<CallRecord> {
     let mut seen = HashSet::new();
     let mut calls: Vec<_> = session
@@ -162,8 +178,9 @@ pub fn merge_history(session: Vec<CallRecord>, stored: Vec<CallRecord>) -> Vec<C
 /// Why a server was not saved.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Unsaved {
-    /// The database turned the server down as described: its name is taken
-    /// or its spec holds a secret. Nothing was lost.
+    /// The database turned the server down as described.
+    ///
+    /// Its name is taken or its spec holds a secret. Nothing was lost.
     #[error("{0}")]
     Refused(String),
     /// The write failed, or there is no database to write to.
@@ -181,8 +198,9 @@ impl From<mcp_store::Error> for Unsaved {
     }
 }
 
-/// A server row the database accepted, and what around it the keyring did
-/// not: each entry says what was lost and why. The row stays saved.
+/// A server row the database accepted, and what the keyring did not.
+///
+/// Each entry says what was lost around the row and why. The row stays saved.
 #[derive(Debug)]
 pub struct SavedServer {
     /// The row as saved.
@@ -191,12 +209,13 @@ pub struct SavedServer {
     pub lost: Vec<(String, String)>,
 }
 
-/// Save a new server, connected in `protocol`, then put `token` in the
-/// keyring entry its spec names. `store` is `None` for a model kept in memory
-/// on purpose. Blocking.
+/// Saves a new server, connected in `protocol`, then its `token`.
 ///
-/// The token goes in only once the row exists, so a server the database
-/// refuses (a name already taken) leaves nothing behind in the keyring.
+/// The token goes in the keyring entry the spec names. `store` is `None` for a
+/// model kept in memory on purpose. Blocking.
+///
+/// The token goes in only once the row exists, so a server the database refuses
+/// (a name already taken) leaves nothing behind in the keyring.
 pub fn insert_server(
     store: Option<&Store>,
     secrets: &dyn SecretStore,
@@ -218,11 +237,13 @@ pub fn insert_server(
     Ok(SavedServer { record, lost })
 }
 
-/// Save `record` over its row, then write `token` and remove the keyring
-/// entry `previous` named when the new spec no longer uses it. Blocking.
+/// Saves `record` over its row, then brings the keyring up to date.
 ///
-/// Both keyring writes wait for the row, so an edit the database refuses
-/// leaves the server with the token it had.
+/// It writes `token`, and removes the entry `previous` named when the new spec
+/// no longer uses it. Blocking.
+///
+/// Both keyring writes wait for the row, so an edit the database refuses leaves
+/// the server with the token it had.
 pub fn replace_server(
     store: Option<&Store>,
     secrets: &dyn SecretStore,
@@ -247,8 +268,9 @@ pub fn replace_server(
     Ok(SavedServer { record, lost })
 }
 
-/// Write `token` to the keyring entry `record` names. Returns what was lost
-/// when the keyring refused it.
+/// Writes `token` to the keyring entry `record` names.
+///
+/// Returns what was lost when the keyring refused it.
 fn store_token(
     secrets: &dyn SecretStore,
     record: &ServerRecord,

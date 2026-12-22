@@ -57,9 +57,10 @@ pub struct Notice {
 }
 
 impl Notice {
-    /// `coco-mcp 0.5.0 is available (you have 0.4.0): brew upgrade coco-mcp`,
-    /// the line the command line prints; the release page stands in for a
-    /// command when there is none.
+    /// Returns the line the command line prints.
+    ///
+    /// It reads `coco-mcp 0.5.0 is available (you have 0.4.0): brew upgrade
+    /// coco-mcp`. The release page stands in for a command when there is none.
     pub fn line(&self) -> String {
         format!(
             "coco-mcp {} is available (you have {}): {}",
@@ -71,12 +72,12 @@ impl Notice {
 }
 
 impl State {
-    /// `update.json` in the data directory, where the database lives.
+    /// Returns `update.json` in the data directory, where the database lives.
     pub fn default_path() -> Option<PathBuf> {
         directories::ProjectDirs::from("", "", "coco-mcp").map(|dirs| dirs.data_dir().join(FILE))
     }
 
-    /// The state in `path`; empty when there is none or it cannot be read.
+    /// Returns the state in `path`; empty when there is none or it cannot be read.
     pub fn load(path: &Path) -> Self {
         std::fs::read(path)
             .ok()
@@ -84,15 +85,16 @@ impl State {
             .unwrap_or_default()
     }
 
-    /// Read `path` again, apply `change`, and write it back whole: written
-    /// beside it and renamed over it, so a reader never sees half a file.
-    /// Returns the state written.
+    /// Reads `path` again, applies `change`, and writes the state back whole.
+    ///
+    /// It is written beside `path` and renamed over it, so a reader never sees
+    /// half a file. Returns the state written.
     ///
     /// Writes within one process take turns, so a check landing as the user
-    /// skips a version keeps both. Between processes (the window and a
-    /// command line) the read is fresh but nothing is locked: two writes in
-    /// the same instant can lose one field, which costs at most one check or
-    /// one more notice.
+    /// skips a version keeps both. Between processes (the window and a command
+    /// line) the read is fresh but nothing is locked. Two writes in the same
+    /// instant can lose one field, which costs at most one check or one more
+    /// notice.
     pub fn update(path: &Path, change: impl FnOnce(&mut Self)) -> std::io::Result<Self> {
         static TURN: Mutex<()> = Mutex::new(());
         static PARTIALS: AtomicU64 = AtomicU64::new(0);
@@ -117,8 +119,10 @@ impl State {
     }
 
     /// Whether a check is due at `now`: never checked, or not for
-    /// [`crate::INTERVAL`]. A clock set back past the last check makes one
-    /// due too, rather than none for as long.
+    /// [`crate::INTERVAL`].
+    ///
+    /// A clock set back past the last check makes one due too, rather than none
+    /// for as long.
     pub fn due(&self, now: i64) -> bool {
         let interval = i64::try_from(crate::INTERVAL.as_secs()).unwrap_or(i64::MAX);
         self.checked_at
@@ -130,7 +134,9 @@ impl State {
         self.checked_at.is_some() && self.newer(current).is_none()
     }
 
-    /// The latest release, when it is newer than `current`, skipped or not.
+    /// Returns the latest release, when it is newer than `current`, skipped or
+    /// not.
+    ///
     /// A version that does not parse is never newer.
     pub fn newer(&self, current: &str) -> Option<&Release> {
         let latest = self.latest.as_ref()?;
@@ -139,9 +145,11 @@ impl State {
         (theirs.pre.is_empty() && theirs > ours).then_some(latest)
     }
 
-    /// What to tell the user at `now`, running `current` installed through
-    /// `channel`: a newer stable release that is not skipped, once the
-    /// install's packages have had [`crate::PACKAGE_LAG`] to follow it.
+    /// Returns what to tell the user at `now`, or `None`.
+    ///
+    /// The user runs `current`, installed through `channel`. They are told of a
+    /// newer stable release they have not skipped, once the install's packages
+    /// have had [`crate::PACKAGE_LAG`] to follow it.
     pub fn notice(&self, current: &str, channel: Channel, now: i64) -> Option<Notice> {
         if self.off {
             return None;

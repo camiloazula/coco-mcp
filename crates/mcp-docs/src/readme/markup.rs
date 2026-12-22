@@ -1,6 +1,6 @@
 //! Text written so that Markdown shows it as it is.
 
-/// Inline code that survives backticks in the text.
+/// Returns inline code that survives backticks in the text.
 pub(super) fn code(text: &str) -> String {
     let text = text.replace('\n', " ");
     let fence = if text.contains('`') { "``" } else { "`" };
@@ -12,13 +12,15 @@ pub(super) fn code(text: &str) -> String {
     format!("{fence}{pad}{text}{pad}{fence}")
 }
 
-/// Inline code inside a table cell, where GitHub ends the cell at any
-/// unescaped pipe, code or not.
+/// Returns inline code for a table cell.
+///
+/// GitHub ends the cell at any unescaped pipe, code or not.
 pub(super) fn cell_code(text: &str) -> String {
     code(text).replace('|', "\\|")
 }
 
-/// Plain text on one line, with Markdown's own characters taken literally.
+/// Returns plain text on one line, with Markdown's own characters taken
+/// literally.
 pub(super) fn inline(text: &str) -> String {
     let mut out = String::new();
     for ch in text.chars() {
@@ -34,7 +36,7 @@ pub(super) fn inline(text: &str) -> String {
     out
 }
 
-/// A server's own Markdown inside a table cell: one line, pipes escaped.
+/// Returns a server's own Markdown inside a table cell: one line, pipes escaped.
 pub(super) fn cell(text: &str) -> String {
     text.trim()
         .lines()
@@ -45,8 +47,10 @@ pub(super) fn cell(text: &str) -> String {
         .replace('|', "\\|")
 }
 
-/// A server's own Markdown as a block. Its headings drop below the file's
-/// own, so a description cannot add a section; raw HTML is shown as text.
+/// Returns a server's own Markdown as a block.
+///
+/// Its headings drop below the file's own, so a description cannot add a
+/// section; raw HTML is shown as text.
 pub(super) fn prose(text: &str) -> String {
     let mut fenced = false;
     let mut out = Vec::new();

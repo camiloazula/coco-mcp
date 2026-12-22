@@ -14,9 +14,10 @@ use super::parts::secondary_button;
 use crate::theme::tokens;
 use crate::views::muted;
 
-/// The sections the page can document, in page order (the instructions and
-/// the capabilities sit under the title, then the lists), with how each is
-/// read and changed in [`Options`].
+/// The sections the page can document, in page order.
+///
+/// The instructions and the capabilities sit under the title, then come the
+/// lists. Each comes with how it is read and changed in [`Options`].
 type Pick = (
     &'static str,
     &'static str,
@@ -84,8 +85,9 @@ const FORMATS: [Pick; 3] = [
     ),
 ];
 
-/// A row: the title and its description at the left, the control under
-/// them when it is wide, as the chips are.
+/// Returns a row: the title and its description at the left, and the control.
+///
+/// The control goes under them when it is wide, as the chips are.
 fn row(
     title: &'static str,
     description: impl Into<SharedString>,
@@ -108,7 +110,7 @@ fn row(
         .into_any_element()
 }
 
-/// A chip that turns `pick` on or off.
+/// Returns a chip that turns `pick` on or off.
 fn chip(sheet: &ExportDocs, pick: &Pick, cx: &mut Context<ExportDocs>) -> AnyElement {
     let theme = *tokens(cx);
     let (id, label, get, set) = *pick;
@@ -134,7 +136,7 @@ fn chip(sheet: &ExportDocs, pick: &Pick, cx: &mut Context<ExportDocs>) -> AnyEle
         .into_any_element()
 }
 
-/// What the page documents.
+/// Returns what the page documents.
 pub(super) fn include_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
     let chips: Vec<AnyElement> = SECTIONS.iter().map(|part| chip(sheet, part, cx)).collect();
     row(
@@ -149,7 +151,7 @@ pub(super) fn include_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> A
     )
 }
 
-/// Which formats are written.
+/// Returns which formats are written.
 pub(super) fn formats_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
     let chips: Vec<AnyElement> = FORMATS.iter().map(|part| chip(sheet, part, cx)).collect();
     row(
@@ -162,8 +164,10 @@ pub(super) fn formats_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> A
     )
 }
 
-/// Where the files go, which of them are already there, and the button
-/// that opens the folder picker.
+/// Returns the row that says where the files go.
+///
+/// It says which of them are already there, and has the button that opens the
+/// folder picker.
 pub(super) fn folder_row(sheet: &ExportDocs, cx: &mut Context<ExportDocs>) -> AnyElement {
     let theme = *tokens(cx);
     let names = sheet.choices.options.formats.file_names();

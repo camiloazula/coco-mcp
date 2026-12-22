@@ -25,7 +25,7 @@ pub enum Direction {
 }
 
 impl Direction {
-    /// Severity of making the schema stricter.
+    /// Returns the severity of making the schema stricter.
     fn tighten(self) -> Severity {
         match self {
             Self::Input => Severity::Breaking,
@@ -33,7 +33,7 @@ impl Direction {
         }
     }
 
-    /// Severity of making the schema looser.
+    /// Returns the severity of making the schema looser.
     fn loosen(self) -> Severity {
         match self {
             Self::Input => Severity::Compatible,

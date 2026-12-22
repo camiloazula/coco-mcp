@@ -8,8 +8,9 @@ use serde_json::Value;
 use crate::anchors::Anchors;
 use crate::tidy::tidy;
 
-/// `text` with the five characters HTML gives meaning to escaped, safe in
-/// element content and in a quoted attribute alike.
+/// Returns `text` with the five characters HTML gives meaning to escaped.
+///
+/// The result is safe in element content and in a quoted attribute alike.
 pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
@@ -25,9 +26,11 @@ pub(crate) fn escape(text: &str) -> String {
     out
 }
 
-/// GitHub-flavoured Markdown as HTML, fitted to the page (see [`tidy`]).
-/// Raw HTML in the text is shown as text and `javascript:` links are
-/// dropped: the text is the server's, not ours.
+/// Renders GitHub-flavoured Markdown as HTML, fitted to the page (see
+/// [`tidy`]).
+///
+/// Raw HTML in the text is shown as text and `javascript:` links are dropped:
+/// the text is the server's, not ours.
 pub(crate) fn markdown(text: &str, anchors: &Anchors) -> String {
     let options = Options {
         parse: ParseOptions::gfm(),
@@ -43,14 +46,16 @@ pub(crate) fn markdown(text: &str, anchors: &Anchors) -> String {
     }
 }
 
-/// `value` as indented JSON, escaped, with keys, strings, numbers and
-/// literals in spans the page colours.
+/// Returns `value` as indented JSON, escaped.
+///
+/// Keys, strings, numbers and literals are in spans the page colours.
 pub(crate) fn json(value: &Value) -> String {
     highlight(&mcp_exchange::pretty(value))
 }
 
-/// Colour JSON text that is already well formed: a string followed by `:`
-/// is a key.
+/// Colours JSON text that is already well formed.
+///
+/// A string followed by `:` is a key.
 fn highlight(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len() * 2);

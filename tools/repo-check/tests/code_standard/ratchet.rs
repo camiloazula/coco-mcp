@@ -14,18 +14,12 @@ pub(crate) const BLESS: &str = "UPDATE_CODE_STANDARD";
 /// The rules whose rows must equal the baseline, so that they only go down.
 ///
 /// The pull request that empties a rule's rows moves it to [`LIMITS`].
-pub(crate) const RATCHETS: &[&str] = &[
-    "compressed-sentence",
-    "long-page-sentence",
-    "long-sentence",
-    "long-summary",
-    "run-on-summary",
-    "summary-verb",
-];
+pub(crate) const RATCHETS: &[&str] = &["long-page-sentence"];
 
 /// The rules held at zero, but for the rows [`KEPT`] names.
 pub(crate) const LIMITS: &[&str] = &[
     "bool-literals",
+    "compressed-sentence",
     "duplicate-file-name",
     "duplicate-type-name",
     "expect-cognitive_complexity",
@@ -42,11 +36,15 @@ pub(crate) const LIMITS: &[&str] = &[
     "inner-allow",
     "long-cell",
     "long-file",
+    "long-sentence",
+    "long-summary",
     "long-view",
     "root-type",
+    "run-on-summary",
     "short-name",
     "string-error",
     "stringified-error",
+    "summary-verb",
     "ticket-number",
     "vague-name",
     "wide-module",

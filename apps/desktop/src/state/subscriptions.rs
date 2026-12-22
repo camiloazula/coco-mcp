@@ -10,7 +10,9 @@ use crate::explain::explain;
 /// The resources one session is subscribed to, and what became of them.
 #[derive(Debug, Default)]
 pub struct Subscriptions {
-    /// The URIs subscribed to. Private so that every change bumps `rev`.
+    /// The URIs subscribed to.
+    ///
+    /// Private so that every change bumps `rev`.
     uris: BTreeSet<String>,
     /// When each resource last reported a change, as `HH:MM:SS.mmm`.
     updates: HashMap<String, String>,
@@ -37,7 +39,7 @@ impl Subscriptions {
         }
     }
 
-    /// When resource `uri` last reported a change.
+    /// Returns when resource `uri` last reported a change.
     pub fn updated_at(&self, uri: &str) -> Option<&str> {
         self.updates.get(uri).map(String::as_str)
     }
@@ -56,8 +58,10 @@ impl Subscriptions {
 }
 
 impl AppState {
-    /// Subscribe the selected server's session to changes of resource `uri`,
-    /// or end the subscription it has. A subscribed resource is marked in
+    /// Subscribes to changes of resource `uri`, or ends the subscription it
+    /// has.
+    ///
+    /// The session is the selected server's. A subscribed resource is marked in
     /// the list, and a change the server reports reads it again.
     pub fn toggle_subscription(&mut self, uri: String, cx: &mut Context<Self>) {
         let Some(bridge) = self.bridge.clone() else {

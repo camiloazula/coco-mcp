@@ -34,8 +34,9 @@ pub struct Traffic<'a> {
 }
 
 impl Traffic<'_> {
-    /// The event the log shows for it, or `None` for something that is no
-    /// JSON-RPC message.
+    /// Returns the event the log shows for it.
+    ///
+    /// `None` for something that is no JSON-RPC message.
     pub fn event(&self) -> Option<EventKind> {
         let direction = self.direction;
         let object = self.frame.as_object()?;
@@ -83,23 +84,25 @@ impl Traffic<'_> {
     }
 }
 
-/// Told about every agent connection and every message that goes through
-/// it. Called from the gateway's tasks, so an implementation does its work
-/// quickly and hands anything slow to a channel.
+/// Told about every agent connection and every message that goes through it.
+///
+/// Called from the gateway's tasks, so an implementation does its work quickly
+/// and hands anything slow to a channel.
 pub trait Observer: Send + Sync + 'static {
-    /// An agent connected to `namespace`; `session` names the connection.
+    /// Hears that an agent connected to `namespace`; `session` names the
+    /// connection.
     fn opened(&self, _namespace: &str, _session: &str) {}
 
-    /// The agent said who it is.
+    /// Hears that the agent said who it is.
     fn client(&self, _namespace: &str, _session: &str, _info: ClientInfo) {}
 
-    /// A message went by, unchanged.
+    /// Hears that a message went by, unchanged.
     fn frame(&self, _namespace: &str, _session: &str, _traffic: Traffic<'_>) {}
 
-    /// A line the server process wrote to its stderr.
+    /// Hears a line the server process wrote to its stderr.
     fn stderr(&self, _namespace: &str, _session: &str, _line: &str) {}
 
-    /// The connection ended, and why.
+    /// Hears that the connection ended, and why.
     fn closed(&self, _namespace: &str, _session: &str, _reason: &str) {}
 }
 

@@ -98,8 +98,10 @@ fn file_events(
 }
 
 impl AppState {
-    /// Disconnect server `index` when it is connected, connect it when it is off
-    /// or failed. A connect still on its way is left alone.
+    /// Disconnects server `index` when it is connected, connect it when it is
+    /// off or failed.
+    ///
+    /// A connect still on its way is left alone.
     pub fn toggle_connection(&mut self, index: usize, cx: &mut Context<Self>) {
         match self.servers.get(index).map(|server| &server.status) {
             Some(Status::Connected) => self.disconnect(index, cx),
@@ -222,7 +224,7 @@ impl AppState {
         }
     }
 
-    /// Close the session of server `index`.
+    /// Closes the session of server `index`.
     pub fn disconnect(&mut self, index: usize, cx: &mut Context<Self>) {
         if let Some(entry) = self.servers.get_mut(index) {
             entry.generation += 1;
@@ -234,10 +236,11 @@ impl AppState {
         }
     }
 
-    /// Log in again to server `index`, whose OAuth credentials it refused: the
-    /// stored ones are dropped and the browser flow runs again, starting
-    /// from the challenge the server sent. A server without OAuth has
-    /// nothing to log in to; its credentials are set in its settings.
+    /// Logs in again to server `index`, whose OAuth credentials it refused.
+    ///
+    /// The stored ones are dropped and the browser flow runs again, starting
+    /// from the challenge the server sent. A server without OAuth has nothing
+    /// to log in to; its credentials are set in its settings.
     pub fn authorize(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(entry) = self.servers.get(index) else {
             return;
@@ -266,8 +269,9 @@ impl AppState {
         );
     }
 
-    /// The OAuth options a connect of server `index` authorizes with. The
-    /// server named where its authorization metadata is when it turned the
+    /// Returns the OAuth options a connect of server `index` authorizes with.
+    ///
+    /// The server named where its authorization metadata is when it turned the
     /// last attempt away, so the flow starts from that challenge rather than
     /// from guessed well-known locations.
     pub(crate) fn oauth_options(&self, index: usize) -> mcp_auth::OAuthOptions {
@@ -288,9 +292,10 @@ impl AppState {
         }
     }
 
-    /// Mark where server `index`'s new session starts in its log. When the
-    /// separator pushed old rows out, says which, for the views to let go of
-    /// what they kept for them.
+    /// Marks where server `index`'s new session starts in its log.
+    ///
+    /// When the separator pushed old rows out, says which, for the views to let
+    /// go of what they kept for them.
     pub(super) fn open_session_log(&mut self, index: usize) -> Option<Gone> {
         let entry = self.servers.get_mut(index)?;
         if entry.log.start_session(time::OffsetDateTime::now_utc()) == 0 {
@@ -302,8 +307,10 @@ impl AppState {
         Some(Gone::LogRows { server_id, before })
     }
 
-    /// File a batch of server `id`'s events from connection `generation`, in
-    /// the order they happened, with one redraw for all of them.
+    /// Files a batch of server `id`'s events from connection `generation`.
+    ///
+    /// They are filed in the order they happened, with one redraw for all of
+    /// them.
     pub(super) fn push_events(
         &mut self,
         id: &str,
@@ -329,8 +336,10 @@ impl AppState {
         }
     }
 
-    /// The model half of [`Self::push_events`]. The events of a connection
-    /// that was replaced, or of a server that was deleted, change nothing.
+    /// Returns the model half of [`Self::push_events`].
+    ///
+    /// The events of a connection that was replaced, or of a server that was
+    /// deleted, change nothing.
     pub(super) fn apply_events(
         &mut self,
         id: &str,
@@ -379,11 +388,12 @@ impl AppState {
                 match state {
                     // The end of a session that was up. mcp-core says whether
                     // it failed (the server ended it, its transport broke, it
-                    // stopped answering) or was closed. A connect that fails
-                    // says why through its own result, in the pane's words:
-                    // its state change, on another channel and in no set
-                    // order with it, must not overwrite that, so only a
-                    // session that was up ends here.
+                    // stopped answering) or was closed.
+                    //
+                    // A connect that fails says why through its own result, in
+                    // the pane's words. Its state change comes on another
+                    // channel, in no set order with that result, and must not
+                    // overwrite it. So only a session that was up ends here.
                     ConnectionState::Failed | ConnectionState::Disconnected
                         if entry.status == Status::Connected =>
                     {
@@ -417,9 +427,10 @@ impl AppState {
         applied
     }
 
-    /// Read the lists of `kinds` of server `id` again, which the server said
-    /// changed, and put them in place of the old ones without reconnecting.
-    /// What was added or altered is marked in the list until selected.
+    /// Reads the lists of `kinds` of server `id` again, without reconnecting.
+    ///
+    /// The server said they changed. The new ones take the place of the old,
+    /// and what was added or altered is marked in the list until selected.
     fn relist(&mut self, id: &str, kinds: Vec<ListKind>, cx: &mut Context<Self>) {
         let Some(bridge) = self.bridge.clone() else {
             return;

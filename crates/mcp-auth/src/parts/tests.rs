@@ -7,9 +7,10 @@ use crate::MemoryStore;
 
 const LIMIT: usize = 64;
 
-/// A keyring that refuses a secret over `LIMIT` UTF-16 code units, as
-/// the Windows Credential Manager does over its own, and every write
-/// once `full`.
+/// A keyring that refuses a secret over `LIMIT` UTF-16 code units.
+///
+/// The Windows Credential Manager does so over its own limit. Once `full`, it
+/// refuses every write.
 #[derive(Default)]
 struct Capped {
     entries: MemoryStore,

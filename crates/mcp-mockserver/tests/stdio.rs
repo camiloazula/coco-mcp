@@ -1,5 +1,6 @@
-//! Spawns the real `mcp-mockserver` binary over stdio and drives it through
-//! `mcp-core`, exactly like the app and the CLI will.
+//! Drives the real `mcp-mockserver` binary over stdio, through `mcp-core`.
+//!
+//! The app and the CLI spawn a server the same way.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -176,8 +177,9 @@ async fn schema_flag_accepts_an_equals_sign() {
     assert!(snap.instructions.as_deref().unwrap().contains("schema v2"));
 }
 
-/// The mock server started with an argument it refuses: it says why on
-/// stderr and exits.
+/// Returns the mock server started with an argument it refuses.
+///
+/// It says why on stderr and exits.
 fn refused() -> ServerSpec {
     let ServerSpec::Stdio { command, .. } = spec("v1") else {
         unreachable!()

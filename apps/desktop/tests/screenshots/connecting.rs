@@ -16,10 +16,11 @@ use crate::harness::{
     wait_for_response,
 };
 
-/// A server whose resource list is broken and which never implemented
-/// templates: the session is kept, the resources view says why it is
-/// empty, the partial snapshot does not become the baseline, and tools
-/// still answer.
+/// Drives a server whose resource list is broken.
+///
+/// It never implemented templates either. The session is kept, the resources
+/// view says why it is empty, the partial snapshot does not become the
+/// baseline, and tools still answer.
 pub(crate) fn tolerant_connect_flow() {
     use coco_mcp::calls::ResponseStatus;
     use coco_mcp::state::Mode;
@@ -113,9 +114,10 @@ pub(crate) fn tolerant_connect_flow() {
     );
 }
 
-/// A mode with a failed list beside one that was read: the list column
-/// names the failure above the items that arrived, and the detail pane
-/// asks for a selection instead of saying nothing could be listed, also
+/// Drives a mode with a failed list beside one that was read.
+///
+/// The list column names the failure above the items that arrived. The detail
+/// pane asks for a selection instead of saying nothing could be listed, also
 /// once the filter hides every row.
 pub(crate) fn failed_list_beside_items_flow() {
     use coco_mcp::state::Mode;
@@ -183,8 +185,10 @@ pub(crate) fn failed_list_beside_items_flow() {
     .unwrap();
 }
 
-/// A server that exits while starting: its stderr says why, and Retry
-/// keeps that explanation above a separator instead of clearing it.
+/// Drives a server that exits while starting.
+///
+/// Its stderr says why, and Retry keeps that explanation above a separator
+/// instead of clearing it.
 pub(crate) fn failed_connect_keeps_its_log_flow() {
     use coco_mcp::state::LogFilter;
     let mock = mock_binary();
@@ -255,8 +259,9 @@ pub(crate) fn failed_connect_keeps_its_log_flow() {
     .unwrap();
 }
 
-/// HTTP transport with a bearer token typed into the form; the token is
-/// kept in the (in-memory) secret store and the mock requires it.
+/// Drives the HTTP transport with a bearer token typed into the form.
+///
+/// The token is kept in the (in-memory) secret store and the mock requires it.
 pub(crate) fn http_bearer_flow() {
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let server = futures::executor::block_on(bridge.run(async move {

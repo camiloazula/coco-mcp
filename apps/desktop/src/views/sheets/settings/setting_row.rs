@@ -53,8 +53,10 @@ pub(super) fn choice(
         .into_any_element()
 }
 
-/// A row: its title with the description under it at the left, and the
-/// control at the right.
+/// Returns a row of the sheet.
+///
+/// Its title is at the left with the description under it, and the control at
+/// the right.
 pub(super) fn row(
     title: impl Into<SharedString>,
     description: Vec<AnyElement>,
@@ -84,7 +86,7 @@ pub(super) fn row(
         .into_any_element()
 }
 
-/// A description line under a row's title.
+/// Returns a description line under a row's title.
 pub(super) fn note(cx: &App, text: impl Into<SharedString>) -> AnyElement {
     muted(cx, 12., text).whitespace_normal().into_any_element()
 }

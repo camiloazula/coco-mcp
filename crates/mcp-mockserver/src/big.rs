@@ -6,16 +6,17 @@ use rmcp::model::{ContentBlock, ResourceContents};
 
 use crate::args::{DEFAULT_PROSE_KB, MAX_PROSE_KB, ProseArgs};
 
-/// URI prefix of the large resources: `mock://big/rows.json`,
-/// `mock://big/prose.txt` and `mock://big/readme.md` at [`DEFAULT_PROSE_KB`],
-/// and the template `mock://big/{kind}/{kilobytes}` for any size of `json`,
-/// `text` or `markdown`.
+/// URI prefix of the large resources.
+///
+/// `mock://big/rows.json`, `mock://big/prose.txt` and `mock://big/readme.md`
+/// are at [`DEFAULT_PROSE_KB`]. The template `mock://big/{kind}/{kilobytes}`
+/// gives any size of `json`, `text` or `markdown`.
 pub const BIG_PREFIX: &str = "mock://big/";
 
 /// The kinds a large answer comes in.
 pub const BIG_KINDS: [&str; 3] = ["json", "text", "markdown"];
 
-/// The bytes `text` and `markdown` were asked for.
+/// Returns the bytes `text` and `markdown` were asked for.
 pub(crate) fn prose_bytes(args: &ProseArgs) -> usize {
     let kilobytes = args.kilobytes.unwrap_or(DEFAULT_PROSE_KB).min(MAX_PROSE_KB);
     usize::try_from(kilobytes)
@@ -23,7 +24,7 @@ pub(crate) fn prose_bytes(args: &ProseArgs) -> usize {
         .saturating_mul(1024)
 }
 
-/// At least `bytes` of JSON: an object with a count and its records.
+/// Returns at least `bytes` of JSON: an object with a count and its records.
 pub(crate) fn big_json(bytes: usize) -> String {
     let mut text = String::with_capacity(bytes + 256);
     text.push_str("{\"records\":[");
@@ -43,8 +44,10 @@ pub(crate) fn big_json(bytes: usize) -> String {
     text
 }
 
-/// About `bytes` of `kind` as a content block: JSON and text as text
-/// blocks, Markdown as an embedded `text/markdown` resource at `uri`.
+/// Returns about `bytes` of `kind` as a content block.
+///
+/// JSON and text are text blocks. Markdown is an embedded `text/markdown`
+/// resource at `uri`.
 pub(crate) fn big_block(kind: &str, bytes: usize, uri: &str) -> Option<ContentBlock> {
     Some(match kind {
         "json" => ContentBlock::text(big_json(bytes)),
@@ -59,8 +62,10 @@ pub(crate) fn big_block(kind: &str, bytes: usize, uri: &str) -> Option<ContentBl
     })
 }
 
-/// The large resource `uri`, whose path under [`BIG_PREFIX`] is `rest`: one
-/// of the three listed at the default size, or `{kind}/{kilobytes}`.
+/// Returns the large resource `uri`, whose path under [`BIG_PREFIX`] is `rest`.
+///
+/// `rest` is one of the three listed at the default size, or
+/// `{kind}/{kilobytes}`.
 pub(crate) fn big_resource(uri: &str, rest: &str) -> Option<ResourceContents> {
     let (kind, kilobytes) = match rest {
         "rows.json" => ("json", None),
@@ -86,7 +91,7 @@ pub(crate) fn big_resource(uri: &str, rest: &str) -> Option<ResourceContents> {
     })
 }
 
-/// At least `bytes` of numbered lines of plain text.
+/// Returns at least `bytes` of numbered lines of plain text.
 pub(crate) fn prose(bytes: usize) -> String {
     let mut text = String::with_capacity(bytes + 128);
     let mut line = 1;
@@ -101,8 +106,10 @@ pub(crate) fn prose(bytes: usize) -> String {
     text
 }
 
-/// At least `bytes` of Markdown: numbered sections with a paragraph, a
-/// list, a code block and a table each.
+/// Returns at least `bytes` of Markdown.
+///
+/// It is numbered sections with a paragraph, a list, a code block and a table
+/// each.
 pub(crate) fn markdown(bytes: usize) -> String {
     let mut text = String::with_capacity(bytes + 512);
     text.push_str("# A long document\n\n");

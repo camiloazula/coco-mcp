@@ -1,4 +1,6 @@
-//! GPUI desktop app. Thin views over the `mcp-*` crates.
+//! GPUI desktop app.
+//!
+//! Thin views over the `mcp-*` crates.
 //!
 //! The crate is a library so the headless screenshot tests can drive the
 //! same views the binary shows; `main.rs` only calls [`run`].
@@ -38,7 +40,9 @@ pub const APP_NAME: &str = "Coco MCP";
 /// Window size from the design.
 pub const WINDOW_SIZE: (f32, f32) = (1200., 760.);
 
-/// Window options: transparent OS title bar so the app draws its own 36px bar.
+/// Returns the window options: a transparent OS title bar.
+///
+/// The app draws its own 36px bar.
 pub fn window_options(cx: &gpui_kit::App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
@@ -61,9 +65,11 @@ fn open_store() -> Result<mcp_store::Store, NoDatabase> {
     }
 }
 
-/// The app's model over `store`. Without a database the app still runs,
-/// but says so from the first frame and refuses changes it could not keep;
-/// it never falls back to a model that keeps servers in memory.
+/// Returns the app's model over `store`.
+///
+/// Without a database the app still runs, but says so from the first frame and
+/// refuses changes it could not keep. It never falls back to a model that keeps
+/// servers in memory.
 fn model(bridge: Option<Bridge>, store: Result<mcp_store::Store, NoDatabase>) -> AppState {
     match store {
         Ok(store) => AppState::new(bridge, Some(store)),
@@ -74,7 +80,7 @@ fn model(bridge: Option<Bridge>, store: Result<mcp_store::Store, NoDatabase>) ->
     }
 }
 
-/// Start the desktop app.
+/// Starts the desktop app.
 ///
 /// The database is opened, and its server rows and theme read, before the
 /// window opens: the first frame draws the sidebar in that theme. Nothing

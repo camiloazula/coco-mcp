@@ -1,11 +1,14 @@
-//! The `rmcp` client handler: answers server-initiated requests according to
-//! a per-server [`ServerRequestPolicy`] and turns server notifications into
-//! semantic events.
+//! The `rmcp` client handler, which answers what the server asks and reports
+//! what it notifies.
 //!
-//! A legacy server sends sampling, elicitation and roots requests of its own;
-//! a 2026-07-28 server asks for them inside a round trip instead. Both are
-//! answered by `CocoClient::answer`, so the policy and the dialog are
-//! the same in either era.
+//! It answers server-initiated requests according to a per-server
+//! [`ServerRequestPolicy`], and turns server notifications into semantic
+//! events.
+//!
+//! A legacy server sends sampling, elicitation and roots requests of its own; a
+//! 2026-07-28 server asks for them inside a round trip instead. Both are
+//! answered by `CocoClient::answer`, so the policy and the dialog are the same
+//! in either era.
 
 #![expect(
     deprecated,
@@ -76,13 +79,14 @@ pub enum RootsPolicy {
 
 /// Per-server configuration for server-initiated requests.
 ///
-/// The default puts a person in the loop: sampling, elicitation and roots
-/// are all `Prompt`, so every server-initiated request is shown to whoever
-/// listens to the session's events instead of being auto-answered. A
-/// session nobody listens to falls back at once (sampling is refused,
+/// The default puts a person in the loop. Sampling, elicitation and roots are
+/// all `Prompt`, so every server-initiated request is shown to whoever listens
+/// to the session's events instead of being auto-answered.
+///
+/// A session nobody listens to falls back at once (sampling is refused,
 /// elicitation declined, no roots), so the default never stalls a caller
-/// without a listener. A caller that listens but has nobody to ask, such as
-/// a terminal printing the event log, sets `Reject`, `Decline` and `Fixed`
+/// without a listener. A caller may listen but have nobody to ask, such as a
+/// terminal printing the event log. It sets `Reject`, `Decline` and `Fixed`
 /// itself rather than waiting out `prompt_timeout`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ServerRequestPolicy {
@@ -136,7 +140,7 @@ pub struct CocoClient {
 }
 
 impl CocoClient {
-    /// Create a handler reporting to `sink`.
+    /// Creates a handler reporting to `sink`.
     pub fn new(sink: EventSink, policy: ServerRequestPolicy, client: Implementation) -> Self {
         // The typed builder is only compiled with rmcp's `server`/`macros`
         // features; the JSON form is the wire format and needs neither.
@@ -162,9 +166,10 @@ impl CocoClient {
         self.policy.clone()
     }
 
-    /// Emit a `ServerRequest` event and wait for an answer. Returns `None`
-    /// when nobody is listening, the wait timed out, or the request was
-    /// withdrawn (`cancelled`), so the caller applies its fallback.
+    /// Emits a `ServerRequest` event and waits for an answer.
+    ///
+    /// Returns `None` when nobody is listening, the wait timed out, or the
+    /// request was withdrawn (`cancelled`), so the caller applies its fallback.
     async fn ask(
         &self,
         id: Value,
@@ -186,10 +191,11 @@ impl CocoClient {
         }
     }
 
-    /// Answer a request for `kind` the way the policy says, asking a person
-    /// where it says to: the JSON result the server is sent, or the error it
-    /// is refused with. `id` names the request to whoever answers it;
-    /// `cancelled` withdraws it.
+    /// Answers a request for `kind` the way the policy says.
+    ///
+    /// It asks a person where the policy says to. Returns the JSON result the
+    /// server is sent, or the error it is refused with. `id` names the request
+    /// to whoever answers it; `cancelled` withdraws it.
     pub(crate) async fn answer(
         &self,
         id: Value,
@@ -260,9 +266,11 @@ impl CocoClient {
     }
 }
 
-/// What an input request of a round trip asks for, read from its JSON rather
-/// than from `rmcp`'s types, so a field the 2026-07-28 revision dropped (a URL
-/// elicitation's `elicitationId`) is not required.
+/// Returns what an input request of a round trip asks for.
+///
+/// It is read from its JSON rather than from `rmcp`'s types. A field the
+/// 2026-07-28 revision dropped (a URL elicitation's `elicitationId`) is then
+/// not required.
 pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, Error> {
     let method = request
         .get("method")
@@ -308,9 +316,9 @@ pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, E
     }
 }
 
-/// A URL a server asks the client to open, admitted only when a browser is
-/// what would open it: `http` or `https`, nothing that launches another
-/// program.
+/// Returns a URL a server asks the client to open, when a browser opens it.
+///
+/// Only `http` and `https` are admitted, nothing that launches another program.
 fn web_url(url: &str) -> Result<String, Error> {
     match url::Url::parse(url) {
         Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => Ok(url.to_owned()),
@@ -336,7 +344,7 @@ fn rejected(message: impl Into<String>) -> ErrorData {
     )
 }
 
-/// An answer as the typed result `rmcp` sends back.
+/// Returns an answer as the typed result `rmcp` sends back.
 fn typed<T: DeserializeOwned>(answer: Value) -> Result<T, ErrorData> {
     serde_json::from_value(answer)
         .map_err(|error| ErrorData::internal_error(error.to_string(), None))

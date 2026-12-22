@@ -1,5 +1,6 @@
-//! The same documentation as the page, as one GitHub-flavoured Markdown file:
-//! for a repository, a wiki or anywhere a page of HTML is not welcome.
+//! The same documentation as the page, as one GitHub-flavoured Markdown file.
+//!
+//! It is for a repository, a wiki or anywhere a page of HTML is not welcome.
 
 use std::fmt::Write as _;
 

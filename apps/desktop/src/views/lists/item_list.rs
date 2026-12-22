@@ -153,7 +153,7 @@ fn empty_text(state: &AppState) -> String {
     }
 }
 
-/// One muted 28px line where the rows would be.
+/// Returns one muted 28px line where the rows would be.
 fn note_row(cx: &App, id: &'static str, text: impl Into<gpui_kit::SharedString>) -> AnyElement {
     v_flex()
         .flex_1()
@@ -171,8 +171,10 @@ fn note_row(cx: &App, id: &'static str, text: impl Into<gpui_kit::SharedString>)
         .into_any_element()
 }
 
-/// Scroll the selected row into view when a key or a selection by name moved
-/// it off screen; a row already in view stays where it is.
+/// Scrolls the selected row into view when it moved off screen.
+///
+/// A key or a selection by name moved it. A row already in view stays where it
+/// is.
 pub(crate) fn reveal_selection(workspace: &Workspace, cx: &App) {
     if let Some(index) = workspace.state.read(cx).listing.selected {
         workspace

@@ -26,10 +26,12 @@ pub(super) struct Row<'a> {
     pub(super) why: &'static str,
 }
 
-/// One 28px row, with the accent bar when selected. A row that opens
-/// nothing is drawn faint and says why on hover and when pressed, except
-/// the Server view's Settings row, which is the app's own: without a
-/// session it goes to the settings the pane shows, as Edit Server does.
+/// Returns one 28px row, with the accent bar when selected.
+///
+/// A row that opens nothing is drawn faint and says why on hover and when
+/// pressed. The Server view's Settings row is the exception, because it is the
+/// app's own. Without a session it goes to the settings the pane shows, as Edit
+/// Server does.
 pub(super) fn item_row(row: Row<'_>, entity: &Entity<AppState>, cx: &App) -> AnyElement {
     let Row {
         index,

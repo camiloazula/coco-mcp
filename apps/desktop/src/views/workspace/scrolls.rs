@@ -9,8 +9,10 @@ pub(crate) struct ListScrolls {
     pub(crate) items: UniformListScrollHandle,
     /// Scroll state of the sidebar's server rows.
     pub(crate) servers: ScrollHandle,
-    /// The server and item last scrolled into view, so a selection moved from
-    /// anywhere (a key, the palette, a history row) is followed once.
+    /// The server and item last scrolled into view.
+    ///
+    /// A selection moved from anywhere (a key, the palette, a history row) is
+    /// then followed once.
     followed: (Option<usize>, Option<usize>),
 }
 

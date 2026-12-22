@@ -9,10 +9,10 @@ use crate::state::confirm::Deletion;
 use crate::state::server_form::ImportedServer;
 use crate::state::{Confirm, Imported, Mode, Screen, keyring_id};
 
-// Model-only checks: `add_server`, `update_server` and `import_servers`
-// run the functions below in the background and apply the outcome with
-// `push_saved`, `apply_edit` and `apply_import`; the headless UI flows
-// drive them through the form.
+// Model-only checks. In the app, `add_server`, `update_server` and
+// `import_servers` run the functions below in the background, and apply the
+// outcome with `push_saved`, `apply_edit` and `apply_import`. The headless UI
+// flows drive them through the form.
 
 #[test]
 fn delete_needs_confirmation() {

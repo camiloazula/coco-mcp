@@ -1,9 +1,9 @@
 //! What each copy and export action produces.
 //!
-//! Kept apart from the handlers that fire them so every payload is a plain
-//! function of the model: the tests build them without a save panel, and the
-//! menu bar, the palette and the toolbar button can never disagree about
-//! what "copy the request" means.
+//! Kept apart from the handlers that fire them, so every payload is a plain
+//! function of the model. The tests build them without a save panel. The menu
+//! bar, the palette and the toolbar button can never disagree about what "copy
+//! the request" means.
 
 use futures::channel::oneshot;
 use gpui_kit::{App, Context};
@@ -32,7 +32,7 @@ pub enum Export {
 }
 
 impl Export {
-    /// What the confirmation and the palette call it.
+    /// Returns what the confirmation and the palette call it.
     pub fn label(self) -> &'static str {
         match self {
             Self::Snapshot => "snapshot",
@@ -43,8 +43,9 @@ impl Export {
     }
 }
 
-/// The JSON-RPC message the current screen would send, built from the
-/// form as it stands rather than from a validated call.
+/// Returns the JSON-RPC message the current screen would send.
+///
+/// It is built from the form as it stands rather than from a validated call.
 pub fn request_message(workspace: &Workspace, cx: &mut Context<Workspace>) -> Option<Value> {
     if workspace.state.read(cx).form.screen != Screen::Detail {
         return None;
@@ -95,8 +96,9 @@ pub fn request_message(workspace: &Workspace, cx: &mut Context<Workspace>) -> Op
     Some(mcp_exchange::json_rpc(method, &params))
 }
 
-/// The same message as a `curl` command. `None` for a stdio server,
-/// which has no endpoint to post to.
+/// Returns the same message as a `curl` command.
+///
+/// `None` for a stdio server, which has no endpoint to post to.
 pub fn request_curl(workspace: &Workspace, cx: &mut Context<Workspace>) -> Option<String> {
     let body = request_message(workspace, cx)?;
     let spec = workspace.state.read(cx).server()?.record.spec.clone();
@@ -111,7 +113,7 @@ pub fn request_curl(workspace: &Workspace, cx: &mut Context<Workspace>) -> Optio
     }))
 }
 
-/// The whole result under the current selection, pretty-printed.
+/// Returns the whole result under the current selection, pretty-printed.
 pub fn response_json(workspace: &Workspace, cx: &App) -> Option<String> {
     let state = workspace.state.read(cx);
     let raw = match (state.listing.mode, state.response()) {
@@ -124,14 +126,15 @@ pub fn response_json(workspace: &Workspace, cx: &App) -> Option<String> {
     (!empty).then(|| mcp_exchange::pretty(raw))
 }
 
-/// The client configuration for the selected server, or for all of them
-/// when none is selected.
+/// Returns the client configuration for the selected server.
+///
+/// It is for all of them when none is selected.
 pub fn client_config(workspace: &Workspace, cx: &App) -> ClientConfig {
     let state = workspace.state.read(cx);
     config_of(state, state.server())
 }
 
-/// The bearer token of the selected server, read from the secret store.
+/// Returns the bearer token of the selected server, read from the secret store.
 ///
 /// The only path by which a live credential leaves the keyring, and it
 /// is reached only from an action whose name says so. Blocking: the
@@ -144,17 +147,20 @@ pub fn bearer_token(workspace: &Workspace, cx: &App) -> Option<String> {
     state.secrets.get(&id).ok().flatten()
 }
 
-/// The suggested file name and the bytes of an export, or `None` when
-/// there is nothing to write.
+/// Returns the suggested file name and the bytes of an export.
+///
+/// `None` when there is nothing to write.
 pub fn export(workspace: &Workspace, kind: Export, cx: &App) -> Option<(String, Vec<u8>)> {
     let state = workspace.state.read(cx);
     export_of(state, kind, state.server())
 }
 
-/// An export once what it needs is read. A history export of a server
-/// whose stored calls are unread waits for them, and stays that server's
-/// when another is selected meanwhile. Resolves to `None` when there is
-/// nothing to write; dropped when the server was deleted first.
+/// Returns an export once what it needs is read.
+///
+/// A history export of a server whose stored calls are unread waits for them,
+/// and stays that server's when another is selected meanwhile. Resolves to
+/// `None` when there is nothing to write; dropped when the server was deleted
+/// first.
 pub fn export_ready(
     workspace: &Workspace,
     kind: Export,
@@ -192,7 +198,7 @@ pub fn export_ready(
     exported
 }
 
-/// The client configuration for `server`, or for every server without one.
+/// Returns the client configuration for `server`, or for every server without one.
 fn config_of(state: &AppState, server: Option<&ServerEntry>) -> ClientConfig {
     let records: Vec<_> = match server {
         Some(server) => vec![server.record.clone()],
@@ -201,8 +207,9 @@ fn config_of(state: &AppState, server: Option<&ServerEntry>) -> ClientConfig {
     mcp_exchange::client_config(&records)
 }
 
-/// The suggested file name and the bytes of an export of `server`, or `None`
-/// when there is nothing to write.
+/// Returns the suggested file name and the bytes of an export of `server`.
+///
+/// `None` when there is nothing to write.
 fn export_of(
     state: &AppState,
     kind: Export,

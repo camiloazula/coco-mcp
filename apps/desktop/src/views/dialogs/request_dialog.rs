@@ -1,9 +1,10 @@
 //! Modal for server-initiated requests: `elicitation/create`,
 //! `sampling/createMessage` and `roots/list` (the answers are built in
-//! `request_answers.rs`). Hand-written overlay rather than
-//! gpui-component's `Dialog`: the design's dialog chrome (hairline card,
-//! text buttons, accent primary) does not match the component's styling,
-//! and the overlay is a few dozen lines.
+//! `request_answers.rs`).
+//!
+//! Hand-written overlay rather than gpui-component's `Dialog`: the design's
+//! dialog chrome (hairline card, text buttons, accent primary) does not match
+//! the component's styling, and the overlay is a few dozen lines.
 
 use std::rc::Rc;
 
@@ -24,8 +25,9 @@ use kinds::kind_body;
 
 mod kinds;
 
-/// Tree prefix of the dialog's request payload. One dialog is open at a time,
-/// so a single key is enough.
+/// Tree prefix of the dialog's request payload.
+///
+/// One dialog is open at a time, so a single key is enough.
 pub const REQUEST_TREE: &str = "req:request";
 
 /// The request the dialog asks about, copied out of the model.
@@ -203,8 +205,10 @@ fn answers(wording: &Wording, cx: &Context<Workspace>) -> impl IntoElement {
         )
 }
 
-/// The kind-specific body, followed by the whole request as a folded tree so
-/// nothing the server sent is hidden from the person answering it.
+/// Returns the kind-specific body, followed by the whole request.
+///
+/// The request is a folded tree, so nothing the server sent is hidden from the
+/// person answering it.
 fn body(
     workspace: &mut Workspace,
     kind: &ServerRequestKind,

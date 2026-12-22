@@ -35,7 +35,7 @@ fn events_flag_streams_wire_log_to_stderr() {
     assert!(err.contains("[state]"), "{err}");
 }
 
-/// Spawn the mock over HTTP with a bearer token, then hit it with --bearer-env.
+/// Spawns the mock over HTTP with a bearer token, then hits it with --bearer-env.
 #[test]
 fn http_source_with_bearer_env() {
     use std::io::{BufRead, BufReader};

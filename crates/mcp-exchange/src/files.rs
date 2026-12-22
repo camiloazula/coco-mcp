@@ -1,5 +1,7 @@
-//! File formats: one JSON document per artefact, JSON Lines for the two
-//! streams, Markdown for a diff that is going into a pull request.
+//! File formats: what an export writes and an import reads.
+//!
+//! One JSON document per artefact, JSON Lines for the two streams, and Markdown
+//! for a diff that is going into a pull request.
 
 use std::fmt::Write as _;
 
@@ -32,15 +34,19 @@ struct LogRecord<'a> {
     payload: &'a Value,
 }
 
-/// A snapshot as indented JSON. This is the artefact `mcp-diff` compares, so
-/// an exported snapshot can serve as a baseline in a repository.
+/// Returns a snapshot as indented JSON.
+///
+/// This is the artefact `mcp-diff` compares, so an exported snapshot can serve
+/// as a baseline in a repository.
 pub fn snapshot_json(snapshot: &Snapshot) -> String {
     line(serde_json::to_value(snapshot).unwrap_or(Value::Null))
 }
 
-/// The log as JSON Lines, oldest first. One message per line, so the file
-/// greps and streams; the wall-clock time is RFC 3339 rather than the
-/// drawer's `HH:MM:SS.mmm`, which is only good for reading on screen.
+/// Returns the log as JSON Lines, oldest first.
+///
+/// One message per line, so the file greps and streams; the wall-clock time is
+/// RFC 3339 rather than the drawer's `HH:MM:SS.mmm`, which is only good for
+/// reading on screen.
 pub fn log_jsonl(lines: &[LogLine<'_>]) -> String {
     jsonl(lines.iter().map(|line| LogRecord {
         at: line.at.format(&Rfc3339).unwrap_or_default(),
@@ -50,12 +56,12 @@ pub fn log_jsonl(lines: &[LogLine<'_>]) -> String {
     }))
 }
 
-/// Recorded calls as JSON Lines, oldest first.
+/// Writes recorded calls as JSON Lines, oldest first.
 pub fn history_jsonl(records: &[CallRecord]) -> String {
     jsonl(records.iter().rev())
 }
 
-/// A diff as a Markdown table, for a changelog or a pull request.
+/// Returns a diff as a Markdown table, for a changelog or a pull request.
 pub fn diff_markdown(server: &str, diff: &SnapshotDiff) -> String {
     let mut out = format!(
         "# {server}: changes since the last snapshot\n\n{}\n",
@@ -94,7 +100,7 @@ pub fn diff_markdown(server: &str, diff: &SnapshotDiff) -> String {
     out
 }
 
-/// A suggested file name: `weather-log.jsonl`.
+/// Returns a suggested file name: `weather-log.jsonl`.
 pub fn file_name(server: &str, what: &str, extension: &str) -> String {
     let stem = slug(server);
     if stem.is_empty() {
@@ -104,7 +110,9 @@ pub fn file_name(server: &str, what: &str, extension: &str) -> String {
     }
 }
 
-/// A pipe would end the Markdown cell early, and a newline the row.
+/// Escapes `text` for a Markdown table cell.
+///
+/// A pipe would end the cell early, and a newline the row.
 fn cell(text: &str) -> String {
     text.replace('|', r"\|").replace('\n', " ")
 }

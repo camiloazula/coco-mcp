@@ -1,16 +1,18 @@
 //! The HTML the `markdown` crate makes from a server's text, fitted to the
-//! page. Hand-written: no crate rewrites HTML without a parser and its
-//! dependencies, and the input is the crate's own well-formed output, where
-//! text is escaped and `<` only ever opens a tag.
+//! page.
+//!
+//! Hand-written: no crate rewrites HTML without a parser and its dependencies.
+//! The input is the crate's own well-formed output, where text is escaped and
+//! `<` only ever opens a tag.
 //!
 //! - A rustdoc shortcut link, ``[`MAX_PROSE_KB`]``, which Markdown leaves as
-//!   brackets around code, becomes the code alone, or a link when the name
-//!   is an item on the page.
-//! - A link whose target was refused (`javascript:`, `data:`), or that
-//!   points within the page at nothing there, is plain text. One written as
+//!   brackets around code, becomes the code alone, or a link when the name is
+//!   an item on the page.
+//! - A link whose target was refused (`javascript:`, `data:`), or that points
+//!   within the page at nothing there, is plain text. One written as
 //!   `#tool/name` lands on that item.
-//! - An image would be a request the page does not make: it becomes a link
-//!   to the image, named by its alt text.
+//! - An image would be a request the page does not make: it becomes a link to
+//!   the image, named by its alt text.
 //! - A link to the web opens in a new tab and sends no referrer.
 //! - Headings step down to `h4`-`h6`, under the page's own `h1`-`h3`.
 
@@ -18,12 +20,12 @@ use std::fmt::Write as _;
 
 use crate::anchors::Anchors;
 
-/// `html` from the `markdown` crate, fitted to the page.
+/// Returns `html` from the `markdown` crate, fitted to the page.
 pub(crate) fn tidy(html: &str, anchors: &Anchors) -> String {
     tags(&shortcut_links(html, anchors), anchors)
 }
 
-/// ``[<code>NAME</code>]`` as the code alone, or a link to the item called
+/// Returns ``[<code>NAME</code>]`` as the code alone, or a link to the item called
 /// `NAME`.
 fn shortcut_links(html: &str, anchors: &Anchors) -> String {
     const OPEN: &str = "[<code>";
@@ -57,7 +59,7 @@ fn shortcut_links(html: &str, anchors: &Anchors) -> String {
     out
 }
 
-/// The tag rewrites: refused links, links within the page, images, outside
+/// Returns the tag rewrites: refused links, links within the page, images, outside
 /// links and headings.
 fn tags(html: &str, anchors: &Anchors) -> String {
     let mut out = String::with_capacity(html.len() + 64);
@@ -143,7 +145,9 @@ fn tags(html: &str, anchors: &Anchors) -> String {
     out
 }
 
-/// `<a href="x">` → `a`, `</a>` → `/a`, `<br />` → `br`.
+/// Returns the name in `tag`, without its attributes.
+///
+/// `<a href="x">` gives `a`, `</a>` gives `/a`, and `<br />` gives `br`.
 fn tag_name(tag: &str) -> &str {
     let inner = &tag[1..tag.len() - 1];
     let end = inner
@@ -156,7 +160,7 @@ fn tag_name(tag: &str) -> &str {
     &inner[..end]
 }
 
-/// The value of `name="…"` in `tag`, as written (still escaped).
+/// Returns the value of `name="…"` in `tag`, as written (still escaped).
 fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     let key = format!(" {name}=\"");
     let start = tag.find(&key)? + key.len();
@@ -164,7 +168,7 @@ fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     Some(&tag[start..start + len])
 }
 
-/// A link that leaves the page for the web.
+/// Returns a link that leaves the page for the web.
 fn is_web(href: &str) -> bool {
     let lower = href.to_ascii_lowercase();
     lower.starts_with("http://") || lower.starts_with("https://")

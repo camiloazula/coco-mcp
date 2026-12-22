@@ -1,9 +1,13 @@
-//! The body of an answered request, drawn by what it holds: structured
-//! content and JSON text as trees, Markdown rendered, other text verbatim,
-//! and base64 blobs through `blob.rs`. A text block is parsed and copied
-//! once while it is drawn, in [`Decoded`], not on every frame; plain text
-//! is a read-only text area (`plain.rs`), which lays out only the lines in
-//! view.
+//! The body of an answered request, drawn by what it holds.
+//!
+//! - Structured content and JSON text are trees.
+//! - Markdown is rendered.
+//! - Other text is verbatim, in a read-only text area (`plain.rs`) that lays
+//!   out only the lines in view.
+//! - Base64 blobs go through `blob.rs`.
+//!
+//! A text block is parsed and copied once while it is drawn, in [`Decoded`],
+//! not on every frame.
 
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,8 +26,9 @@ mod blocks;
 pub(super) mod kept;
 mod plain;
 
-/// What drawing a body needs besides the result: the folds of its trees and
-/// the cache its blobs are decoded into.
+/// What drawing a body needs besides the result.
+///
+/// The folds of its trees, and the cache its blobs are decoded into.
 pub(super) struct Draw<'a> {
     /// Fold state of every tree in the window.
     pub folds: &'a Folds<'a>,
@@ -35,15 +40,16 @@ fn text_field<'a>(value: &'a Value, name: &str) -> Option<&'a str> {
     value.get(name).and_then(Value::as_str)
 }
 
-/// A drawn body, and whether it takes the whole height it is given: a
-/// response that is one plain text block fills the response panel with its
-/// text area instead of scrolling the panel around it.
+/// A drawn body, and whether it takes the whole height it is given.
+///
+/// A response that is one plain text block does. It fills the response panel
+/// with its text area instead of scrolling the panel around it.
 pub(super) struct Body {
     pub element: AnyElement,
     pub fills: bool,
 }
 
-/// The body of a `method` result, every element id under `prefix`.
+/// Returns the body of a `method` result, every element id under `prefix`.
 pub(crate) fn body(method: &str, raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
     match method {
         "resources/read" => resource_body(raw, prefix, draw, cx),
@@ -114,7 +120,7 @@ fn tool_body(raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
     blocks_column(parts, fills)
 }
 
-/// `parts` in a column; one that fills gives its height to its one block.
+/// Returns `parts` in a column; one that fills gives its height to its one block.
 fn blocks_column(parts: Vec<AnyElement>, fills: bool) -> Body {
     let element = v_flex()
         .gap(px(12.))
@@ -124,8 +130,9 @@ fn blocks_column(parts: Vec<AnyElement>, fills: bool) -> Body {
     Body { element, fills }
 }
 
-/// Whatever else a result carries (`isError`, `_meta`, vendor fields),
-/// which the reading of it above leaves out. The two defaults every result
+/// Returns whatever else a result carries, which the reading above leaves out.
+///
+/// It may be `isError`, `_meta` or vendor fields. The two defaults every result
 /// repeats, `isError: false` and `resultType: complete`, say nothing.
 fn rest_fields(raw: &Value, shown: &[&str]) -> Option<serde_json::Map<String, Value>> {
     let rest: serde_json::Map<String, Value> = raw
@@ -144,7 +151,7 @@ fn rest_fields(raw: &Value, shown: &[&str]) -> Option<serde_json::Map<String, Va
     (!rest.is_empty()).then_some(rest)
 }
 
-/// The tree of the [`rest_fields`] `rest`.
+/// Returns the tree of the [`rest_fields`] `rest`.
 fn other_fields(
     rest: serde_json::Map<String, Value>,
     prefix: &str,

@@ -32,7 +32,7 @@ pub enum Confirm {
 }
 
 impl Confirm {
-    /// The index of the server the action is for.
+    /// Returns the index of the server the action is for.
     pub fn server(self) -> usize {
         match self {
             Self::Delete(index) | Self::ClearHistory(index) | Self::ForgetCredentials(index) => {
@@ -41,7 +41,7 @@ impl Confirm {
         }
     }
 
-    /// The same action for the server now at `index`.
+    /// Returns the same action for the server now at `index`.
     pub(super) fn for_server(self, index: usize) -> Self {
         match self {
             Self::Delete(_) => Self::Delete(index),
@@ -52,19 +52,20 @@ impl Confirm {
 }
 
 impl AppState {
-    /// Ask before deleting the selected server (the dialog calls
+    /// Asks before deleting the selected server (the dialog calls
     /// [`Self::confirm`] or [`Self::cancel_confirm`]).
     pub fn request_delete_selected(&mut self, cx: &mut Context<Self>) {
         self.request_confirm(Confirm::Delete, cx);
     }
 
-    /// Ask before deleting the selected server's recorded calls.
+    /// Asks before deleting the selected server's recorded calls.
     pub fn request_clear_history(&mut self, cx: &mut Context<Self>) {
         self.request_confirm(Confirm::ClearHistory, cx);
     }
 
-    /// Ask before removing the selected server's stored credentials; only a
-    /// server with a bearer token or OAuth has any.
+    /// Asks before removing the selected server's stored credentials.
+    ///
+    /// Only a server with a bearer token or OAuth has any.
     pub fn request_forget_credentials(&mut self, cx: &mut Context<Self>) {
         if self
             .server()
@@ -83,14 +84,14 @@ impl AppState {
         }
     }
 
-    /// Close the confirmation without doing anything.
+    /// Closes the confirmation without doing anything.
     pub fn cancel_confirm(&mut self, cx: &mut Context<Self>) {
         if self.confirm.take().is_some() {
             self.changed(cx);
         }
     }
 
-    /// Do what the confirmation was opened for.
+    /// Does what the confirmation was opened for.
     pub fn confirm(&mut self, cx: &mut Context<Self>) {
         match self.confirm.take() {
             Some(Confirm::Delete(index)) => self.delete_server(index, cx),
@@ -100,7 +101,7 @@ impl AppState {
         }
     }
 
-    /// Remove a server, its history and its stored secret.
+    /// Removes a server, its history and its stored secret.
     ///
     /// The database row goes first, off the GPUI thread; the server leaves
     /// the sidebar only once it is gone, so a failed delete cannot come back
@@ -146,8 +147,10 @@ impl AppState {
         );
     }
 
-    /// Apply the outcome of a delete to the model. `stored` is `None`
-    /// without a database, `keyring` when there was no secret to remove.
+    /// Applies the outcome of a delete to the model.
+    ///
+    /// `stored` is `None` without a database, `keyring` when there was no
+    /// secret to remove.
     pub(super) fn finish_delete(
         &mut self,
         id: &str,
@@ -206,9 +209,11 @@ impl AppState {
         })
     }
 
-    /// Remove server `index`'s stored bearer token or OAuth credentials from the
-    /// keyring. The server stays and asks for credentials on its next
-    /// connect; a session already open is not affected.
+    /// Removes server `index`'s stored bearer token or OAuth credentials from
+    /// the keyring.
+    ///
+    /// The server stays and asks for credentials on its next connect; a session
+    /// already open is not affected.
     pub fn forget_credentials(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(entry) = self.servers.get(index) else {
             return;

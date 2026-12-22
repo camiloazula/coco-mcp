@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 
 use crate::harness::{collect_until, connect};
 
-/// Call the three tools that send server requests and return their texts:
-/// elicitation, sampling, roots.
+/// Returns the texts of the three tools that send server requests.
+///
+/// In order: elicitation, sampling, roots.
 async fn server_request_texts(session: &Session) -> [String; 3] {
     let text =
         |outcome: mcp_core::CallOutcome| outcome.content[0]["text"].as_str().unwrap().to_owned();

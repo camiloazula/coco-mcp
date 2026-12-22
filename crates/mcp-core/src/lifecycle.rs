@@ -28,8 +28,9 @@ pub enum Era {
 }
 
 impl Era {
-    /// The era `version` belongs to. Versions are dates, so they compare as
-    /// text.
+    /// Returns the era `version` belongs to.
+    ///
+    /// Versions are dates, so they compare as text.
     pub fn of(version: &str) -> Self {
         if version >= MODERN_VERSION {
             Self::Modern
@@ -38,7 +39,7 @@ impl Era {
         }
     }
 
-    /// Its label in the app.
+    /// Returns its label in the app.
     pub fn label(self) -> &'static str {
         match self {
             Self::Legacy => "Legacy",
@@ -47,7 +48,7 @@ impl Era {
     }
 }
 
-/// How `rmcp` starts a session in `mode`.
+/// Returns how `rmcp` starts a session in `mode`.
 pub(crate) fn lifecycle(mode: ProtocolMode) -> ClientLifecycleMode {
     match mode {
         ProtocolMode::Legacy => ClientLifecycleMode::Initialize,
@@ -64,10 +65,11 @@ pub(crate) fn lifecycle(mode: ProtocolMode) -> ClientLifecycleMode {
     }
 }
 
-/// Whether an Auto start that failed with `error` should try the handshake
-/// on a fresh transport. `rmcp` falls back by itself when the server does not
-/// answer `server/discover`, but not when it answers without a version this
-/// client prefers.
+/// Whether an Auto start that failed with `error` should try the handshake.
+///
+/// It would run on a fresh transport. `rmcp` falls back by itself when the
+/// server does not answer `server/discover`. It does not when the server
+/// answers without a version this client prefers.
 pub(crate) fn falls_back(error: &ClientInitializeError) -> bool {
     matches!(
         error,
@@ -75,7 +77,7 @@ pub(crate) fn falls_back(error: &ClientInitializeError) -> bool {
     )
 }
 
-/// A failed start in words, for a session started in `mode`.
+/// Returns a failed start in words, for a session started in `mode`.
 pub(crate) fn describe(error: &ClientInitializeError, mode: ProtocolMode) -> String {
     match error {
         ClientInitializeError::NoCompatibleProtocolVersion {
@@ -110,10 +112,9 @@ pub(crate) fn describe(error: &ClientInitializeError, mode: ProtocolMode) -> Str
             let cause = crate::error::transport_cause(failure);
             if let Some(request) = first_send(context) {
                 // A pipe that broke under the first request is a server that
-                // went away before it read it, which a server that goes away
-                // just after reading it is told as too: which of the two a
-                // process that exits while starting meets is a matter of
-                // timing.
+                // went away before it read it. One that goes away just after
+                // reading it is told the same way. Which of the two a process
+                // that exits while starting meets is a matter of timing.
                 return if crate::error::broken_pipe(failure) {
                     went_away(request)
                 } else {
@@ -136,10 +137,11 @@ pub(crate) fn describe(error: &ClientInitializeError, mode: ProtocolMode) -> Str
     }
 }
 
-/// Whether a start that failed with `error` met a server. A transport that
-/// failed to carry the first request met a server that could not be reached,
-/// unless the failure is a broken pipe: that had a server at its other end,
-/// which went away. One that failed later met a server that answered.
+/// Whether a start that failed with `error` met a server.
+///
+/// A transport that failed to carry the first request met a server that could
+/// not be reached. A broken pipe is the exception: it had a server at its other
+/// end, which went away. One that failed later met a server that answered.
 pub(crate) fn reached(error: &ClientInitializeError) -> bool {
     match error {
         ClientInitializeError::TransportError { error, context } => {
@@ -149,8 +151,10 @@ pub(crate) fn reached(error: &ClientInitializeError) -> bool {
     }
 }
 
-/// The start's first request, when `context`, where `rmcp` says a transport
-/// failed during a start, is the sending of it, before any answer.
+/// Returns the start's first request, when `context` is the sending of it.
+///
+/// `context` is where `rmcp` says a transport failed during a start. The
+/// sending comes before any answer.
 fn first_send(context: &str) -> Option<&'static str> {
     match context {
         "send initialize request" => Some(INITIALIZE),
@@ -159,8 +163,10 @@ fn first_send(context: &str) -> Option<&'static str> {
     }
 }
 
-/// The start's first request, when `awaited`, the answer `rmcp` says a
-/// start was waiting for as the connection closed, is the answer to it.
+/// Returns the start's first request, when `awaited` is the answer to it.
+///
+/// `awaited` is the answer `rmcp` says a start was waiting for as the
+/// connection closed.
 fn awaited_answer(awaited: &str) -> Option<&'static str> {
     match awaited {
         "initialize response" => Some(INITIALIZE),
@@ -175,8 +181,10 @@ const INITIALIZE: &str = "the initialize request";
 /// The modern start's first request, as a failed start names it.
 const DISCOVER: &str = "server/discover";
 
-/// A server that went away before it answered `request`, the first of the
-/// start: over stdio, a process that exited while starting.
+/// Returns the words for a server that went away before it answered `request`.
+///
+/// `request` is the first of the start. Over stdio, the server is a process
+/// that exited while starting.
 fn went_away(request: &str) -> String {
     format!("the server closed the connection before answering {request}")
 }

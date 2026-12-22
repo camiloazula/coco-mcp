@@ -1,7 +1,9 @@
-//! The Settings section of the Server view: how the server is reached, and
-//! the way into the form that changes it. Pressing its row in the list opens
-//! the form at once; this is what shows when the row is reached another way,
-//! such as with the keyboard or after leaving the form.
+//! The Settings section of the Server view.
+//!
+//! It shows how the server is reached, and the way into the form that changes
+//! it. Pressing its row in the list opens the form at once. This is what shows
+//! when the row is reached another way, such as with the keyboard or after
+//! leaving the form.
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{

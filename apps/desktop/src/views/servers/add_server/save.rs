@@ -78,7 +78,9 @@ impl AddServerForm {
     }
 
     /// Whether the fields hold the edited server's saved settings, token
-    /// included: then connecting, or signing in again, needs no save.
+    /// included.
+    ///
+    /// Connecting, or signing in again, then needs no save.
     pub(super) fn unchanged(&self, cx: &App) -> bool {
         let Some(index) = self.edited(cx) else {
             return false;
@@ -93,15 +95,18 @@ impl AddServerForm {
             && settings.token == self.http.token.stored
     }
 
-    /// Where the edited server is in the list now; `None` when adding, or
-    /// when the server was deleted while the form was open.
+    /// Returns where the edited server is in the list now.
+    ///
+    /// `None` when adding, or when the server was deleted while the form was
+    /// open.
     pub(super) fn edited(&self, cx: &App) -> Option<usize> {
         let id = self.editing.as_ref()?;
         self.state.read(cx).server_index(id)
     }
 
-    /// Validate and save; the model connects once the server is saved. A
-    /// save the model refuses keeps the form open with the reason.
+    /// Validates and save; the model connects once the server is saved.
+    ///
+    /// A save the model refuses keeps the form open with the reason.
     pub fn submit(&mut self, cx: &mut Context<Self>) {
         // One save at a time: a second press would add the server twice.
         if self.save.is_running {

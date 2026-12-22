@@ -1,8 +1,10 @@
-//! UI-free MCP client core: server specs, sessions, snapshots, calls and the
-//! event stream consumed by the app's log drawer and the `coco` CLI.
+//! The MCP client core, with no UI in it.
 //!
-//! This crate wraps the official `rmcp` client. It must never depend on
-//! `gpui` or `gpui-kit`; everything here is reachable from a test.
+//! It holds server specs, sessions, snapshots, calls and the event stream,
+//! which the app's log drawer and the command line consume.
+//!
+//! This crate wraps the official `rmcp` client. It must never depend on `gpui`
+//! or `gpui-kit`; everything here is reachable from a test.
 
 #![forbid(unsafe_code)]
 

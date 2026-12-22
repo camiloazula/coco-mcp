@@ -1,5 +1,7 @@
-//! The form's title, subtitle and button: what saving or connecting will
-//! do, from the server the form edits as it is now.
+//! The form's title, subtitle and button.
+//!
+//! They say what saving or connecting will do, from the server the form edits
+//! as it is now.
 
 use gpui_kit::App;
 use mcp_core::{AuthRef, ServerSpec};
@@ -20,8 +22,9 @@ pub(super) enum Server {
     Live,
     /// The last connect failed.
     Failed,
-    /// The last connect was turned away for want of credentials; `oauth`
-    /// when a new sign-in (Authorize) is the way back.
+    /// The last connect was turned away for want of credentials.
+    ///
+    /// `oauth` when a new sign-in (Authorize) is the way back.
     Refused { oauth: bool },
 }
 
@@ -33,8 +36,10 @@ pub(super) struct Heading {
     pub(super) action: &'static str,
 }
 
-/// The heading of a form `opened` on purpose (the edit screen, which can
-/// be left), or shown as the pane of a server that is not connected.
+/// Returns the heading of a form, by how the form came to be shown.
+///
+/// It was `opened` on purpose (the edit screen, which can be left), or is shown
+/// as the pane of a server that is not connected.
 pub(super) fn heading(server: Server, opened: bool) -> Heading {
     let (title, subtitle) = match (server, opened) {
         (Server::Adding, _) => (
@@ -84,12 +89,12 @@ pub(super) fn heading(server: Server, opened: bool) -> Heading {
     }
 }
 
-/// How the edited server stands now, and the failure of its last
-/// connect, which the form writes under its fields. Read from the
-/// server on every draw: it changes under the form (the row's plug, a
-/// connect finishing). The auth is the saved spec's, not the one the
-/// form opened with: a save that changed it is what the last connect
-/// tried.
+/// Returns how the edited server stands now, and its last connect's failure.
+///
+/// The form writes that failure under its fields. Both are read from the server
+/// on every draw, because it changes under the form (the row's plug, a connect
+/// finishing). The auth is the saved spec's, not the one the form opened with:
+/// a save that changed it is what the last connect tried.
 pub(super) fn standing(form: &AddServerForm, cx: &App) -> (Server, Option<String>) {
     let Some(entry) = form
         .edited(cx)

@@ -1,5 +1,7 @@
-//! Right pane: empty state and the tool / resource / prompt detail with
-//! the response section underneath.
+//! The right pane: an empty state, or the selected item's detail.
+//!
+//! The item is a tool, a resource or a prompt, with the response section
+//! underneath.
 
 use gpui_kit::component::v_flex;
 use gpui_kit::{
@@ -47,11 +49,11 @@ pub(crate) fn render(
     if mode == Mode::History {
         return history(workspace, window, cx);
     }
-    // Without a session the pane is the server's settings, which the
-    // workspace builds before the pane is drawn (`AppState::settings_pane`):
-    // off or failed, with the failure under the fields, and while it
-    // connects if they were on screen. A server connected from elsewhere
-    // shows that it connects.
+    // Without a session the pane is the server's settings, which the workspace
+    // builds before the pane is drawn (`AppState::settings_pane`). They show
+    // when the server is off, or failed, with the failure under the fields.
+    // They stay while it connects if they were on screen. A server connected
+    // from elsewhere shows that it connects.
     if !connected {
         return match workspace.server_form() {
             Some(form) => form.into_any_element(),

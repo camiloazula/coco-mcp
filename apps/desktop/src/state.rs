@@ -1,6 +1,7 @@
-//! `AppState`: the one entity every view reads. Sessions, selection, the
-//! log rows and the current screen live here; views are thin renderers over
-//! it and mutate it through its methods.
+//! `AppState`: the one entity every view reads.
+//!
+//! Sessions, selection, the log rows and the current screen live here; views
+//! are thin renderers over it and mutate it through its methods.
 
 mod call_history;
 mod change_banner;
@@ -59,12 +60,15 @@ pub use subscriptions::Subscriptions;
 #[derive(Debug, Clone, Copy)]
 pub struct Changed;
 
-/// Emitted when what the views keep beside the model lost its subject, so
-/// they can let go of it.
+/// What the views keep beside the model lost its subject.
+///
+/// Emitted so they can let go of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Gone {
-    /// Every row of server `server_id`'s log with an id below `before` has
-    /// left it (the cap, the byte budget, Clear).
+    /// Older rows of server `server_id`'s log have left it.
+    ///
+    /// They are every row with an id below `before`. The cap, the byte budget
+    /// or Clear removed them.
     LogRows {
         /// The server whose log it was.
         server_id: String,
@@ -91,8 +95,9 @@ pub struct AppState {
     pub(crate) store: Option<Store>,
     /// Whether changes reach the database; the status bar shows a failure.
     pub persistence: Persistence,
-    /// Where bearer tokens and OAuth credentials live (keyring in the app,
-    /// memory in tests and demos).
+    /// Where bearer tokens and OAuth credentials live.
+    ///
+    /// The keyring in the app, memory in tests and demos.
     pub secrets: Arc<dyn mcp_auth::SecretStore>,
     /// Servers in sidebar order.
     pub servers: Vec<ServerEntry>,
@@ -108,8 +113,9 @@ pub struct AppState {
     pub connecting: Connecting,
     /// What the window remembers of the person's choices.
     pub preferences: Preferences,
-    /// Whether the response panel shows its body under its header. Collapsed,
-    /// the header stays and the input has the rest of the pane.
+    /// Whether the response panel shows its body under its header.
+    ///
+    /// Collapsed, the header stays and the input has the rest of the pane.
     pub response_open: bool,
     /// The gateway: its settings, whether it is up, who is connected.
     pub gateway: crate::gateway::GatewayState,
@@ -139,8 +145,10 @@ impl std::fmt::Debug for AppState {
 }
 
 impl AppState {
-    /// Load saved servers from `store`. Pass `None`s for a demo/test model,
-    /// which keeps everything in memory on purpose.
+    /// Loads saved servers from `store`.
+    ///
+    /// Pass `None`s for a demo/test model, which keeps everything in memory on
+    /// purpose.
     pub fn new(bridge: Option<Bridge>, store: Option<Store>) -> Self {
         let mut state = Self {
             bridge,
@@ -170,15 +178,16 @@ impl AppState {
         state
     }
 
-    /// A model for an app whose database could not be opened: it runs, shows
-    /// `reason` and refuses every change it could not keep.
+    /// Returns a model for an app whose database could not be opened.
+    ///
+    /// It runs, shows `reason` and refuses every change it could not keep.
     pub fn without_database(bridge: Option<Bridge>, reason: String) -> Self {
         let mut state = Self::new(bridge, None);
         state.persistence = Persistence::Unavailable(reason);
         state
     }
 
-    /// Read the saved servers, the theme and the choice of list names.
+    /// Reads the saved servers, the theme and the choice of list names.
     ///
     /// Both are read here, on the thread that builds the model, because the
     /// first frame draws the sidebar in that theme; they are a few small
@@ -212,7 +221,7 @@ impl AppState {
         cx.notify();
     }
 
-    /// Selected server, if any.
+    /// Returns the selected server, if any.
     pub fn server(&self) -> Option<&ServerEntry> {
         self.selected_server.and_then(|i| self.servers.get(i))
     }
@@ -244,16 +253,17 @@ impl AppState {
             .find(|server| server.record.id == id)
     }
 
-    /// Snapshot of the selected server.
+    /// Returns the snapshot of the selected server.
     pub fn snapshot(&self) -> Option<&Snapshot> {
         self.server().and_then(ServerEntry::snapshot)
     }
 
     /// Status bar text: what the rest of the window does not say already.
-    /// The counts are the sidebar's. `failure_shown` says the selected
-    /// server's failure is on screen, under its settings: then it is not
-    /// written twice. Only the view knows (the form may be showing its own
-    /// error instead, or the zoomed log cover it), so it tells.
+    ///
+    /// The counts are the sidebar's. `failure_shown` says the selected server's
+    /// failure is on screen, under its settings: then it is not written twice.
+    /// Only the view knows (the form may be showing its own error instead, or
+    /// the zoomed log cover it), so it tells.
     pub fn status_text(&self, failure_shown: bool) -> String {
         let Some(server) = self.server() else {
             return "No server".into();
@@ -281,7 +291,7 @@ impl AppState {
         }
     }
 
-    /// Select a server and show its detail.
+    /// Selects a server and shows its detail.
     pub fn select_server(&mut self, index: usize, cx: &mut Context<Self>) {
         if index < self.servers.len() {
             // Row ids are per server: another server's row may share the id.
@@ -298,7 +308,7 @@ impl AppState {
         }
     }
 
-    /// Move the server selection by `delta`, clamped.
+    /// Moves the server selection by `delta`, clamped.
     pub fn move_server(&mut self, delta: isize, cx: &mut Context<Self>) {
         let len = self.servers.len();
         if len == 0 {
@@ -311,14 +321,15 @@ impl AppState {
         self.select_server(next, cx);
     }
 
-    /// Show the response panel's body, or collapse it to its header.
+    /// Shows the response panel's body, or collapses it to its header.
     pub fn toggle_response(&mut self, cx: &mut Context<Self>) {
         self.response_open = !self.response_open;
         self.changed(cx);
     }
 
-    /// The feature table of the selected server; see [`Features`]. With no
-    /// server selected, nothing is available.
+    /// Returns the feature table of the selected server; see [`Features`].
+    ///
+    /// With no server selected, nothing is available.
     pub fn features(&self) -> Features {
         match self.server() {
             Some(server) => server.features(),

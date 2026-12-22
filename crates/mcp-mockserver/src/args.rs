@@ -130,9 +130,12 @@ pub enum Shape {
     },
 }
 
-/// Arguments for `kinds`: one field of every type the form draws, and the
-/// mixed cases a schema can state.
+/// Arguments for `kinds`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(
+    description = "Arguments for `kinds`: one field of every type the form draws, and the\n\
+      mixed cases a schema can state."
+)]
 pub struct KindsArgs {
     /// A string.
     pub text: String,
@@ -181,12 +184,12 @@ pub struct KindsArgs {
     pub extra: serde_json::Value,
 }
 
-/// The `word` of [`KindsArgs`] when not given.
+/// Returns the `word` of [`KindsArgs`] when not given.
 fn default_word() -> String {
     "hello".into()
 }
 
-/// The `pair` of [`KindsArgs`] when not given.
+/// Returns the `pair` of [`KindsArgs`] when not given.
 fn default_pair() -> (String, i32) {
     ("a".into(), 1)
 }
@@ -198,9 +201,12 @@ pub struct LogArgs {
     pub level: String,
     /// Message text.
     pub message: String,
-    /// How many times to send it, one notification each (default 1, at most
-    /// [`MAX_LOG_BURST`]), so a client can be tested against a chatty server.
+    /// How many times to send it, one notification each.
     #[serde(default)]
+    #[schemars(
+        description = "How many times to send it, one notification each (default 1, at most\n\
+          [`MAX_LOG_BURST`]), so a client can be tested against a chatty server."
+    )]
     pub count: Option<u32>,
 }
 
@@ -267,16 +273,22 @@ pub struct AddResourceArgs {
 pub struct ElicitArgs {
     /// Question to ask the user.
     pub question: String,
-    /// Milliseconds to wait for the answer before withdrawing the request
-    /// with `notifications/cancelled`; waits as long as it takes when absent.
+    /// Milliseconds to wait for the answer before withdrawing the request.
     #[serde(default)]
+    #[schemars(
+        description = "Milliseconds to wait for the answer before withdrawing the request\n\
+          with `notifications/cancelled`; waits as long as it takes when absent."
+    )]
     pub timeout_ms: Option<u64>,
     /// Ask the client to open this URL instead of filling a form.
     #[serde(default)]
     pub url: Option<String>,
-    /// On a 2026-07-28 request, ask this many times before answering,
-    /// counting in `requestState`, so a client's round limit can be tested.
+    /// How many times a 2026-07-28 request is asked before it is answered.
     #[serde(default)]
+    #[schemars(
+        description = "On a 2026-07-28 request, ask this many times before answering,\n\
+          counting in `requestState`, so a client's round limit can be tested."
+    )]
     pub repeat: Option<u32>,
 }
 

@@ -1,5 +1,6 @@
-//! The capabilities a server declared, named for a reader: the same words on
-//! the page and in the Markdown.
+//! The capabilities a server declared, named for a reader.
+//!
+//! The page and the Markdown use the same words.
 
 use mcp_core::Snapshot;
 use serde_json::Value;
@@ -46,7 +47,7 @@ pub(crate) fn capabilities(snapshot: &Snapshot) -> Vec<Capability> {
         .collect()
 }
 
-/// What a flag means, for a tooltip.
+/// Returns what a flag means, for a tooltip.
 pub(crate) fn flag_meaning(flag: &str) -> &str {
     match flag {
         "list changes" => "tells clients when the list changes",
@@ -55,9 +56,11 @@ pub(crate) fn flag_meaning(flag: &str) -> &str {
     }
 }
 
-/// The annotation hints a tool declared, as words: (key, declared value,
-/// word). Only hints the server states are listed, whatever the protocol's
-/// default; `destructiveHint` means nothing for a read-only tool.
+/// Returns the annotation hints a tool declared, as words: (key, declared
+/// value, word).
+///
+/// Only hints the server states are listed, whatever the protocol's default;
+/// `destructiveHint` means nothing for a read-only tool.
 pub(crate) fn hints(annotations: &Value) -> Vec<(&'static str, bool, &'static str)> {
     let hint = |key: &str| annotations.get(key).and_then(Value::as_bool);
     let read_only = hint("readOnlyHint");
@@ -89,7 +92,7 @@ pub(crate) fn hints(annotations: &Value) -> Vec<(&'static str, bool, &'static st
     .collect()
 }
 
-/// A resource size for a reader.
+/// Returns a resource size for a reader.
 pub(crate) fn size_label(bytes: u64) -> String {
     const KB: f64 = 1024.0;
     let size = bytes as f64;

@@ -1,10 +1,12 @@
-//! One agent's connection to one server: what it posts goes to the server,
-//! and what the server says comes back to the right place.
+//! One agent's connection to one server.
 //!
-//! A response goes to the request it answers. What the server says on its
-//! own (a notification, a request for sampling) is not an answer to
-//! anything: it goes to the stream the agent opened for it, else to the
-//! latest request still waiting, else it is kept until a stream opens.
+//! What the agent posts goes to the server, and what the server says comes back
+//! to the right place.
+//!
+//! A response goes to the request it answers. What the server says on its own
+//! (a notification, a request for sampling) is not an answer to anything. It
+//! goes to the stream the agent opened for it, else to the latest request still
+//! waiting, else it is kept until a stream opens.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -20,23 +22,24 @@ use crate::observe::{Asked, ConnectionLog};
 use crate::streams::Streams;
 use crate::upstream::{Frame, Opened, RequestContext, Upstream, UpstreamError};
 
-/// One agent's connection, to one server or to all of them: what the server
-/// side holds for it.
+/// What the server side holds for one agent's connection.
+///
+/// The connection is to one server or to all of them.
 #[async_trait]
 pub(crate) trait Session: Send + Sync {
-    /// Names the connection.
+    /// Returns the name of the connection.
     fn id(&self) -> &str;
-    /// The server it reaches; empty for the root.
+    /// Returns the server it reaches; empty for the root.
     fn namespace(&self) -> &str;
-    /// Whether it is over.
+    /// Whether the connection is over.
     fn is_closed(&self) -> bool;
     /// Whether nobody has used it for `limit`.
     fn is_idle(&self, limit: Duration) -> bool;
-    /// Take what the agent posted.
+    /// Takes what the agent posted.
     async fn post(&self, frame: Frame, context: &RequestContext) -> Result<Posted, UpstreamError>;
-    /// Open the agent's stream. `None` when one is open already.
+    /// Opens the agent's stream. `None` when one is open already.
     fn listen(&self) -> Option<mpsc::Receiver<Value>>;
-    /// End it.
+    /// Ends the connection, for `reason`.
     async fn close(&self, reason: &str);
 }
 

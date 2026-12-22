@@ -1,5 +1,7 @@
-//! RFC 6570 URI templates (`mock://item/{id}{?q*}`): their variables, and the
-//! URI one becomes once they have values.
+//! RFC 6570 URI templates (`mock://item/{id}{?q*}`).
+//!
+//! It reads their variables, and gives the URI one becomes once they have
+//! values.
 //!
 //! Written by hand, for one text per variable: the lists and maps that a URI
 //! template crate also expands are nothing a person types in one field.

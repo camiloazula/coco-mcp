@@ -1,8 +1,8 @@
 //! Application actions and their default key bindings.
 //!
-//! Contexts: `Workspace` wraps the whole window; `ServerList` and `ItemList`
-//! are the two focusable lists, so the arrow keys only move a list when it has
-//! focus and never steal keystrokes from an input.
+//! Two contexts matter. The whole window is wrapped in `Workspace`. The two
+//! focusable lists are `ServerList` and `ItemList`, so the arrow keys only move
+//! a list when it has focus. They never steal keystrokes from an input.
 
 use gpui_kit::{Action, App, KeyBinding};
 use serde::Deserialize;
@@ -26,8 +26,9 @@ gpui_kit::actions!(
         ZoomLog,
         /// Clear the log drawer.
         ClearLog,
-        /// Put the keyboard in the log drawer's text filter, showing the
-        /// drawer first when it is hidden (⌘F).
+        /// Put the keyboard in the log drawer's text filter (⌘F).
+        ///
+        /// The drawer is shown first when it is hidden.
         FilterLog,
         /// Show or hide the response panel's body (⌘⇧A).
         ToggleResponse,
@@ -124,10 +125,11 @@ pub const ITEM_LIST: &str = "ItemList";
 pub const DIALOG: &str = "Dialog";
 /// Key context around a code editor, which has a search of its own on ⌘F.
 pub const CODE_EDITOR: &str = "CodeEditor";
-/// Where ⌘F is the log's filter although a text field has the keyboard:
-/// gpui-kit binds the key to a field's own search and a field without one
-/// keeps it, so the window's binding is never reached from inside a field.
-/// A code editor keeps its search, and a dialog's field gets nothing.
+/// Where ⌘F is the log's filter although a text field has the keyboard.
+///
+/// gpui-kit binds the key to a field's own search, and a field without one
+/// keeps it. The window's binding is then never reached from inside a field. A
+/// code editor keeps its search, and a dialog's field gets nothing.
 const FIELD_OUTSIDE_EDITOR_AND_DIALOG: &str = "Input && !CodeEditor && !Dialog";
 
 /// The window's shortcuts, inert while a dialog is open.
@@ -153,7 +155,7 @@ const WINDOW_SHORTCUTS: [&str; 19] = [
     "cmd-shift-e",
 ];
 
-/// Install the default bindings.
+/// Installs the default bindings.
 pub fn bind(cx: &mut App) {
     let list_bindings = |context: &'static str| {
         [
@@ -196,10 +198,11 @@ pub fn bind(cx: &mut App) {
     );
 }
 
-/// While a dialog is open, Enter and ⌘⏎ answer it, Esc cancels it, and every
-/// other window shortcut does nothing: a key must not send a request to, or
-/// reconnect, a server that is waiting for the dialog's answer. An input in
-/// the dialog keeps its own Enter.
+/// Returns the keys that work while a dialog is open.
+///
+/// Enter and ⌘⏎ answer it, Esc cancels it, and every other window shortcut does
+/// nothing. A key must not send a request to, or reconnect, a server that is
+/// waiting for the dialog's answer. An input in the dialog keeps its own Enter.
 fn dialog_bindings() -> Vec<KeyBinding> {
     let mut bindings = vec![
         KeyBinding::new("enter", DialogAccept, Some(DIALOG)),

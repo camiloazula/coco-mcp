@@ -1,6 +1,8 @@
-//! Confirmation before something that cannot be undone: deleting a server,
-//! clearing its call history, forgetting its credentials. Same overlay chrome
-//! as the request dialog; the destructive button uses the `err` token.
+//! Confirmation before something that cannot be undone.
+//!
+//! It asks before deleting a server, clearing its call history or forgetting
+//! its credentials. It has the same overlay chrome as the request dialog; the
+//! destructive button uses the `err` token.
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
@@ -51,7 +53,7 @@ impl Warning {
     }
 }
 
-/// The overlay, when a confirmation is pending.
+/// Returns the overlay, when a confirmation is pending.
 pub(crate) fn render(
     workspace: &mut Workspace,
     _window: &mut Window,

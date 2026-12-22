@@ -1,13 +1,16 @@
 //! Snapshot diffing with `Breaking` / `Compatible` / `Cosmetic` classification.
 //!
-//! Direction matters for schemas: an *input* schema describes what the
-//! client must send, so tightening it (a new required field, a removed enum
-//! value, a raised minimum) breaks existing callers, while loosening it is
-//! compatible. An *output* schema describes what the client receives, so the
-//! rules flip: loosening (a field that may now be absent, a new enum value)
-//! breaks consumers, tightening is compatible. `$ref`s into `$defs` and
-//! `definitions` are resolved before comparing, so a change inside a shared
-//! definition is reported at every use.
+//! Direction matters for schemas:
+//!
+//! - An *input* schema describes what the client must send. Tightening it (a
+//!   new required field, a removed enum value, a raised minimum) breaks
+//!   existing callers, while loosening it is compatible.
+//! - An *output* schema describes what the client receives, so the rules flip.
+//!   Loosening it (a field that may now be absent, a new enum value) breaks
+//!   consumers, while tightening it is compatible.
+//!
+//! `$ref`s into `$defs` and `definitions` are resolved before comparing, so a
+//! change inside a shared definition is reported at every use.
 //!
 //! Hand-written: JSON Schema diff crates on crates.io either lack the
 //! breaking/compatible semantics or are unmaintained. Validation stays with
@@ -30,7 +33,7 @@ pub use change::{Change, ItemKind, Severity};
 pub use schema::Direction;
 pub use snapshot_diff::{Outcome, SnapshotDiff};
 
-/// Compare `before` (the earlier snapshot, `None` on first contact) with `after`.
+/// Compares `before` (the earlier snapshot, `None` on first contact) with `after`.
 pub fn diff(before: Option<&Snapshot>, after: &Snapshot) -> SnapshotDiff {
     let Some(before) = before else {
         return SnapshotDiff {

@@ -1,11 +1,12 @@
-//! JSON Schema -> [`FormModel`] -> JSON value. No UI.
+//! JSON Schema -> [`FormModel`] -> JSON value.
 //!
-//! The UI renders a [`FormModel`] tree and keeps a matching [`FormState`];
-//! [`FormState::to_json`] turns the state into the argument object sent to
-//! the server, and [`validate()`] checks that object against the original
-//! schema with human-readable error paths. Anything the builder does not
-//! understand becomes [`FormModel::Unknown`], which the UI renders as a raw
-//! JSON editor, so a form can always be shown.
+//! The UI renders a [`FormModel`] tree and keeps a matching [`FormState`]. The
+//! state turns into the argument object sent to the server with
+//! [`FormState::to_json`]. Then [`validate()`] checks that object against the
+//! original schema, with human-readable error paths.
+//!
+//! Anything the builder does not understand becomes [`FormModel::Unknown`],
+//! which the UI renders as a raw JSON editor, so a form can always be shown.
 //!
 //! UI-free: must never depend on `gpui` or `gpui-kit`.
 

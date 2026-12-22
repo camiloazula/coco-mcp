@@ -1,5 +1,6 @@
-//! The copy menu: a small overlay at the pointer, opened by right-clicking
-//! anything that holds data.
+//! The copy menu: a small overlay at the pointer.
+//!
+//! Right-clicking anything that holds data opens it.
 //!
 //! Drawn here rather than with gpui-component's `ContextMenu` for the reason
 //! recorded on [`crate::clip::CopyMenu`], and styled like the app's other
@@ -14,7 +15,7 @@ use gpui_kit::{
 use crate::clip;
 use crate::theme::tokens;
 
-/// The overlay, when a menu is open.
+/// Returns the overlay, when a menu is open.
 pub(crate) fn render(cx: &App) -> Option<AnyElement> {
     let (entries, position) = clip::menu(cx)?;
     let theme = *tokens(cx);

@@ -4,8 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{HTML_FILE, MARKDOWN_FILE, SPEC_FILE};
 
-/// What the page documents. Every part is on unless turned off; a list the
-/// server has nothing in is left out whatever its switch says.
+/// What the page documents.
+///
+/// Every part is on unless turned off; a list the server has nothing in is left
+/// out whatever its switch says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 #[expect(
@@ -63,7 +65,7 @@ impl Default for Formats {
 }
 
 impl Formats {
-    /// The names of the files these formats write, in the order they are
+    /// Returns the names of the files these formats write, in the order they are
     /// written.
     pub fn file_names(&self) -> Vec<&'static str> {
         let mut names = Vec::new();

@@ -15,7 +15,7 @@ use gpui_kit::{Action, AppContext as _, Entity, HeadlessAppContext, WindowHandle
 use crate::demo::demo_state;
 use crate::harness::{context, out_dir, press_in, snap};
 
-/// The About window, opened through the same call the ⌘K entry makes.
+/// Draws the About window, opened through the same call the ⌘K entry makes.
 pub(crate) fn about_window(dark: bool, name: &str) {
     let mut cx = context();
     if !dark {
@@ -39,7 +39,7 @@ pub(crate) fn about_window(dark: bool, name: &str) {
     eprintln!("wrote {}", path.display());
 }
 
-/// The main window over `state`, for the Settings sheet to open in.
+/// Returns the main window over `state`, for the Settings sheet to open in.
 fn settings_main(cx: &mut HeadlessAppContext, state: &Entity<AppState>) -> WindowHandle<Root> {
     cx.open_window(size(px(1200.), px(760.)), |window, cx| {
         let workspace = cx.new(|cx| Workspace::new(state.clone(), window, cx));
@@ -48,7 +48,7 @@ fn settings_main(cx: &mut HeadlessAppContext, state: &Entity<AppState>) -> Windo
     .unwrap()
 }
 
-/// Open the sheet from the title bar's button.
+/// Opens the sheet from the title bar's button.
 fn open_settings_sheet(cx: &mut HeadlessAppContext, main: WindowHandle<Root>) {
     cx.update_window(main.into(), |_, window, cx| {
         window.render_frame(cx);
@@ -83,13 +83,17 @@ fn choices(cx: &mut HeadlessAppContext, state: &Entity<AppState>) -> (bool, bool
     })
 }
 
-/// The Settings sheet: it opens over the main window rather than as a
-/// window of its own, each choice changes the model the window reads,
-/// what was chosen is drawn as chosen, a second request keeps the one
-/// sheet, the window's shortcuts are inert while it is open, the View
-/// menu's two choices still work, Esc or its × closes it and gives the
-/// keyboard back, ⌘, and the menu reach it from a window with no servers
-/// and from About, and the palette asked for over it takes its place.
+/// Drives the Settings sheet.
+///
+/// - It opens over the main window rather than as a window of its own, and a
+///   second request keeps the one sheet.
+/// - Each choice changes the model the window reads, and what was chosen is
+///   drawn as chosen.
+/// - The window's shortcuts are inert while it is open, and the View menu's two
+///   choices still work.
+/// - Esc or its × closes it and gives the keyboard back.
+/// - ⌘, and the menu reach it from a window with no servers and from About.
+/// - The palette asked for over it takes its place.
 pub(crate) fn settings_flow() {
     let mut cx = context();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
@@ -237,9 +241,9 @@ fn shortcuts_wait_for_the_sheet(
 ) {
     let mode = |cx: &mut HeadlessAppContext| cx.update(|cx| state.read(cx).listing.mode);
     let was = mode(cx);
-    // The window's shortcuts do nothing while the sheet is open, ⌘⏎ (a
-    // dialog's accept, which the sheet has none of) included: no action
-    // of theirs is what a key resolves to.
+    // The window's shortcuts do nothing while the sheet is open: no action of
+    // theirs is what a key resolves to. The sheet has nothing to accept, so
+    // ⌘⏎, a dialog's accept, does nothing either.
     let resolved = std::rc::Rc::new(std::cell::RefCell::new(Vec::<&str>::new()));
     let _watch = cx.update(|cx| {
         let resolved = resolved.clone();
@@ -331,7 +335,7 @@ fn palette_takes_its_place(cx: &mut HeadlessAppContext, main: WindowHandle<Root>
     press_in(cx, main, "escape");
 }
 
-/// The Gateway section, with the gateway off, over the demo's servers.
+/// Draws the Gateway section, with the gateway off, over the demo's servers.
 pub(crate) fn settings_gateway_sheet() {
     let mut cx = context();
     let state = cx.update(|cx| cx.new(|_| demo_state(true)));
@@ -418,9 +422,10 @@ pub(crate) fn settings_gateway_sheet() {
     );
 }
 
-/// Update checks that the environment turned off: neither the switch
-/// nor the word beside it changes anything. The switch does not report
-/// a disabled flag to the test support, so that is the proof.
+/// Draws update checks that the environment turned off.
+///
+/// Neither the switch nor the word beside it changes anything. The switch does
+/// not report a disabled flag to the test support, so that is the proof.
 pub(crate) fn settings_env_off_sheet() {
     use coco_mcp::update::Update;
     use coco_update::{Channel, State};
@@ -447,9 +452,10 @@ pub(crate) fn settings_env_off_sheet() {
     assert_eq!(checks(&mut cx), (was, true), "nothing changed");
 }
 
-/// A newer release, installed through Homebrew: the note in the status
-/// bar opens the popover with the command, the About window names the
-/// release, and skipping it takes the note away.
+/// Drives the notice of a newer release, installed through Homebrew.
+///
+/// The note in the status bar opens the popover with the command, and the About
+/// window names the release. Skipping it takes the note away.
 pub(crate) fn update_notice_flow() {
     use coco_mcp::update::Update;
     use coco_update::{Channel, Release, State};

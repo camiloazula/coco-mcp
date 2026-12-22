@@ -46,8 +46,9 @@ fn db_records_snapshots_and_calls() {
     let _ = std::fs::remove_file(&db);
 }
 
-/// A server saved with a protocol mode connects in it, unless `--protocol`
-/// says otherwise.
+/// Checks that a server saved with a protocol mode connects in it.
+///
+/// It does not when `--protocol` says otherwise.
 #[test]
 fn a_saved_server_connects_in_its_saved_mode_unless_told_otherwise() {
     let db = temp_path("mode.db");
@@ -88,9 +89,10 @@ fn a_saved_server_connects_in_its_saved_mode_unless_told_otherwise() {
     let _ = std::fs::remove_file(&db);
 }
 
-/// A database that saved a server under its words joined by spaces keeps
-/// using that row, although the label now quotes an argument with `=`: a
-/// second server would cut the old history and `saved:` name off.
+/// Checks that a server saved under its words joined by spaces keeps its row.
+///
+/// The label now quotes an argument with `=`. A second server would cut the old
+/// history and `saved:` name off.
 #[test]
 fn db_keeps_a_server_saved_under_its_unquoted_command_line() {
     let db = temp_path("unquoted.db");
@@ -137,10 +139,12 @@ fn db_keeps_a_server_saved_under_its_unquoted_command_line() {
     let _ = std::fs::remove_file(&db);
 }
 
+/// Checks that every spelling of a command line finds the server.
+///
 /// A server whose argument has `=` in it is saved under the command line the
-/// `Connecting` line prints, quoted; that line is a `stdio:` source for the
-/// same server, and every command that takes a server name finds it by the
-/// printed line or by the command line as it was typed.
+/// `Connecting` line prints, quoted. That line is a `stdio:` source for the
+/// same server. Every command that takes a server name finds it by the printed
+/// line, or by the command line as it was typed.
 #[test]
 fn a_saved_server_is_found_by_any_spelling_of_its_command_line() {
     let db = temp_path("spelling.db");

@@ -1,5 +1,6 @@
-//! Schema migrations, applied in order by `rusqlite_migration`. Never edit a
-//! shipped migration; append a new `M::up`.
+//! Schema migrations, applied in order by `rusqlite_migration`.
+//!
+//! Never edit a shipped migration; append a new `M::up`.
 
 use rusqlite_migration::{M, Migrations};
 

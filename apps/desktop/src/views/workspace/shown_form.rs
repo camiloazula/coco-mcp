@@ -24,13 +24,16 @@ pub(crate) struct ShownForm {
 }
 
 impl Workspace {
-    /// The server form built for this frame, if one is wanted.
+    /// Returns the server form built for this frame, if one is wanted.
     pub(crate) fn server_form(&self) -> Option<Entity<AddServerForm>> {
         self.shown_form.form.clone()
     }
 
-    /// Move the keyboard into the settings the pane shows for the selected
-    /// server, at the field to fix; `false` when the pane shows none.
+    /// Moves the keyboard into the settings the pane shows, at the field to
+    /// fix.
+    ///
+    /// The settings are the selected server's. `false` when the pane shows
+    /// none.
     pub(crate) fn focus_settings_pane(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(form) = self
             .server_form()
@@ -42,17 +45,21 @@ impl Workspace {
         true
     }
 
-    /// The server form the detail pane shows, if any: the add screen's, for
-    /// the server it edits (`None` adds one), or the selected server's own
-    /// settings when it is off or its connect failed, ready to connect. The
-    /// flag says which, so opening the pane's form with the pencil, and
-    /// cancelling back to the pane, each start from the saved settings
-    /// again. History stays readable without a session, so it is not
-    /// replaced. The server is named by its id: after a delete the next
-    /// server takes the same place in the list, and must get its own form.
-    /// A pane's form stays while its server connects, wherever the connect
-    /// came from: it shows the connect under the fields, and keeps what was
-    /// typed and the stored token it read.
+    /// Returns the server form the detail pane shows, if any.
+    ///
+    /// It is the add screen's, for the server it edits (`None` adds one). Or it
+    /// is the selected server's own settings, when the server is off or its
+    /// connect failed, ready to connect. The flag says which, so opening the
+    /// pane's form with the pencil, and cancelling back to the pane, each start
+    /// from the saved settings again. History stays readable without a session,
+    /// so it is not replaced.
+    ///
+    /// The server is named by its id. After a delete the next server takes the
+    /// same place in the list, and must get its own form.
+    ///
+    /// A pane's form stays while its server connects, wherever the connect came
+    /// from. It shows the connect under the fields, and keeps what was typed
+    /// and the stored token it read.
     fn wanted_form(&self, state: &AppState) -> Option<FormTarget> {
         let id = |index: usize| {
             state
@@ -109,9 +116,9 @@ impl Workspace {
         }
         let state = self.state.clone();
         let form = cx.new(|cx| AddServerForm::new(state, target.server.clone(), window, cx));
-        // A form opened on purpose takes the keyboard; one shown for an off
-        // server leaves it where it was, and Enter in the list (or ⌘E) moves
-        // it into the form.
+        // A form opened on purpose takes the keyboard. One shown for an off
+        // server leaves it where it was, and Enter in the list (or ⌘E) moves it
+        // into the form.
         if target.is_opened {
             form.update(cx, |form, cx| form.focus(window, cx));
         }

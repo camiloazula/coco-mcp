@@ -26,7 +26,7 @@ impl Flag {
         }
     }
 
-    /// What a failed write lost, for the persistence notice.
+    /// Returns what a failed write lost, for the persistence notice.
     fn what(self) -> &'static str {
         match self {
             Self::Theme => "theme",
@@ -64,16 +64,18 @@ impl Default for Preferences {
 }
 
 impl AppState {
-    /// Flip the theme flag (the view applies it) and remember the choice.
+    /// Flips the theme flag (the view applies it) and remembers the choice.
     pub fn set_dark(&mut self, dark: bool, cx: &mut Context<Self>) {
         self.preferences.dark = dark;
         self.save_flag(Flag::Theme, cx);
         self.changed(cx);
     }
 
-    /// Show display names in the lists, or the identifiers, and remember the
-    /// choice. The selection stays on the same item: the rows and their
-    /// order do not change, only what they say.
+    /// Shows display names in the lists, or the identifiers, and remembers the
+    /// choice.
+    ///
+    /// The selection stays on the same item: the rows and their order do not
+    /// change, only what they say.
     pub fn set_display_names(&mut self, on: bool, cx: &mut Context<Self>) {
         self.preferences.display_names = on;
         self.save_flag(Flag::DisplayNames, cx);

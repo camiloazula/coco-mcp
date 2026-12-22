@@ -40,7 +40,7 @@ fn visible_log_names_rows_without_copying_them() {
     assert!(state.visible_log().is_empty());
 }
 
-/// A response to `tools/call` carrying `result`.
+/// Returns a response to `tools/call` carrying `result`.
 fn result_row(result: Value) -> LogRow {
     let sink = EventSink::new(8);
     log_row(&sink.emit(EventKind::Response {

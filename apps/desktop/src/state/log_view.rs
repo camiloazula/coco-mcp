@@ -12,9 +12,10 @@ use super::server_entry::ServerEntry;
 use super::{AppState, Gone};
 use crate::features::Feature;
 
-/// Which rows of a log the drawer's text filter matches, found once per row
-/// rather than on every frame: the header counts the rows that pass and the
-/// drawer lists them, each on every render.
+/// Which rows of a log the drawer's text filter matches.
+///
+/// They are found once per row rather than on every frame. The header counts
+/// the rows that pass and the drawer lists them, each on every render.
 #[derive(Debug, Default)]
 pub(super) struct LogHits {
     /// The server whose log this is of.
@@ -28,9 +29,10 @@ pub(super) struct LogHits {
 }
 
 impl LogHits {
-    /// Bring the hits in step with `entry`'s log under `needle`: forget the
-    /// rows that left it and match the ones added since. Another server or
-    /// another filter starts over.
+    /// Brings the hits in step with `entry`'s log under `needle`.
+    ///
+    /// It forgets the rows that left the log and matches the ones added since.
+    /// Another server or another filter starts over.
     fn sync(&mut self, entry: &ServerEntry, needle: &str) {
         if self.server.as_deref() != Some(entry.record.id.as_str()) || self.needle != needle {
             *self = Self {
@@ -53,8 +55,9 @@ impl LogHits {
         );
     }
 
-    /// Whether the row with id `id` matched, when it was there at the last
-    /// [`Self::sync`] for this server and filter.
+    /// Whether the row with id `id` matched, for this server and filter.
+    ///
+    /// `None` when the row was not there at the last [`Self::sync`] for them.
     pub(super) fn get(&self, server: &str, needle: &str, id: u64) -> Option<bool> {
         if self.server.as_deref() != Some(server) || self.needle != needle {
             return None;
@@ -90,7 +93,7 @@ impl LogFilter {
         LogFilter::Stderr,
     ];
 
-    /// Header label.
+    /// Returns the header label.
     pub fn label(self) -> &'static str {
         match self {
             Self::All => "all",
@@ -101,8 +104,10 @@ impl LogFilter {
         }
     }
 
-    /// Whether `row` passes the filter. A session separator passes every
-    /// filter, so the boundary between two connections is never hidden.
+    /// Whether `row` passes the filter.
+    ///
+    /// A session separator passes every filter, so the boundary between two
+    /// connections is never hidden.
     pub fn accepts(self, row: &LogRow) -> bool {
         row.session_break
             || match self {
@@ -139,8 +144,9 @@ pub struct LogView {
 }
 
 impl AppState {
-    /// Log indices of the selected server's rows that pass the filter. The
-    /// drawer takes them once per frame and borrows each row it draws.
+    /// Logs indices of the selected server's rows that pass the filter.
+    ///
+    /// The drawer takes them once per frame and borrows each row it draws.
     pub fn visible_log(&self) -> Vec<usize> {
         self.sync_log_hits();
         self.server()
@@ -157,8 +163,9 @@ impl AppState {
             .unwrap_or_default()
     }
 
-    /// Row `id` of server `server_id`'s log (see [`LogRow::row_id`]) and that
-    /// server's spec, while the row is kept.
+    /// Returns row `id` of server `server_id`'s log, and that server's spec.
+    ///
+    /// `id` is a [`LogRow::row_id`]. `None` once the row is no longer kept.
     pub fn log_row_by_id(&self, server_id: &str, id: u64) -> Option<(&LogRow, &ServerSpec)> {
         let entry = self.server_by_id(server_id)?;
         let index = entry
@@ -169,24 +176,28 @@ impl AppState {
         Some((&entry.log.rows()[index], &entry.record.spec))
     }
 
-    /// Change the log filter.
+    /// Changes the log filter.
     pub fn set_log_filter(&mut self, filter: LogFilter, cx: &mut Context<Self>) {
         self.log_view.filter = filter;
         self.log_view.expanded.clear();
         self.changed(cx);
     }
 
-    /// Hide server log messages below `level` in the drawer; `None` shows
-    /// every level. Nothing is asked of the server.
+    /// Hides server log messages below `level` in the drawer; `None` shows
+    /// every level.
+    ///
+    /// Nothing is asked of the server.
     pub fn set_log_min_level(&mut self, level: Option<&'static str>, cx: &mut Context<Self>) {
         self.log_view.min_level = level;
         self.log_view.expanded.clear();
         self.changed(cx);
     }
 
-    /// The drawer's level: hide log messages below `level`, and ask a server
-    /// that accepts `logging/setLevel` to send from that level. `None` shows
-    /// every level, and asks for `debug` once a level was asked for.
+    /// Sets the drawer's level, which hides log messages below `level`.
+    ///
+    /// A server that accepts `logging/setLevel` is asked to send from that
+    /// level. `None` shows every level, and asks for `debug` once a level was
+    /// asked for.
     pub fn choose_log_level(&mut self, level: Option<&'static str>, cx: &mut Context<Self>) {
         self.set_log_min_level(level, cx);
         if !self.features().get(Feature::LogLevel).is_available() {
@@ -199,26 +210,31 @@ impl AppState {
         }
     }
 
-    /// The drawer's text filter as typed.
+    /// Returns the drawer's text filter as typed.
     pub fn log_query(&self) -> &str {
         &self.log_view.query
     }
 
-    /// The drawer's text filter as rows are matched against it: lowercase,
-    /// and empty when every row passes.
+    /// Returns the drawer's text filter as rows are matched against it.
+    ///
+    /// It is lowercase, and empty when every row passes.
     pub fn log_needle(&self) -> &str {
         &self.log_view.needle
     }
 
-    /// Show only the log rows with `text` in their method, their agent's
-    /// name or their payload, whatever the case; empty shows every row.
+    /// Shows only the log rows with `text` in them, whatever the case.
+    ///
+    /// It is looked for in their method, their agent's name and their payload.
+    /// An empty text shows every row.
     pub fn set_log_query(&mut self, text: String, cx: &mut Context<Self>) {
         if self.query_log(text) {
             self.changed(cx);
         }
     }
 
-    /// [`Self::set_log_query`] without the notice; whether the text changed.
+    /// Sets the text filter without the notice [`Self::set_log_query`] gives.
+    ///
+    /// Returns whether the text changed.
     pub(super) fn query_log(&mut self, text: String) -> bool {
         if self.log_view.query == text {
             return false;
@@ -236,9 +252,11 @@ impl AppState {
             || !self.log_view.needle.is_empty()
     }
 
-    /// How many messages of the selected server's log pass the drawer's
-    /// filters, and how many it holds. Messages, not rows: a reconnect's
-    /// separator was never on the wire.
+    /// Returns how many of the log's messages pass the drawer's filters, of how
+    /// many.
+    ///
+    /// The log is the selected server's. It counts messages, not rows: a
+    /// reconnect's separator was never on the wire.
     pub fn log_counts(&self) -> (usize, usize) {
         self.sync_log_hits();
         self.server().map_or((0, 0), |server| {
@@ -253,8 +271,10 @@ impl AppState {
         })
     }
 
-    /// Match the rows the selected server logged since the last frame
-    /// against the text filter, before a pass over its log reads them.
+    /// Matches the rows logged since the last frame against the text filter.
+    ///
+    /// The rows are the selected server's. This runs before a pass over its log
+    /// reads them.
     fn sync_log_hits(&self) {
         if let Some(entry) = self.server().filter(|_| !self.log_view.needle.is_empty()) {
             self.log_view
@@ -264,17 +284,21 @@ impl AppState {
         }
     }
 
-    /// Whether `row`, of the selected server's log, passes the drawer's kind
-    /// filter, its level filter and its text filter. A session separator
-    /// passes all three.
+    /// Whether `row`, of the selected server's log, passes the drawer's
+    /// filters.
+    ///
+    /// They are the kind filter, the level filter and the text filter. A
+    /// session separator passes all three.
     pub fn log_row_passes(&self, row: &LogRow) -> bool {
         self.log_view.filter.accepts(row)
             && level_passes(self.log_view.min_level, row)
             && self.log_text_passes(row)
     }
 
-    /// Whether `row` has the text filter in it: read from the hits kept for
-    /// the selected server's log, and worked out for a row they do not hold.
+    /// Whether `row` has the text filter in it.
+    ///
+    /// This is read from the hits kept for the selected server's log, and
+    /// worked out for a row they do not hold.
     fn log_text_passes(&self, row: &LogRow) -> bool {
         let needle = self.log_view.needle.as_str();
         if needle.is_empty() || row.session_break {
@@ -290,8 +314,10 @@ impl AppState {
             .unwrap_or_else(|| row.matches(needle))
     }
 
-    /// Expand or collapse the log drawer. Collapsing drops the zoom, so the
-    /// next expansion is the drawer at its height, not the whole window.
+    /// Expands or collapse the log drawer.
+    ///
+    /// Collapsing drops the zoom, so the next expansion is the drawer at its
+    /// height, not the whole window.
     pub fn toggle_drawer(&mut self, cx: &mut Context<Self>) {
         self.log_view.is_open = !self.log_view.is_open;
         if !self.log_view.is_open {
@@ -300,8 +326,9 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Zoom the log drawer over the columns, or restore them. A collapsed
-    /// drawer is expanded and zoomed in one step.
+    /// Zooms the log drawer over the columns, or restores them.
+    ///
+    /// A collapsed drawer is expanded and zoomed in one step.
     pub fn toggle_drawer_zoom(&mut self, cx: &mut Context<Self>) {
         if self.log_view.is_open {
             self.log_view.is_zoomed = !self.log_view.is_zoomed;
@@ -312,8 +339,10 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Open the log row with id `id`, or close it when open. The other open
-    /// rows stay as they are: a request reads beside its response.
+    /// Opens the log row with id `id`, or closes it when open.
+    ///
+    /// The other open rows stay as they are: a request reads beside its
+    /// response.
     pub fn toggle_log_row(&mut self, id: u64, cx: &mut Context<Self>) {
         if !self.log_view.expanded.remove(&id) {
             self.log_view.expanded.insert(id);
@@ -321,7 +350,7 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Clear the selected server's log.
+    /// Clears the selected server's log.
     pub fn clear_log(&mut self, cx: &mut Context<Self>) {
         if let Some(entry) = self
             .selected_server
@@ -338,8 +367,10 @@ impl AppState {
         }
     }
 
-    /// Append a row to server `index`'s log. When the cap or the byte budget
-    /// dropped rows, returns the id every row below has left the log with.
+    /// Appends a row to server `index`'s log.
+    ///
+    /// When the cap or the byte budget dropped rows, returns the id every row
+    /// below has left the log with.
     pub(crate) fn append_log(&mut self, index: usize, row: LogRow) -> Option<u64> {
         let entry = self.servers.get_mut(index)?;
         if entry.log.push(row) == 0 {
@@ -350,15 +381,17 @@ impl AppState {
         Some(before)
     }
 
-    /// The rows with ids below `before` left server `index`'s log: an open row
-    /// stays on its row, and is forgotten when it was one of them.
+    /// Follows the rows with ids below `before` leaving server `index`'s log.
+    ///
+    /// An open row stays on its row, and is forgotten when it was one of them.
     pub(super) fn log_rows_left(&mut self, index: usize, before: u64) {
         if self.selected_server == Some(index) {
             self.log_view.expanded.retain(|&id| id >= before);
         }
     }
 
-    /// Ask the selected server to send log messages at `level` and above.
+    /// Asks the selected server to send log messages at `level` and above.
+    ///
     /// The choice is kept, and sent again when the server reconnects.
     pub fn set_log_level(&mut self, level: &str, cx: &mut Context<Self>) {
         if let Some(index) = self.selected_server {
@@ -419,9 +452,10 @@ impl AppState {
     }
 }
 
-/// Whether `row` is at `min` or above. A row without a level (a request,
-/// stderr), a level the protocol does not name, and a session separator
-/// always pass.
+/// Whether `row` is at `min` or above.
+///
+/// A row without a level (a request, stderr), a level the protocol does not
+/// name, and a session separator always pass.
 fn level_passes(min: Option<&str>, row: &LogRow) -> bool {
     let rank = |level: &str| {
         mcp_core::LOG_LEVELS

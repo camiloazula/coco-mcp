@@ -13,8 +13,9 @@ const BODY: &str = r#"{
         "assets": []
     }"#;
 
-/// Answer each connection with the next of `responses`, and hand back
-/// the requests as they came.
+/// Answers each connection with the next of `responses`.
+///
+/// The handle gives back the requests as they came.
 async fn serve(responses: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/latest", listener.local_addr().unwrap());
@@ -45,8 +46,9 @@ fn status(line: &str) -> String {
     format!("HTTP/1.1 {line}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
 }
 
-/// A state file in a directory of the test's own: tests run in
-/// parallel, and each removes its directory when done.
+/// Returns a state file in a directory of the test's own.
+///
+/// Tests run in parallel, and each removes its directory when done.
 fn temp_state(test: &str) -> std::path::PathBuf {
     std::env::temp_dir()
         .join(format!("coco-update-{test}-{}", std::process::id()))
