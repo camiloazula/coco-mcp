@@ -4589,7 +4589,6 @@ dependencies = [
 name = "mcp-core"
 version = "0.8.0"
 dependencies = [
- "anyhow",
  "futures",
  "hex",
  "mcp-mockserver",
@@ -4653,7 +4652,6 @@ dependencies = [
 name = "mcp-gateway"
 version = "0.8.0"
 dependencies = [
- "anyhow",
  "async-trait",
  "axum",
  "bytes",

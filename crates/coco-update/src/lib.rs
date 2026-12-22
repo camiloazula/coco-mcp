@@ -4,7 +4,7 @@
 //! only say it: nothing here downloads or replaces the binary, which would
 //! fight Homebrew and npm over the files they own.
 //!
-//! - [`check`] asks GitHub for the latest release, at most once a day
+//! - [`check()`] asks GitHub for the latest release, at most once a day
 //!   ([`INTERVAL`]), with the `ETag` of the last answer so an unchanged one
 //!   is a 304.
 //! - [`State`] is what the last check found, plus the user's choices (a
