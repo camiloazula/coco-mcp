@@ -1,6 +1,17 @@
 //! One row of the middle list.
 
-use super::*;
+use gpui_kit::component::h_flex;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, App, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
+};
+
+use crate::actions::EditServer;
+use crate::state::{AppState, Item};
+use crate::theme::tokens;
+use crate::views::mono;
 
 /// What one row is drawn from.
 pub(super) struct Row<'a> {

@@ -1,10 +1,19 @@
 //! The Gateway section: whether it runs, where it listens, the access token,
 //! and which servers it answers for under which paths.
 
-use super::*;
-use gpui_kit::SharedString;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement, SharedString,
+    Styled, Window, div, px,
+};
 
-use crate::gateway::{self, Status};
+use super::Settings;
+use crate::gateway;
+use crate::gateway::Status;
+use crate::state::AppState;
+use crate::theme::tokens;
+use crate::views::muted;
 
 impl Settings {
     /// The port input, with its error when the last entry was refused.

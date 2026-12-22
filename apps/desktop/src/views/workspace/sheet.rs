@@ -2,9 +2,10 @@
 //! closing them, and where the keyboard goes when nothing over the window
 //! holds it. One sheet is open at a time.
 
-use gpui_kit::{App, DismissEvent};
+use gpui_kit::{App, AppContext as _, Context, DismissEvent, FocusHandle, Window};
 
-use super::*;
+use super::Workspace;
+use crate::views::{export_docs, settings};
 
 impl Workspace {
     /// Open the Settings sheet over the window, or keep the one already open.

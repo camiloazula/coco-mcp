@@ -1,7 +1,11 @@
 //! The form's title, subtitle and button: what saving or connecting will
 //! do, from the server the form edits as it is now.
 
-use super::*;
+use gpui_kit::App;
+use mcp_core::{AuthRef, ServerSpec};
+
+use super::AddServerForm;
+use crate::state::Status;
 
 /// The server the form edits, as the heading reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

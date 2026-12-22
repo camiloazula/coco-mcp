@@ -1,6 +1,9 @@
 //! A response's labels: elapsed time, method and status.
 
-use super::*;
+use std::time::Duration;
+
+use super::Shown;
+use crate::calls::ResponseStatus;
 
 /// The clock of a request still waiting, in tenths of a second.
 pub(super) fn running_label(elapsed: Duration) -> String {

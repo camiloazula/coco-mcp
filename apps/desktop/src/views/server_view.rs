@@ -5,26 +5,20 @@
 
 use std::rc::Rc;
 
-use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, TestSupportExt as _, Window,
-    div, px,
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
 };
-use mcp_core::{Root, Snapshot, list_method};
+use mcp_core::{Snapshot, list_method};
 use serde_json::Value;
 
 use crate::actions::ExportDocs;
-use crate::features::{DEPRECATED, Feature, Features};
+use crate::features::{Feature, Features};
 use crate::state::SETTINGS_SECTION;
 use crate::theme::tokens;
-use crate::views::banner;
-use crate::views::history::when_label;
 use crate::views::json::{Fit, json_tree_rc};
-use crate::views::{
-    Workspace, accent_button, detail_header, labelled, mono, muted, text_tab, tree_section,
-};
+use crate::views::{Workspace, detail_header, labelled, mono, muted, tree_section};
 
 mod roots;
 mod settings;
@@ -32,8 +26,8 @@ mod snapshots;
 
 pub(crate) use roots::parse_roots;
 use roots::roots_section;
-use settings::*;
-use snapshots::*;
+use settings::settings;
+use snapshots::snapshots;
 
 /// Render the Server view of the selected server.
 pub(super) fn render(

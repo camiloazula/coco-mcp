@@ -1,6 +1,20 @@
 //! One log row, collapsed or expanded.
 
-use super::*;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
+};
+
+use super::search;
+use crate::clip;
+use crate::state::{Dir, LogRow};
+use crate::theme::tokens;
+use crate::views::Workspace;
+use crate::views::json::{Fit, json_tree};
+use crate::views::log_list::fold_prefix;
+use crate::views::log_menu::row_entries;
 
 /// A row as the drawer draws it.
 pub(super) struct Drawn<'a> {

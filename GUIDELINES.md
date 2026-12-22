@@ -120,8 +120,8 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **A type name and a file name are unique in their package**
   *(ratchet: `duplicate-type-name`, `duplicate-file-name`)*.
 - **No history in a name or a comment**: no ticket, review or issue number;
-  a comment says what the code guards against *(limit: `ticket-number`;
-  ratchet: `history-word`)*.
+  a comment says what the code guards against *(limit: `ticket-number`,
+  `history-word`)*.
 - **A name says what the thing is or does**, with no vague verb or suffix
   *(ratchet: `vague-name`)*; a name outside its lists is review's.
 - **A name is written in full words** *(clippy: `min_ident_chars`,
@@ -157,8 +157,9 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   of the list `disallowed-names` in `clippy.toml`. The code keeps its own
   short words: `cx`, `id`, `io`, `fs`, `ui`, `os`, `tx`, `rx`, `rev`,
   `buf`, `env`, `dir`, `args`, `src`, `len`, `fmt`, `url`, `uri`.
-- **Imports are named, not globbed** (`clippy::wildcard_imports`);
-  `use super::*` in a test module is fine.
+- **Imports are named, not globbed** (`clippy::wildcard_imports`)
+  *(limit: `glob-import`)*; `use super::*` in a test module is fine, and so
+  is a crate's `prelude`.
 - **A lint exception is `#[expect(<lint>, reason = "...")]`, never
   `#[allow]`** (`clippy::allow_attributes`,
   `clippy::allow_attributes_without_reason`): an expectation fails once the

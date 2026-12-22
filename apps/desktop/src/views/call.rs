@@ -8,15 +8,12 @@ use std::rc::Rc;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Window};
 use mcp_core::CompletionTarget;
-use serde_json::{Map, Value};
 
 use crate::calls::ResponseKey;
-use crate::state::{Mode, Screen};
+use crate::state::Mode;
 use crate::views::Workspace;
 use crate::views::form::ToolForm;
-use crate::views::item_list;
 use crate::views::json::{Folds, Toggle};
-use mcp_store::CallKind;
 
 mod perform;
 

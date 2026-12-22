@@ -1,7 +1,22 @@
 //! Drawing the generated form: a node per schema, the rows of an object and
 //! the fold header above them.
 
-use super::*;
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::{Editor, Input};
+use gpui_kit::component::select::Select;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+};
+use mcp_schema_form::{FormModel, FormState};
+
+use super::ToolForm;
+use super::paths::{field_model, model_at, set_at, set_field, state_at_mut, trail_of};
+use super::rows::{kind_label, row, unknown_reason};
+use crate::theme::tokens;
+use crate::views::{mono, muted};
 
 impl ToolForm {
     /// The chevron that folds a nested object or array node, with the

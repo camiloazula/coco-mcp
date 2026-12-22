@@ -1,7 +1,7 @@
 //! Where a log row shows the text filter's match.
 
 use super::*;
-use crate::state::LogRow;
+use crate::state::{Dir, LogRow};
 use serde_json::json;
 
 fn row(method: &str, payload: serde_json::Value) -> LogRow {

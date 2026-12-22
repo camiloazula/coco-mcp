@@ -1,7 +1,9 @@
 //! Reading files in: server configs to import and snapshot files to compare
 //! with.
 
-use super::*;
+use gpui_kit::{AppContext as _, Context};
+
+use crate::views::Workspace;
 
 impl Workspace {
     /// Ask for a client configuration file and add the servers it names.

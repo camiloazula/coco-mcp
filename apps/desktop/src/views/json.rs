@@ -22,11 +22,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 
-use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{
     AnyElement, App, Div, Hsla, InteractiveElement, IntoElement, ListSizingBehavior, MouseButton,
-    ParentElement, Pixels, SharedString, Stateful, StatefulInteractiveElement, Styled, StyledText,
-    TestSupportExt as _, UniformListScrollHandle, Window, div, px, uniform_list,
+    Pixels, SharedString, Stateful, StatefulInteractiveElement, Styled, StyledText,
+    TestSupportExt as _, UniformListScrollHandle, Window, px, uniform_list,
 };
 use mcp_exchange::{Segment, copy_text, path_string, resolve};
 use serde_json::Value;
@@ -36,7 +36,7 @@ use crate::theme::tokens;
 
 mod lines;
 
-use lines::*;
+use lines::{Plan, line_element, plan};
 
 /// Height of one line: mono 12px at line height 1.6.
 pub const LINE_HEIGHT: f32 = 19.2;

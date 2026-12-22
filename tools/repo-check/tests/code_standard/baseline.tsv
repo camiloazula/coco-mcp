@@ -87,6 +87,7 @@ long-view	apps/desktop/src/views/detail/declared.rs	1
 long-view	apps/desktop/src/views/form/nodes.rs	1
 long-view	apps/desktop/src/views/json.rs	1
 long-view	apps/desktop/src/views/palette.rs	1
+long-view	apps/desktop/src/views/settings/gateway.rs	1
 long-view	apps/desktop/src/views/workspace.rs	1
 long-view	apps/desktop/src/views/workspace/render.rs	1
 run-on-summary	apps/cli/src	11

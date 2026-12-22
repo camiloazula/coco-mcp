@@ -2,10 +2,14 @@
 //! right, where the platform's own controls are not.
 
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{Icon, Sizable as _};
-use gpui_kit::{MouseButton, StatefulInteractiveElement};
+use gpui_kit::component::{Icon, Sizable as _, TitleBar, h_flex};
+use gpui_kit::{
+    Context, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
+};
 
-use super::*;
+use super::Workspace;
+use crate::theme::tokens;
 
 /// The width the platform keeps at the left of the bar, for its traffic
 /// lights (gpui-component's own padding), which the right slot repeats so

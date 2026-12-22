@@ -1,6 +1,18 @@
 //! The readiness panel and the footer with its two buttons.
 
-use super::*;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, App, Context, ElementId, InteractiveElement, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
+};
+use mcp_docs::Gap;
+
+use super::ExportDocs;
+use crate::theme::tokens;
+use crate::views::accent_button;
 
 impl ExportDocs {
     /// The error, if any, and the two buttons.

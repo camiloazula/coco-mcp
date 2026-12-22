@@ -8,7 +8,19 @@
 //! Hand-written: this is a walk over `serde_json::Value`, not something a
 //! crate provides.
 
-use super::*;
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use gpui_kit::component::h_flex;
+use gpui_kit::{
+    AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
+    div, px,
+};
+use mcp_exchange::{Segment, resolve};
+use serde_json::Value;
+
+use super::{LINE_HEIGHT, Run, Toggle, chevron, child_key, copy_menu, styled};
+use crate::theme::tokens;
 
 /// What a line stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

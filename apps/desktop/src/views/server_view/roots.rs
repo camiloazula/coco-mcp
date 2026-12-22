@@ -1,7 +1,16 @@
 //! The Roots section of the Server view: the roots offered when the server
 //! asks, editable, and the parsing of the text they are typed in.
 
-use super::*;
+use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+};
+use mcp_core::Root;
+
+use crate::features::{DEPRECATED, Feature, Features};
+use crate::views::{Workspace, accent_button, labelled, muted};
 
 /// The roots offered when the server asks, editable. Saving tells a
 /// connected legacy server they changed; a 2026-07-28 server has no such

@@ -14,15 +14,13 @@ use std::sync::Arc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, DismissEvent, ElementId, Entity, EventEmitter,
-    FocusHandle, Focusable, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Subscription, TestSupportExt as _, Window,
-    div, px,
+    AnyElement, App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable,
+    FontWeight, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
+    Styled, Subscription, TestSupportExt as _, Window, div, px,
 };
 use mcp_core::Snapshot;
-use mcp_docs::{Gap, Options, Readiness};
+use mcp_docs::{Options, Readiness};
 use mcp_store::Store;
 use serde::{Deserialize, Serialize};
 
@@ -30,13 +28,11 @@ use crate::actions::{Cancel, DIALOG, DialogAccept};
 use crate::state::AppState;
 use crate::theme::tokens;
 use crate::views::history::when_label;
-use crate::views::{accent_button, muted};
+use crate::views::muted;
 
 mod files;
 mod parts;
 mod rows;
-
-use parts::secondary_button;
 
 /// The largest the sheet grows to; a smaller window gives it less.
 const MAX: (f32, f32) = (720., 660.);

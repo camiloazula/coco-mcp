@@ -123,7 +123,7 @@ fn_params_excessive_bools = "allow"  # until step 14
 struct_excessive_bools = "allow"     # until step 14
 disallowed_names = "allow"           # until step 15
 many_single_char_names = "allow"     # until step 15
-wildcard_imports = "allow"           # until step 9
+wildcard_imports = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 # No unwrap()/expect() outside tests: propagate errors instead.

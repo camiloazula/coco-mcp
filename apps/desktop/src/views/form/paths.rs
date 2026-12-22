@@ -1,6 +1,6 @@
 //! Addressing a field by its JSON path, in the form model and in the form state.
 
-use super::*;
+use mcp_schema_form::{FormModel, FormState};
 
 /// Field trail (indices into nested `Object` fields) for a `$.a.b` path.
 pub(super) fn trail_of(path: &str, model: &FormModel) -> Vec<usize> {
@@ -154,5 +154,60 @@ pub(super) fn state_at_mut<'a>(
 pub(super) fn set_at(state: &mut FormState, model: &FormModel, path: &str, value: FormState) {
     if let Some(slot) = state_at_mut(state, model, path) {
         *slot = value;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn model() -> FormModel {
+        FormModel::from_schema(&json!({
+            "type": "object",
+            "properties": {
+                "user": {"type": "object", "properties": {"name": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["name"]},
+                "flag": {"type": "boolean"}
+            },
+            "required": ["user"]
+        }))
+    }
+
+    #[test]
+    fn paths_resolve_models_and_states() {
+        let m = model();
+        let mut s = m.initial_state();
+        assert_eq!(
+            model_at(&m, "$.user.name").map(FormModel::kind),
+            Some("text")
+        );
+        assert!(model_at(&m, "$.flag").is_some());
+        assert!(model_at(&m, "$.nope").is_none());
+        assert_eq!(trail_of("$.user.tags", &m), vec![0, 1]);
+        // tags is optional and absent initially.
+        assert!(state_at_mut(&mut s, &m, "$.user.tags").is_none());
+        set_field(
+            &mut s,
+            &[0, 1],
+            Some(FormState::Array(vec![FormState::Text("a".into())])),
+        );
+        assert!(
+            matches!(state_at_mut(&mut s, &m, "$.user.tags[0]"), Some(FormState::Text(t)) if t == "a")
+        );
+        set_at(&mut s, &m, "$.user.tags[0]", FormState::Text("b".into()));
+        assert_eq!(
+            m.to_json(&s).unwrap(),
+            json!({"user": {"name": "", "tags": ["b"]}})
+        );
+    }
+
+    #[test]
+    fn segments_parse_mixed_paths() {
+        let segs = segments("$.a[2].b|1");
+        assert_eq!(segs.len(), 4);
+        assert!(matches!(segs[0], Seg::Field("a")));
+        assert!(matches!(segs[1], Seg::Index(2)));
+        assert!(matches!(segs[2], Seg::Field("b")));
+        assert!(matches!(segs[3], Seg::Variant(1)));
     }
 }

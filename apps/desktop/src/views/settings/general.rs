@@ -1,9 +1,17 @@
 //! The General section: theme, list names and update checks, and the row
 //! every section is drawn with.
 
-use gpui_kit::{ElementId, SharedString};
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, App, Context, ElementId, InteractiveElement, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+};
 
-use super::*;
+use super::Settings;
+use crate::theme::tokens;
+use crate::update;
+use crate::views::{muted, text_tab};
 
 impl Settings {
     /// One option of a choice, drawn as the app's other two-way choices are.

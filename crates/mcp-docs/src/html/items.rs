@@ -1,12 +1,17 @@
 //! The articles: one per tool, resource, template and prompt, with its
 //! parameter table and an example request.
 
-use serde_json::json;
+use std::fmt::Write as _;
 
-use super::*;
+use mcp_core::Snapshot;
+use serde_json::{Value, json};
+
+use super::{Entry, permalink};
+use crate::anchors::Anchors;
 use crate::schema::{Param, example_value, params};
-use crate::text::json as json_html;
+use crate::text::{escape, json as json_html, markdown};
 use crate::uri_template::{fill, variables};
+use crate::{ItemKind, icons};
 
 /// The deepest indent a parameter row is drawn with; deeper rows share it.
 const MAX_INDENT: usize = 8;

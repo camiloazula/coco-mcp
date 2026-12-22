@@ -6,12 +6,18 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::{AppContext as _, Entity, HighlightStyle, StyledText, Subscription};
+use gpui_kit::component::{Icon, IconName, Sizable as _};
+use gpui_kit::{
+    AnyElement, AppContext as _, Context, Entity, HighlightStyle, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledText, Subscription,
+    Window, div, px,
+};
 
-use super::*;
 use crate::actions::FilterLog;
 use crate::find::{excerpt, find, near_start};
-use crate::state::Gone;
+use crate::state::{Gone, LogFilter, LogRow};
+use crate::theme::{Tokens, tokens};
+use crate::views::Workspace;
 
 impl Workspace {
     /// The state of the filter's field, and what hands its text to the

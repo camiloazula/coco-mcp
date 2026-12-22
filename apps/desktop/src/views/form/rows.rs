@@ -1,6 +1,14 @@
 //! One labelled field row, and the hints and reasons shown under its control.
 
-use super::*;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
+use mcp_schema_form::FormModel;
+use serde_json::Value;
+
+use super::ToolForm;
+use crate::theme::tokens;
+use crate::views::{mono, muted};
 
 pub(super) fn kind_label(model: &FormModel) -> &'static str {
     model.kind_label()
@@ -126,5 +134,37 @@ pub(super) fn unknown_reason(schema: &Value) -> String {
                 .join(", ")
         ),
         Some(other) => format!("Type {other} has no form"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_field_says_what_it_accepts() {
+        let model = FormModel::from_schema(&serde_json::json!({
+            "type": "integer", "minimum": 1, "exclusiveMaximum": 10,
+            "examples": [3], "deprecated": true
+        }));
+        assert_eq!(hints(&model), "≥ 1 · < 10 · e.g. 3 · deprecated");
+        let text = FormModel::from_schema(&serde_json::json!({
+            "type": "string", "format": "uri", "maxLength": 80
+        }));
+        assert_eq!(hints(&text), "uri · at most 80 characters");
+    }
+
+    #[test]
+    fn a_schema_without_a_form_says_why() {
+        let reason = |schema: Value| unknown_reason(&schema);
+        assert_eq!(
+            reason(serde_json::json!({"allOf": [], "not": {}})),
+            "It uses allOf, not"
+        );
+        assert_eq!(reason(serde_json::json!({})), "It names no type");
+        assert_eq!(
+            reason(serde_json::json!({"type": ["string", "integer"]})),
+            "it allows several types: string, integer"
+        );
     }
 }

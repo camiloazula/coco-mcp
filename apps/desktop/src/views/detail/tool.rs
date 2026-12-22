@@ -1,7 +1,18 @@
 //! A tool's detail: its form, raw arguments or schema, with argument errors
 //! above them.
 
-use super::*;
+use std::rc::Rc;
+
+use gpui_kit::component::v_flex;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
+};
+
+use super::{Parts, Tabs, description, header, identifier, toolbar};
+use crate::theme::tokens;
+use crate::views::json::{Fit, json_tree, json_tree_rc};
+use crate::views::{Workspace, tree_section};
 
 pub(super) fn errors(cx: &Context<Workspace>, errors: &[String]) -> Option<Div> {
     (!errors.is_empty()).then(|| {

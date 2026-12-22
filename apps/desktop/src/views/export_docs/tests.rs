@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{TestAppContext, WindowHandle};
+use gpui_kit::{AppContext as _, TestAppContext, WindowHandle};
 use mcp_core::ServerSpec;
 use serde_json::json;
 

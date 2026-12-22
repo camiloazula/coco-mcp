@@ -1,7 +1,10 @@
 //! The copy and export actions: what each clipboard entry and save panel
 //! writes.
 
-use super::*;
+use gpui_kit::{App, Context};
+
+use super::Export;
+use crate::views::Workspace;
 
 impl Workspace {
     /// Copy the whole response, or say why there is nothing to copy.

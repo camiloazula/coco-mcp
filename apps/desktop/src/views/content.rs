@@ -5,23 +5,20 @@
 //! is a read-only text area (`plain.rs`), which lays out only the lines in
 //! view.
 
-use gpui_kit::component::text::TextView;
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{AnyElement, App, IntoElement, ParentElement, SharedString, Styled, div, px};
 use serde_json::Value;
 
-use crate::clip;
 use crate::theme::tokens;
 use crate::views::blob::{blob_stem, render_blob};
 use crate::views::json::{Fit, Folds, json_tree, json_tree_rc};
 use crate::views::kept::Decoded;
-use crate::views::plain::PlainText;
-use crate::views::{labelled, muted, tree_section};
+use crate::views::{muted, tree_section};
 
 mod blocks;
 
-use blocks::*;
+use blocks::{content_block, render_text};
 
 /// What drawing a body needs besides the result: the folds of its trees and
 /// the cache its blobs are decoded into.
