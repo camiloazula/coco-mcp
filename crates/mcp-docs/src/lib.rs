@@ -25,8 +25,10 @@
 
 mod anchors;
 mod caps;
+mod doc_file;
 mod html;
 mod icons;
+mod options;
 mod readiness;
 mod readme;
 mod schema;
@@ -34,11 +36,10 @@ mod text;
 mod tidy;
 mod uri_template;
 
-use std::path::Path;
-
 use mcp_core::Snapshot;
-use serde::{Deserialize, Serialize};
 
+pub use doc_file::{DocFile, existing, folder_name, write};
+pub use options::{Formats, Options, Sections};
 pub use readiness::{Gap, ItemKind, Readiness, readiness};
 pub use schema::{Param, example_value, params};
 
@@ -48,97 +49,6 @@ pub const HTML_FILE: &str = "index.html";
 pub const SPEC_FILE: &str = "spec.json";
 /// The Markdown file: named so a folder committed to a repository shows it.
 pub const MARKDOWN_FILE: &str = "README.md";
-
-/// What the page documents. Every part is on unless turned off; a list the
-/// server has nothing in is left out whatever its switch says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Sections {
-    /// The server's `instructions`, under the title.
-    pub instructions: bool,
-    /// Tools.
-    pub tools: bool,
-    /// Concrete resources.
-    pub resources: bool,
-    /// Resource templates.
-    pub templates: bool,
-    /// Prompts.
-    pub prompts: bool,
-    /// The capabilities the server declared, in the overview.
-    pub capabilities: bool,
-}
-
-impl Default for Sections {
-    fn default() -> Self {
-        Self {
-            instructions: true,
-            tools: true,
-            resources: true,
-            templates: true,
-            prompts: true,
-            capabilities: true,
-        }
-    }
-}
-
-/// Which files an export writes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Formats {
-    /// `index.html`.
-    pub html: bool,
-    /// `README.md`.
-    pub markdown: bool,
-    /// `spec.json`.
-    pub spec: bool,
-}
-
-impl Default for Formats {
-    fn default() -> Self {
-        Self {
-            html: true,
-            markdown: true,
-            spec: true,
-        }
-    }
-}
-
-impl Formats {
-    /// The names of the files these formats write, in the order they are
-    /// written.
-    pub fn file_names(&self) -> Vec<&'static str> {
-        let mut names = Vec::new();
-        if self.html {
-            names.push(HTML_FILE);
-        }
-        if self.markdown {
-            names.push(MARKDOWN_FILE);
-        }
-        if self.spec {
-            names.push(SPEC_FILE);
-        }
-        names
-    }
-}
-
-/// Everything an export is asked for.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Options {
-    /// What the page documents.
-    pub sections: Sections,
-    /// Which files are written.
-    pub formats: Formats,
-}
-
-/// One file of an export, before it is written.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DocFile {
-    /// Its name in the folder: [`HTML_FILE`] or [`SPEC_FILE`].
-    pub name: &'static str,
-    /// Its text.
-    pub contents: String,
-}
 
 /// The files `options` asks for, rendered from `snapshot`.
 pub fn render(snapshot: &Snapshot, options: &Options) -> Vec<DocFile> {
@@ -173,43 +83,6 @@ pub fn html(snapshot: &Snapshot, sections: Sections) -> String {
 /// The spec: the snapshot as File > Export Snapshot writes it.
 pub fn spec_json(snapshot: &Snapshot) -> String {
     mcp_exchange::snapshot_json(snapshot)
-}
-
-/// A folder name for a server's docs: `weather-docs`.
-pub fn folder_name(server: &str) -> String {
-    let mut stem = String::new();
-    for ch in server.chars() {
-        if ch.is_alphanumeric() {
-            stem.extend(ch.to_lowercase());
-        } else if !stem.ends_with('-') {
-            stem.push('-');
-        }
-    }
-    let stem = stem.trim_matches('-');
-    if stem.is_empty() {
-        "mcp-docs".to_owned()
-    } else {
-        format!("{stem}-docs")
-    }
-}
-
-/// Which of `names` already exist in `dir`, and would be replaced.
-pub fn existing(dir: &Path, names: &[&'static str]) -> Vec<&'static str> {
-    names
-        .iter()
-        .copied()
-        .filter(|name| dir.join(name).exists())
-        .collect()
-}
-
-/// Write `files` into `dir`, creating it when missing. Only these files are
-/// written; nothing else in the folder is touched. Blocking.
-pub fn write(dir: &Path, files: &[DocFile]) -> std::io::Result<()> {
-    std::fs::create_dir_all(dir)?;
-    for file in files {
-        std::fs::write(dir.join(file.name), &file.contents)?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

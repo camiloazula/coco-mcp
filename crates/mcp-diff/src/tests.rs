@@ -1,7 +1,9 @@
 //! How the difference between two snapshots is classified, list by list.
 
+use mcp_core::Snapshot;
+use serde_json::{Value, json};
+
 use super::*;
-use serde_json::json;
 
 fn snap(tools: Value, prompts: Value, caps: Value) -> Snapshot {
     serde_json::from_value(json!({

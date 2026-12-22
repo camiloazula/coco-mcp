@@ -26,7 +26,6 @@ foreign-impl	apps/desktop::ToolForm	2
 foreign-impl	apps/desktop::Workspace	10
 foreign-impl	crates/mcp-schema-form::FormModel	2
 history-word	crates/mcp-gateway/tests/gateway.rs	2
-long-file	apps/cli/src/lib.rs	1
 long-file	apps/desktop/src/gateway.rs	1
 long-file	apps/desktop/src/state.rs	1
 long-file	apps/desktop/tests/cli.rs	1
@@ -35,7 +34,6 @@ long-file	crates/mcp-core/src/session.rs	1
 long-file	crates/mcp-core/tests/mock.rs	1
 long-file	crates/mcp-gateway/src/aggregate.rs	1
 long-file	crates/mcp-gateway/tests/gateway.rs	1
-long-file	crates/mcp-mockserver/src/lib.rs	1
 long-page-sentence	AGENTS.md	1
 long-page-sentence	CONTRIBUTING.md	4
 long-page-sentence	GUIDELINES.md	4
@@ -94,12 +92,6 @@ long-view	apps/desktop/src/views/json.rs	1
 long-view	apps/desktop/src/views/palette.rs	1
 long-view	apps/desktop/src/views/workspace.rs	1
 long-view	apps/desktop/src/views/workspace/render.rs	1
-root-type	apps/cli/src/lib.rs	6
-root-type	crates/mcp-auth/src/lib.rs	1
-root-type	crates/mcp-diff/src/lib.rs	7
-root-type	crates/mcp-docs/src/lib.rs	7
-root-type	crates/mcp-mockserver/src/lib.rs	38
-root-type	crates/mcp-store/src/lib.rs	2
 run-on-summary	apps/cli/src	11
 run-on-summary	apps/desktop/src	205
 run-on-summary	apps/desktop/tests	18
@@ -182,7 +174,7 @@ short-name	crates/mcp-core/src/session.rs	7
 short-name	crates/mcp-core/src/transport.rs	8
 short-name	crates/mcp-core/src/transport/tests.rs	4
 short-name	crates/mcp-core/tests/mock.rs	3
-short-name	crates/mcp-diff/src/lib.rs	6
+short-name	crates/mcp-diff/src/lists.rs	6
 short-name	crates/mcp-diff/src/schema.rs	5
 short-name	crates/mcp-diff/src/tests.rs	2
 short-name	crates/mcp-docs/src/caps.rs	2
@@ -196,8 +188,10 @@ short-name	crates/mcp-gateway/tests/gateway.rs	8
 short-name	crates/mcp-mockserver/src/http.rs	5
 short-name	crates/mcp-schema-form/src/build.rs	4
 short-name	crates/mcp-store/src/store/tests.rs	4
+string-error	apps/cli/src/args.rs	1
+string-error	apps/cli/src/context.rs	6
 string-error	apps/cli/src/import.rs	2
-string-error	apps/cli/src/lib.rs	13
+string-error	apps/cli/src/lib.rs	6
 string-error	apps/cli/src/saved.rs	1
 string-error	apps/cli/src/source.rs	3
 string-error	apps/desktop/src/gateway.rs	11
@@ -217,8 +211,10 @@ string-error	crates/mcp-core/src/handler.rs	2
 string-error	crates/mcp-exchange/src/config.rs	2
 string-error	crates/mcp-gateway/src/aggregate.rs	3
 string-error	crates/mcp-gateway/src/http.rs	3
+stringified-error	apps/cli/src/args.rs	2
+stringified-error	apps/cli/src/context.rs	9
 stringified-error	apps/cli/src/import.rs	3
-stringified-error	apps/cli/src/lib.rs	23
+stringified-error	apps/cli/src/lib.rs	12
 stringified-error	apps/cli/src/saved.rs	2
 stringified-error	apps/cli/src/source.rs	4
 stringified-error	apps/desktop/src/calls.rs	1

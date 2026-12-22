@@ -27,7 +27,6 @@ pub(crate) const RATCHETS: &[&str] = &[
     "long-sentence",
     "long-summary",
     "long-view",
-    "root-type",
     "run-on-summary",
     "short-name",
     "string-error",
@@ -49,6 +48,7 @@ pub(crate) const LIMITS: &[&str] = &[
     "inline-tests",
     "inner-allow",
     "long-cell",
+    "root-type",
     "ticket-number",
 ];
 

@@ -169,7 +169,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   module *(ratchet: `long-view`)*.
 - **A crate's root file is a map**: `src/lib.rs` and `src/main.rs` declare
   no `struct`, `enum`, `union` or `impl`; they hold `mod`, `use`, constants
-  and the entry functions *(ratchet: `root-type`)*.
+  and the entry functions *(limit: `root-type`)*.
 - **A module has at most 20 child modules** *(ratchet: `wide-module`)*.
 - **A type's inherent `impl` lives in the file that declares it, or in the
   file that declares one of its parts**: a part is a struct or enum the
