@@ -1476,7 +1476,7 @@ impl AppState {
             let mut item = Item::named(id, if self.display_names { display } else { id });
             let mut also: Vec<String> = Vec::new();
             for name in names.iter().flatten().filter(|n| **n != id) {
-                let name = name.to_lowercase();
+                let name = crate::find::lower(name);
                 if !also.contains(&name) {
                     also.push(name);
                 }
@@ -1527,13 +1527,13 @@ impl AppState {
         if !fresh {
             let all = self.all_items();
             let total = all.len();
-            let needle = self.filter.to_lowercase();
+            let needle = crate::find::lower(&self.filter);
             let rows = all
                 .into_iter()
                 .filter(|i| {
                     needle.is_empty()
-                        || i.label.to_lowercase().contains(&needle)
-                        || i.name.to_lowercase().contains(&needle)
+                        || crate::find::lower(&i.label).contains(&needle)
+                        || crate::find::lower(&i.name).contains(&needle)
                         || i.text.as_deref().is_some_and(|t| t.contains(&needle))
                 })
                 .collect();
@@ -3476,7 +3476,7 @@ fn search_text(call: &CallRecord) -> String {
     if let Some(result) = &call.result {
         push(&result.to_string());
     }
-    text.to_lowercase()
+    crate::find::lower(&text)
 }
 
 pub(crate) fn demo_record(name: &str, spec: ServerSpec) -> ServerRecord {
@@ -4115,6 +4115,34 @@ mod tests {
         state.servers[0].set_history(Vec::new());
         assert!(matching(&mut state, "").is_empty());
         assert!(state.servers[0].search_text.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_filter_reads_a_capital_sigma_the_same_anywhere_in_a_word() {
+        let mut state = demo();
+        let mut snapshot = state.servers[0].snapshot().unwrap().clone();
+        snapshot.tools[0].name = "ΟΔΟΣΑ".into();
+        snapshot.tools[1].title = Some("ΟΔΟΣΑ".into());
+        state.servers[0].set_snapshot(Some(snapshot));
+        let server_id = state.servers[0].record.id.clone();
+        state.push_history(CallRecord {
+            id: "c0".into(),
+            server_id,
+            kind: mcp_store::CallKind::Tool,
+            name: "ΟΔΟΣΑ".into(),
+            args: json!({}),
+            result: None,
+            status: mcp_store::CallStatus::Ok,
+            error: None,
+            elapsed_ms: 1,
+            at: time::OffsetDateTime::UNIX_EPOCH,
+            agent: None,
+        });
+        // A sigma that ends the needle is inside the word it looks for.
+        state.filter = "ΟΣ".into();
+        assert_eq!(state.list_count(), "2/3", "by the name and by the title");
+        state.mode = Mode::History;
+        assert_eq!(state.list_count(), "1/1", "by the text of a call");
     }
 
     #[test]

@@ -265,37 +265,31 @@ fn state_kind(state: &FormState) -> &'static str {
     }
 }
 
-/// `0` clamped into the schema's bounds, rendered as text.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a bound past `i64` saturates, which stays inside it"
-)]
+/// Returns the number closest to `0` inside the schema's bounds, as text.
 fn zero_within(bounds: &crate::model::NumberBounds, integer: bool) -> String {
-    let mut n: f64 = 0.0;
-    if let Some(min) = bounds.minimum {
-        n = n.max(min);
-    }
-    if let Some(min) = bounds.exclusive_minimum {
-        n = n.max(if integer {
-            min + 1.0
-        } else {
-            // The next number up: adding EPSILON leaves any bound past 1 unchanged.
-            min.next_up()
-        });
-    }
-    if let Some(max) = bounds.maximum {
-        n = n.min(max);
-    }
-    if let Some(max) = bounds.exclusive_maximum {
-        n = n.min(if integer { max - 1.0 } else { max.next_down() });
-    }
-    if integer {
-        format!("{}", n.ceil() as i64)
-    } else if n.fract() == 0.0 {
-        format!("{}", n as i64)
+    let (least, most) = if integer {
+        (
+            [
+                bounds.minimum.map(f64::ceil),
+                bounds.exclusive_minimum.map(|bound| bound.floor() + 1.0),
+            ],
+            [
+                bounds.maximum.map(f64::floor),
+                bounds.exclusive_maximum.map(|bound| bound.ceil() - 1.0),
+            ],
+        )
     } else {
-        n.to_string()
-    }
+        // The next number up or down: adding EPSILON leaves any bound past 1
+        // unchanged.
+        (
+            [bounds.minimum, bounds.exclusive_minimum.map(f64::next_up)],
+            [bounds.maximum, bounds.exclusive_maximum.map(f64::next_down)],
+        )
+    };
+    let raised = least.into_iter().flatten().fold(0.0, f64::max);
+    let number = most.into_iter().flatten().fold(raised, f64::min);
+    // Adding zero turns `-0` into `0`.
+    (number + 0.0).to_string()
 }
 
 #[cfg(test)]
@@ -439,5 +433,20 @@ mod tests {
         };
         let n: f64 = zero_within(&bounds, false).parse().unwrap();
         assert!(n < -2.0, "{n} is not below -2");
+    }
+
+    #[test]
+    fn an_integer_default_stays_inside_a_fractional_bound() {
+        let default = |schema: &Value| FormModel::from_schema(schema).default_json();
+        for (schema, number) in [
+            (json!({"type": "integer", "maximum": -0.5}), -1),
+            (json!({"type": "integer", "exclusiveMaximum": -0.5}), -1),
+            (json!({"type": "integer", "exclusiveMaximum": 0}), -1),
+            (json!({"type": "integer", "minimum": 0.5}), 1),
+            (json!({"type": "integer", "exclusiveMinimum": 0.5}), 1),
+            (json!({"type": "integer", "exclusiveMinimum": 1}), 2),
+        ] {
+            assert_eq!(default(&schema), json!(number), "{schema}");
+        }
     }
 }
