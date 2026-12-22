@@ -209,3 +209,15 @@ fn garbage_never_panics() {
         assert_eq!(model.kind(), "unknown");
     }
 }
+
+#[test]
+fn all_of_adds_to_the_properties_beside_it() {
+    let model = FormModel::from_schema(&json!({
+        "type": "object",
+        "properties": {"own": {"type": "string"}},
+        "required": ["own"],
+        "allOf": [{"properties": {"added": {"type": "boolean"}}, "required": ["added"]}]
+    }));
+    assert_eq!(model.field("own").map(|field| field.required), Some(true));
+    assert_eq!(model.field("added").map(|field| field.required), Some(true));
+}

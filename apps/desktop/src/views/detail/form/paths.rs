@@ -1,213 +1,168 @@
-//! Addressing a field by its JSON path, in the form model and in the form state.
+//! Where a node is in the form: the steps to it from the root.
 
 use mcp_schema_form::{FormModel, FormState};
 
-/// Field trail (indices into nested `Object` fields) for a `$.a.b` path.
-pub(super) fn trail_of(path: &str, model: &FormModel) -> Vec<usize> {
-    let mut trail = Vec::new();
-    let mut current = model;
-    for seg in path
-        .trim_start_matches('$')
-        .split('.')
-        .filter(|s| !s.is_empty())
-    {
-        let seg = seg.split(['[', '|']).next().unwrap_or(seg);
-        let FormModel::Object { fields, .. } = current else {
-            break;
-        };
-        let Some(ix) = fields.iter().position(|f| f.name == seg) else {
-            break;
-        };
-        trail.push(ix);
-        current = &fields[ix].model;
-    }
-    trail
-}
-
-pub(super) fn field_model<'a>(model: &'a FormModel, trail: &[usize]) -> Option<&'a FormModel> {
-    let mut current = model;
-    for &ix in trail {
-        let FormModel::Object { fields, .. } = current else {
-            return None;
-        };
-        current = &fields.get(ix)?.model;
-    }
-    Some(current)
-}
-
-pub(super) fn set_field(state: &mut FormState, trail: &[usize], value: Option<FormState>) {
-    let Some((&last, parents)) = trail.split_last() else {
-        return;
-    };
-    let mut current = state;
-    for &ix in parents {
-        let FormState::Object(values) = current else {
-            return;
-        };
-        let Some(Some(next)) = values.get_mut(ix) else {
-            return;
-        };
-        current = next;
-    }
-    if let FormState::Object(values) = current
-        && let Some(slot) = values.get_mut(last)
-    {
-        *slot = value;
-    }
-}
-
-/// Segment of a path: `.name`, `[index]`, `|variant`.
-pub(super) enum Seg<'a> {
-    Field(&'a str),
-    Index(usize),
+/// One step down the form.
+#[derive(Debug, Clone, Copy)]
+enum Step {
+    Field(usize),
+    Item(usize),
     Variant(usize),
 }
 
-pub(super) fn segments(path: &str) -> Vec<Seg<'_>> {
-    let mut out = Vec::new();
-    let rest = path.trim_start_matches('$');
-    let mut i = 0;
-    let bytes = rest.as_bytes();
-    while i < bytes.len() {
-        match bytes[i] {
-            b'.' => {
-                let start = i + 1;
-                let mut end = start;
-                while end < bytes.len() && !matches!(bytes[end], b'.' | b'[' | b'|') {
-                    end += 1;
-                }
-                out.push(Seg::Field(&rest[start..end]));
-                i = end;
-            }
-            b'[' => {
-                let end = rest[i..].find(']').map_or(bytes.len(), |e| i + e);
-                out.push(Seg::Index(rest[i + 1..end].parse().unwrap_or(0)));
-                i = end + 1;
-            }
-            b'|' => {
-                let start = i + 1;
-                let mut end = start;
-                while end < bytes.len() && bytes[end].is_ascii_digit() {
-                    end += 1;
-                }
-                out.push(Seg::Variant(rest[start..end].parse().unwrap_or(0)));
-                i = end;
-            }
-            _ => i += 1,
+/// The place of one node, as steps to take and as text that names it.
+///
+/// The text is the node's element id and the key of what is typed in it. A
+/// name that holds a `.`, `[` or `|` is quoted in it, so no two nodes share
+/// one: `$.user.tags[2]`, `$["dry.run"]`.
+#[derive(Debug, Clone)]
+pub(super) struct FieldPath {
+    steps: Vec<Step>,
+    text: String,
+}
+
+impl FieldPath {
+    /// Returns the path of the form's root.
+    pub(super) fn root() -> Self {
+        Self {
+            steps: Vec::new(),
+            text: "$".to_owned(),
         }
     }
-    out
-}
 
-pub(super) fn model_at<'a>(model: &'a FormModel, path: &str) -> Option<&'a FormModel> {
-    let mut current = model;
-    for seg in segments(path) {
-        current = match (seg, current) {
-            (Seg::Field(name), FormModel::Object { fields, .. }) => {
-                &fields.iter().find(|f| f.name == name)?.model
-            }
-            (Seg::Index(_), FormModel::Array { items, .. }) => items,
-            (Seg::Variant(i), FormModel::OneOf { variants, .. }) => &variants.get(i)?.model,
-            _ => return None,
-        };
-    }
-    Some(current)
-}
-
-pub(super) fn state_at_mut<'a>(
-    state: &'a mut FormState,
-    model: &FormModel,
-    path: &str,
-) -> Option<&'a mut FormState> {
-    let mut current = state;
-    let mut current_model = model;
-    for seg in segments(path) {
-        match (seg, current_model) {
-            (Seg::Field(name), FormModel::Object { fields, .. }) => {
-                let ix = fields.iter().position(|f| f.name == name)?;
-                current_model = &fields[ix].model;
-                let FormState::Object(values) = current else {
-                    return None;
-                };
-                current = values.get_mut(ix)?.as_mut()?;
-            }
-            (Seg::Index(i), FormModel::Array { items, .. }) => {
-                current_model = items;
-                let FormState::Array(values) = current else {
-                    return None;
-                };
-                current = values.get_mut(i)?;
-            }
-            (Seg::Variant(i), FormModel::OneOf { variants, .. }) => {
-                current_model = &variants.get(i)?.model;
-                let FormState::OneOf { states, .. } = current else {
-                    return None;
-                };
-                current = states.get_mut(i)?;
-            }
-            _ => return None,
+    /// Returns the path of the object's field at `index`, called `name`.
+    pub(super) fn field(&self, index: usize, name: &str) -> Self {
+        if name.contains(['.', '[', '|']) {
+            self.step(Step::Field(index), &format!("[{name:?}]"))
+        } else {
+            self.step(Step::Field(index), &format!(".{name}"))
         }
     }
-    Some(current)
+
+    /// Returns the path of the array's item at `index`.
+    pub(super) fn item(&self, index: usize) -> Self {
+        self.step(Step::Item(index), &format!("[{index}]"))
+    }
+
+    /// Returns the path of the alternative at `index`.
+    pub(super) fn variant(&self, index: usize) -> Self {
+        self.step(Step::Variant(index), &format!("|{index}"))
+    }
+
+    fn step(&self, step: Step, text: &str) -> Self {
+        let mut next = self.clone();
+        next.steps.push(step);
+        next.text.push_str(text);
+        next
+    }
+
+    /// Returns the text that names the node.
+    pub(super) fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// Returns the key of the select that says which alternative is chosen.
+    pub(super) fn choice_key(&self) -> String {
+        format!("{}|", self.text)
+    }
+
+    /// Returns the model of the node, in the form whose model is `root`.
+    pub(super) fn model_in<'a>(&self, root: &'a FormModel) -> Option<&'a FormModel> {
+        self.steps
+            .iter()
+            .try_fold(root, |model, step| match (step, model) {
+                (Step::Field(index), FormModel::Object { fields, .. }) => {
+                    Some(&fields.get(*index)?.model)
+                }
+                (Step::Item(_), FormModel::Array { items, .. }) => Some(&**items),
+                (Step::Variant(index), FormModel::OneOf { variants, .. }) => {
+                    Some(&variants.get(*index)?.model)
+                }
+                _ => None,
+            })
+    }
+
+    /// Returns the value of the node, in the form whose state is `root`.
+    pub(super) fn state_in<'a>(&self, root: &'a mut FormState) -> Option<&'a mut FormState> {
+        state_at(&self.steps, root)
+    }
+
+    /// Replaces the value of the node, when it has one.
+    pub(super) fn set(&self, root: &mut FormState, value: FormState) {
+        if let Some(state) = self.state_in(root) {
+            *state = value;
+        }
+    }
+
+    /// Gives an object's field `value`, or takes its value away.
+    pub(super) fn set_optional(&self, root: &mut FormState, value: Option<FormState>) {
+        if let Some((Step::Field(index), parents)) = self.steps.split_last()
+            && let Some(FormState::Object(values)) = state_at(parents, root)
+            && let Some(slot) = values.get_mut(*index)
+        {
+            *slot = value;
+        }
+    }
 }
 
-pub(super) fn set_at(state: &mut FormState, model: &FormModel, path: &str, value: FormState) {
-    if let Some(slot) = state_at_mut(state, model, path) {
-        *slot = value;
-    }
+/// Returns the value that `steps` lead to from `root`.
+fn state_at<'a>(steps: &[Step], root: &'a mut FormState) -> Option<&'a mut FormState> {
+    steps
+        .iter()
+        .try_fold(root, |state, step| match (step, state) {
+            (Step::Field(index), FormState::Object(values)) => values.get_mut(*index)?.as_mut(),
+            (Step::Item(index), FormState::Array(values)) => values.get_mut(*index),
+            (Step::Variant(index), FormState::OneOf { states, .. }) => states.get_mut(*index),
+            _ => None,
+        })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use serde_json::json;
 
-    fn model() -> FormModel {
-        FormModel::from_schema(&json!({
+    use super::*;
+
+    #[test]
+    fn a_path_leads_to_a_model_and_a_value() {
+        let model = FormModel::from_schema(&json!({
             "type": "object",
+            "required": ["user"],
             "properties": {
-                "user": {"type": "object", "properties": {"name": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["name"]},
+                "user": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "name": {"type": "string"},
+                        "tags": {"type": "array", "items": {"type": "string"}}
+                    }
+                },
                 "flag": {"type": "boolean"}
-            },
-            "required": ["user"]
-        }))
+            }
+        }));
+        let mut state = FormState::initial(&model);
+        let user = FieldPath::root().field(0, "user");
+        let kind = |path: &FieldPath| path.model_in(&model).map(FormModel::kind);
+        assert_eq!(kind(&user.field(0, "name")), Some("text"));
+        assert_eq!(kind(&FieldPath::root().field(7, "nope")), None);
+
+        let tags = user.field(1, "tags");
+        assert!(tags.state_in(&mut state).is_none(), "optional and absent");
+        let one_tag = FormState::Array(vec![FormState::Text("a".into())]);
+        tags.set_optional(&mut state, Some(one_tag));
+        tags.item(0).set(&mut state, FormState::Text("b".into()));
+        let filled = json!({"user": {"name": "", "tags": ["b"]}});
+        assert_eq!(state.to_json(&model).unwrap(), filled);
     }
 
     #[test]
-    fn paths_resolve_models_and_states() {
-        let m = model();
-        let mut s = FormState::initial(&m);
-        assert_eq!(
-            model_at(&m, "$.user.name").map(FormModel::kind),
-            Some("text")
+    fn a_name_that_reads_as_steps_is_quoted() {
+        let root = FieldPath::root();
+        assert_eq!(root.field(0, "a").item(2).variant(1).text(), "$.a[2]|1");
+        assert_eq!(root.field(0, "a.b").text(), r#"$["a.b"]"#);
+        assert_ne!(
+            root.field(0, "a.b").text(),
+            root.field(0, "a").field(0, "b").text()
         );
-        assert!(model_at(&m, "$.flag").is_some());
-        assert!(model_at(&m, "$.nope").is_none());
-        assert_eq!(trail_of("$.user.tags", &m), vec![0, 1]);
-        // tags is optional and absent initially.
-        assert!(state_at_mut(&mut s, &m, "$.user.tags").is_none());
-        set_field(
-            &mut s,
-            &[0, 1],
-            Some(FormState::Array(vec![FormState::Text("a".into())])),
-        );
-        assert!(
-            matches!(state_at_mut(&mut s, &m, "$.user.tags[0]"), Some(FormState::Text(t)) if t == "a")
-        );
-        set_at(&mut s, &m, "$.user.tags[0]", FormState::Text("b".into()));
-        assert_eq!(
-            s.to_json(&m).unwrap(),
-            json!({"user": {"name": "", "tags": ["b"]}})
-        );
-    }
-
-    #[test]
-    fn segments_parse_mixed_paths() {
-        let segs = segments("$.a[2].b|1");
-        assert_eq!(segs.len(), 4);
-        assert!(matches!(segs[0], Seg::Field("a")));
-        assert!(matches!(segs[1], Seg::Index(2)));
-        assert!(matches!(segs[2], Seg::Field("b")));
-        assert!(matches!(segs[3], Seg::Variant(1)));
     }
 }

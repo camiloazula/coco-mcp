@@ -65,6 +65,16 @@ fn templates_match_what_they_expand_to() {
 }
 
 #[test]
+fn an_expression_with_an_operator_may_be_left_out() {
+    let search = "docs://find{?q,page}";
+    assert!(template_matches(search, "docs://find?q=x"));
+    assert!(template_matches(search, "docs://find"));
+    assert!(!template_matches(search, "docs://other"));
+    assert!(template_matches("docs://{id}{/part}/raw", "docs://7/raw"));
+    assert!(!template_matches("docs://{+path}", "docs://"));
+}
+
+#[test]
 fn a_result_names_the_resources_it_points_at() {
     let result = json!({"content": [
         {"type": "text", "text": "hi"},

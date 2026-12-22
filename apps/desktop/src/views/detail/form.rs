@@ -19,6 +19,7 @@ use crate::views::muted;
 use field_inputs::FieldInputs;
 use nodes::groups::{fold_head, object_rows};
 use nodes::{Node, node};
+use paths::FieldPath;
 
 mod field_inputs;
 mod field_row;
@@ -101,11 +102,16 @@ impl ToolForm {
     }
 
     /// Replace the form's values with `value` (history replay). Values that
-    /// do not fit the model fall back to the Raw tab so nothing is lost.
+    /// do not fit the model fall back to the Raw tab so nothing is lost: a
+    /// value of another type, and an argument the schema does not name.
     pub fn load_value(&mut self, value: &Value, window: &mut Window, cx: &mut Context<Self>) {
         let text = serde_json::to_string_pretty(value).unwrap_or_default();
         self.raw.update(cx, |e, cx| e.set_value(text, window, cx));
-        match FormState::from_value(&self.model, value) {
+        let state = FormState::from_value(&self.model, value).filter(|state| {
+            let shown = state.to_json(&self.model);
+            shown.is_ok_and(|shown| holds_all_of(&shown, value))
+        });
+        match state {
             Some(state) => {
                 self.state = state;
                 self.fields.clear();
@@ -154,7 +160,9 @@ impl ToolForm {
 
     /// Reads every field into a fresh state and converts it.
     fn collect_form(&self, cx: &Context<Self>) -> Result<Value, String> {
-        let state = self.fields.read_into(&self.model, &self.state, "$", cx);
+        let state = self
+            .fields
+            .read_into(&self.model, &self.state, &FieldPath::root(), cx);
         state.to_json(&self.model).map_err(|e| e.to_string())
     }
 
@@ -164,7 +172,9 @@ impl ToolForm {
         cx: &mut Context<Self>,
         change: impl FnOnce(&mut FormState, &FormModel),
     ) {
-        self.state = self.fields.read_into(&self.model, &self.state, "$", cx);
+        self.state = self
+            .fields
+            .read_into(&self.model, &self.state, &FieldPath::root(), cx);
         change(&mut self.state, &self.model);
         self.fields.clear();
         cx.notify();
@@ -198,10 +208,11 @@ impl ToolForm {
     pub fn render_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let model = self.model.clone();
         let state = self.state.clone();
+        let path = FieldPath::root();
         let root = Node {
             model: &model,
             state: &state,
-            path: "$",
+            path: &path,
             label: "value",
         };
         let rows = match (&model, &state) {
@@ -210,11 +221,11 @@ impl ToolForm {
             }
             (FormModel::Object { fields, .. }, FormState::Object(values)) => {
                 // The root folds like every nested object does.
-                let is_open = !self.collapsed.contains("$");
+                let is_open = !self.collapsed.contains(path.text());
                 let summary = format!("{{ … {} keys }}", fields.len());
-                let mut rows = vec![fold_head("$", is_open, &summary, cx)];
+                let mut rows = vec![fold_head(path.text(), is_open, &summary, cx)];
                 if is_open {
-                    rows.extend(object_rows(self, fields, values, "$", window, cx));
+                    rows.extend(object_rows(self, fields, values, &path, window, cx));
                 }
                 rows
             }
@@ -228,9 +239,10 @@ impl ToolForm {
         let FormModel::Object { fields, .. } = &self.model else {
             return;
         };
-        let first = fields
-            .iter()
-            .find_map(|field| self.fields.texts.get(&format!("$.{}", field.name)));
+        let first = fields.iter().enumerate().find_map(|(i, field)| {
+            let path = FieldPath::root().field(i, &field.name);
+            self.fields.texts.get(path.text())
+        });
         if let Some(input) = first {
             input.update(cx, |i, cx| i.focus(window, cx));
         }
@@ -241,3 +253,21 @@ impl ToolForm {
         self.fields.texts.keys().cloned().collect()
     }
 }
+
+/// Whether every member of `value`, at any depth, is in `shown` too.
+fn holds_all_of(shown: &Value, value: &Value) -> bool {
+    match (shown, value) {
+        (Value::Object(shown), Value::Object(value)) => value.iter().all(|(name, inner)| {
+            let kept = shown.get(name);
+            kept.is_some_and(|kept| holds_all_of(kept, inner))
+        }),
+        (Value::Array(shown), Value::Array(value)) => shown
+            .iter()
+            .zip(value)
+            .all(|(shown, inner)| holds_all_of(shown, inner)),
+        _ => true,
+    }
+}
+
+#[cfg(test)]
+mod tests;

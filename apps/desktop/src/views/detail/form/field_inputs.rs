@@ -10,6 +10,7 @@ use gpui_kit::{App, AppContext as _, Context, Entity, SharedString, Window};
 use mcp_schema_form::{FormModel, FormState};
 
 use super::ToolForm;
+use super::paths::FieldPath;
 
 type EnumSelect = SelectState<SearchableVec<SharedString>>;
 
@@ -34,32 +35,31 @@ impl FieldInputs {
         &self,
         model: &FormModel,
         state: &FormState,
-        path: &str,
+        path: &FieldPath,
         cx: &App,
     ) -> FormState {
         match (model, state) {
             (FormModel::Text { .. }, FormState::Text(s)) => {
-                FormState::Text(self.text_at(path, s, cx))
+                FormState::Text(self.text_at(path.text(), s, cx))
             }
             (FormModel::Number { .. }, FormState::Number(s)) => {
-                FormState::Number(self.text_at(path, s, cx))
+                FormState::Number(self.text_at(path.text(), s, cx))
             }
             (FormModel::Integer { .. }, FormState::Integer(s)) => {
-                FormState::Integer(self.text_at(path, s, cx))
+                FormState::Integer(self.text_at(path.text(), s, cx))
             }
-            (FormModel::Enum { .. }, FormState::Enum(ix)) => FormState::Enum(
-                self.selects
-                    .get(path)
-                    .and_then(|s| s.read(cx).selected_index(cx).map(|i| i.row))
-                    .or(*ix),
-            ),
+            (FormModel::Enum { .. }, FormState::Enum(ix)) => {
+                FormState::Enum(self.chosen_at(path.text(), cx).or(*ix))
+            }
             (FormModel::Object { fields, .. }, FormState::Object(values)) => FormState::Object(
                 fields
                     .iter()
                     .zip(values)
-                    .map(|(f, v)| {
-                        v.as_ref()
-                            .map(|v| self.read_into(&f.model, v, &format!("{path}.{}", f.name), cx))
+                    .enumerate()
+                    .map(|(i, (field, value))| {
+                        let at = path.field(i, &field.name);
+                        let value = value.as_ref()?;
+                        Some(self.read_into(&field.model, value, &at, cx))
                     })
                     .collect(),
             ),
@@ -67,27 +67,33 @@ impl FieldInputs {
                 values
                     .iter()
                     .enumerate()
-                    .map(|(i, v)| self.read_into(items, v, &format!("{path}[{i}]"), cx))
+                    .map(|(i, v)| self.read_into(items, v, &path.item(i), cx))
                     .collect(),
             ),
             (FormModel::OneOf { variants, .. }, FormState::OneOf { selected, states }) => {
                 FormState::OneOf {
-                    selected: *selected,
+                    selected: self.chosen_at(&path.choice_key(), cx).unwrap_or(*selected),
                     states: variants
                         .iter()
                         .zip(states)
                         .enumerate()
-                        .map(|(i, (v, s))| self.read_into(&v.model, s, &format!("{path}|{i}"), cx))
+                        .map(|(i, (v, s))| self.read_into(&v.model, s, &path.variant(i), cx))
                         .collect(),
                 }
             }
             (FormModel::Unknown { .. }, FormState::Raw(text)) => FormState::Raw(
                 self.editors
-                    .get(path)
+                    .get(path.text())
                     .map_or_else(|| text.clone(), |e| e.read(cx).value().to_string()),
             ),
             (_, other) => other.clone(),
         }
+    }
+
+    /// Returns the option chosen in the select at `key`, if there is one.
+    fn chosen_at(&self, key: &str, cx: &App) -> Option<usize> {
+        let select = self.selects.get(key)?;
+        Some(select.read(cx).selected_index(cx)?.row)
     }
 
     /// Returns the text typed at `path`, or `fallback` where none was.

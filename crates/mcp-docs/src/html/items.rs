@@ -4,13 +4,13 @@
 use std::fmt::Write as _;
 
 use mcp_core::Snapshot;
+use mcp_exchange::{fill_template, template_variables};
 use serde_json::{Value, json};
 
 use super::{Entry, permalink};
 use crate::anchors::Anchors;
 use crate::schema::{Param, example_value, params};
 use crate::text::{escape, json as json_html, markdown};
-use crate::uri_template::{fill, variables};
 use crate::{ItemKind, icons};
 
 /// The deepest indent a parameter row is drawn with; deeper rows share it.
@@ -127,7 +127,7 @@ pub(super) fn templates(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
                 );
             }
             article.push_str(&description(template.description.as_deref(), anchors));
-            let vars = variables(&template.uri_template);
+            let vars = template_variables(&template.uri_template);
             let rows: Vec<Param> = vars
                 .iter()
                 .map(|v| Param {
@@ -144,7 +144,7 @@ pub(super) fn templates(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
                 .collect();
             article.push_str("<h4>Variables</h4>");
             article.push_str(&param_table(&rows, "No variables.", anchors));
-            let uri = fill(&template.uri_template, str::to_owned);
+            let uri = fill_template(&template.uri_template, |name| Some(name.to_owned()));
             let request = mcp_exchange::json_rpc("resources/read", &json!({"uri": uri}));
             article.push_str(&example("Example request", &request));
             let names: Vec<&str> = vars.iter().map(|v| v.name.as_str()).collect();

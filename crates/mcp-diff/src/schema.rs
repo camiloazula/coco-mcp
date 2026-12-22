@@ -1,5 +1,6 @@
 //! JSON Schema comparison with direction-aware severity.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
@@ -53,6 +54,11 @@ struct Ctx<'a> {
     direction: Direction,
     kind: ItemKind,
     name: &'a str,
+    /// The schemas being compared, outermost first.
+    ///
+    /// A schema can hold itself. Met again inside itself, it is not compared
+    /// again.
+    open: RefCell<Vec<(*const Value, *const Value)>>,
 }
 
 /// Compare two schemas rooted at `path` and append classified changes.
@@ -74,6 +80,7 @@ pub(crate) fn compare(
         direction,
         kind,
         name,
+        open: RefCell::default(),
     };
     walk(&ctx, a, b, path, 0, out);
 }
@@ -150,7 +157,8 @@ fn walk(ctx: &Ctx<'_>, a: &Value, b: &Value, path: &str, depth: usize, out: &mut
     }
     let a = resolve(ctx.root_a, a, depth);
     let b = resolve(ctx.root_b, b, depth);
-    if a == b {
+    let pair = (std::ptr::from_ref(a), std::ptr::from_ref(b));
+    if a == b || ctx.open.borrow().contains(&pair) {
         return;
     }
     let (Some(oa), Some(ob)) = (a.as_object(), b.as_object()) else {
@@ -165,6 +173,7 @@ fn walk(ctx: &Ctx<'_>, a: &Value, b: &Value, path: &str, depth: usize, out: &mut
         );
         return;
     };
+    ctx.open.borrow_mut().push(pair);
     let mut handled: BTreeSet<&str> = BTreeSet::new();
 
     // Metadata.
@@ -513,6 +522,7 @@ fn walk(ctx: &Ctx<'_>, a: &Value, b: &Value, path: &str, depth: usize, out: &mut
             );
         }
     }
+    ctx.open.borrow_mut().pop();
 }
 
 fn join(set: &BTreeSet<String>) -> String {

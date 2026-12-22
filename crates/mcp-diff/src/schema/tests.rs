@@ -143,3 +143,17 @@ fn unknown_keyword_changes_are_breaking_and_cycles_terminate() {
     let changes = run(cyc_a, cyc_b, Direction::Input);
     assert!(!changes.is_empty());
 }
+
+#[test]
+fn a_schema_that_holds_itself_is_compared_once() {
+    let tree = |value: &str| {
+        json!({"type": "object", "properties": {
+            "left": {"$ref": "#"},
+            "right": {"$ref": "#"},
+            "value": {"type": value}
+        }})
+    };
+    let changes = run(tree("string"), tree("number"), Direction::Input);
+    let paths: Vec<&str> = changes.iter().map(|(_, path, _)| path.as_str()).collect();
+    assert_eq!(paths, ["schema.properties.value.type"]);
+}

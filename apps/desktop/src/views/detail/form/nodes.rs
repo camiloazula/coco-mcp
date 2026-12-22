@@ -10,7 +10,7 @@ use mcp_schema_form::{FormModel, FormState};
 
 use super::ToolForm;
 use super::field_row::kind_label;
-use super::paths::{model_at, set_at};
+use super::paths::FieldPath;
 use crate::theme::tokens;
 use crate::views::{mono, muted};
 use groups::{array_node, object_node, one_of_node};
@@ -24,7 +24,7 @@ mod leaves;
 pub(super) struct Node<'a> {
     pub(super) model: &'a FormModel,
     pub(super) state: &'a FormState,
-    pub(super) path: &'a str,
+    pub(super) path: &'a FieldPath,
     pub(super) label: &'a str,
 }
 
@@ -61,11 +61,9 @@ pub(super) fn node(
         return null_node(node, cx);
     }
     let control = typed_node(form, node, window, cx);
-    let path = node.path.to_owned();
-    let to_null = link(format!("null{path}"), 11., cx, move |form, cx| {
-        form.restructure(cx, |state, model| {
-            set_at(state, model, &path, FormState::Null);
-        });
+    let path = node.path.clone();
+    let to_null = link(format!("null{}", path.text()), 11., cx, move |form, cx| {
+        form.restructure(cx, |state, _| path.set(state, FormState::Null));
     });
     h_flex()
         .gap(px(8.))
@@ -77,14 +75,19 @@ pub(super) fn node(
 
 /// Draws a node that is null, with the link that gives it a value.
 fn null_node(node: Node<'_>, cx: &Context<ToolForm>) -> AnyElement {
-    let path = node.path.to_owned();
-    let to_value = link(format!("unnull{path}"), 12., cx, move |form, cx| {
-        form.restructure(cx, |state, model| {
-            if let Some(blank) = model_at(model, &path).map(FormState::blank) {
-                set_at(state, model, &path, blank);
-            }
-        });
-    });
+    let path = node.path.clone();
+    let to_value = link(
+        format!("unnull{}", path.text()),
+        12.,
+        cx,
+        move |form, cx| {
+            form.restructure(cx, |state, model| {
+                if let Some(blank) = path.model_in(model).map(FormState::blank) {
+                    path.set(state, blank);
+                }
+            });
+        },
+    );
     h_flex()
         .gap(px(8.))
         .items_center()
@@ -114,7 +117,13 @@ fn typed_node(
         }
         (FormModel::Enum { options, .. }, FormState::Enum(chosen)) => {
             let labels = options.iter().map(|option| option.label.clone().into());
-            enum_node(form, node.path, (labels.collect(), *chosen), window, cx)
+            enum_node(
+                form,
+                node.path.text(),
+                (labels.collect(), *chosen),
+                window,
+                cx,
+            )
         }
         (FormModel::Object { fields, .. }, FormState::Object(values)) => {
             object_node(form, node.path, (fields, values), window, cx)
@@ -126,7 +135,7 @@ fn typed_node(
             one_of_node(form, node, (variants, states, *selected), window, cx)
         }
         (FormModel::Unknown { raw, .. }, FormState::Raw(text)) => {
-            raw_node(form, node.path, (raw, text), window, cx)
+            raw_node(form, node.path.text(), (raw, text), window, cx)
         }
         (_, FormState::Null) => muted(cx, 12., "Null").into_any_element(),
         // Every state is built from its own model, so no other pairing

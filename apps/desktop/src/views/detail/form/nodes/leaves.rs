@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use super::super::ToolForm;
 use super::super::field_row::unknown_reason;
-use super::super::paths::set_at;
+use super::super::paths::FieldPath;
 use super::Node;
 use crate::theme::tokens;
 use crate::views::muted;
@@ -30,18 +30,18 @@ pub(super) fn text_node(
     let is_number = !matches!(node.model, FormModel::Text { .. });
     let starts_empty = is_number
         && node.model.meta().default.is_none()
-        && !form.fields.texts.contains_key(node.path);
+        && !form.fields.texts.contains_key(node.path.text());
     let initial = if starts_empty { "" } else { text };
-    let input = form.fields.input_at(node.path, initial, window, cx);
+    let input = form.fields.input_at(node.path.text(), initial, window, cx);
     Input::new(&input)
-        .id(SharedString::from(node.path.to_owned()))
+        .id(SharedString::from(node.path.text().to_owned()))
         .h(px(26.))
         .into_any_element()
 }
 
 /// Draws the checkbox of a boolean, with its default beside it.
 pub(super) fn bool_node(
-    path: &str,
+    path: &FieldPath,
     default: Option<&Value>,
     is_on: bool,
     cx: &Context<ToolForm>,
@@ -50,12 +50,12 @@ pub(super) fn bool_node(
         Some(default) => format!("Boolean · default {default}"),
         None => "Boolean".to_owned(),
     };
-    let changed_path = path.to_owned();
-    let checkbox = Checkbox::new(SharedString::from(path.to_owned()))
+    let changed_path = path.clone();
+    let checkbox = Checkbox::new(SharedString::from(path.text().to_owned()))
         .checked(is_on)
         .on_change(cx.listener(move |form, is_on: &bool, _, cx| {
-            form.restructure(cx, |state, model| {
-                set_at(state, model, &changed_path, FormState::Bool(*is_on));
+            form.restructure(cx, |state, _| {
+                changed_path.set(state, FormState::Bool(*is_on));
             });
         }));
     h_flex()

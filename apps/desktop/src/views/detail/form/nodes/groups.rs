@@ -11,7 +11,7 @@ use mcp_schema_form::{Field, FormModel, FormState, Variant};
 
 use super::super::ToolForm;
 use super::super::field_row::{kind_label, row};
-use super::super::paths::{field_model, model_at, set_field, state_at_mut, trail_of};
+use super::super::paths::FieldPath;
 use super::{Node, link, node};
 use crate::theme::tokens;
 use crate::views::{mono, muted};
@@ -46,15 +46,13 @@ pub(in super::super) fn object_rows(
     form: &mut ToolForm,
     fields: &[Field],
     values: &[Option<FormState>],
-    path: &str,
+    path: &FieldPath,
     window: &mut Window,
     cx: &mut Context<ToolForm>,
 ) -> Vec<AnyElement> {
-    let parents = trail_of(path, &form.model);
     let mut rows = Vec::new();
     for (i, (field, value)) in fields.iter().zip(values).enumerate() {
-        let field_path = format!("{path}.{}", field.name);
-        let trail: Vec<usize> = parents.iter().copied().chain([i]).collect();
+        let field_path = path.field(i, &field.name);
         let (control, clear) = match value {
             Some(state) => {
                 let child = Node {
@@ -64,10 +62,10 @@ pub(in super::super) fn object_rows(
                     label: &field.name,
                 };
                 let control = node(form, child, window, cx);
-                let clear = (!field.required).then(|| clear_link(&field_path, trail, cx));
+                let clear = (!field.required).then(|| clear_link(field_path.clone(), cx));
                 (control, clear)
             }
-            None => (set_link(&field.model, &field_path, trail, cx), None),
+            None => (set_link(&field.model, field_path, cx), None),
         };
         rows.push(row(cx, field, control, clear));
     }
@@ -75,9 +73,9 @@ pub(in super::super) fn object_rows(
 }
 
 /// Draws the link that takes an optional field's value away.
-fn clear_link(path: &str, trail: Vec<usize>, cx: &Context<ToolForm>) -> AnyElement {
-    link(format!("clear{path}"), 11., cx, move |form, cx| {
-        form.restructure(cx, |state, _| set_field(state, &trail, None));
+fn clear_link(path: FieldPath, cx: &Context<ToolForm>) -> AnyElement {
+    link(format!("clear{}", path.text()), 11., cx, move |form, cx| {
+        form.restructure(cx, |state, _| path.set_optional(state, None));
     })
     .child("×")
     .test_support()
@@ -85,21 +83,16 @@ fn clear_link(path: &str, trail: Vec<usize>, cx: &Context<ToolForm>) -> AnyEleme
 }
 
 /// Draws the link that gives an absent field its first value.
-fn set_link(
-    model: &FormModel,
-    path: &str,
-    trail: Vec<usize>,
-    cx: &Context<ToolForm>,
-) -> AnyElement {
-    link(format!("set{path}"), 12., cx, move |form, cx| {
+fn set_link(model: &FormModel, path: FieldPath, cx: &Context<ToolForm>) -> AnyElement {
+    link(format!("set{}", path.text()), 12., cx, move |form, cx| {
         form.restructure(cx, |state, root| {
-            if let Some(field) = field_model(root, &trail) {
+            if let Some(field) = path.model_in(root) {
                 // A default of null is no value to set; the blank one is.
                 let first = match FormState::initial(field) {
                     FormState::Null => FormState::blank(field),
                     first => first,
                 };
-                set_field(state, &trail, Some(first));
+                path.set_optional(state, Some(first));
             }
         });
     })
@@ -113,13 +106,18 @@ fn set_link(
 /// The top-level object never reaches here: `render_fields` draws it.
 pub(super) fn object_node(
     form: &mut ToolForm,
-    path: &str,
+    path: &FieldPath,
     (fields, values): (&[Field], &[Option<FormState>]),
     window: &mut Window,
     cx: &mut Context<ToolForm>,
 ) -> AnyElement {
-    if form.collapsed.contains(path) {
-        return fold_head(path, false, &format!("{{ … {} keys }}", fields.len()), cx);
+    if form.collapsed.contains(path.text()) {
+        return fold_head(
+            path.text(),
+            false,
+            &format!("{{ … {} keys }}", fields.len()),
+            cx,
+        );
     }
     let rows = object_rows(form, fields, values, path, window, cx);
     let body = v_flex()
@@ -133,7 +131,7 @@ pub(super) fn object_node(
         .children(rows);
     v_flex()
         .gap(px(10.))
-        .child(fold_head(path, true, "{", cx))
+        .child(fold_head(path.text(), true, "{", cx))
         .child(body)
         .into_any_element()
 }
@@ -147,15 +145,20 @@ pub(super) fn array_node(
     cx: &mut Context<ToolForm>,
 ) -> AnyElement {
     let path = array.path;
-    if form.collapsed.contains(path) {
-        return fold_head(path, false, &format!("[ … {} items ]", values.len()), cx);
+    if form.collapsed.contains(path.text()) {
+        return fold_head(
+            path.text(),
+            false,
+            &format!("[ … {} items ]", values.len()),
+            cx,
+        );
     }
-    let mut rows = vec![fold_head(path, true, "[", cx)];
+    let mut rows = vec![fold_head(path.text(), true, "[", cx)];
     for (i, state) in values.iter().enumerate() {
         let item = Node {
             model: items,
             state,
-            path: &format!("{path}[{i}]"),
+            path: &path.item(i),
             label: &format!("{}[{i}]", array.label),
         };
         let control = node(form, item, window, cx);
@@ -173,35 +176,41 @@ pub(super) fn array_node(
 }
 
 /// Draws the link that removes item `i` of the array at `path`.
-fn remove_link(path: &str, i: usize, cx: &Context<ToolForm>) -> AnyElement {
-    let array_path = path.to_owned();
-    link(format!("rm{path}[{i}]"), 11., cx, move |form, cx| {
-        form.restructure(cx, |state, model| {
-            if let Some(FormState::Array(items)) = state_at_mut(state, model, &array_path)
-                && i < items.len()
-            {
-                items.remove(i);
-            }
-        });
-    })
+fn remove_link(array: &FieldPath, i: usize, cx: &Context<ToolForm>) -> AnyElement {
+    let array = array.clone();
+    link(
+        format!("rm{}", array.item(i).text()),
+        11.,
+        cx,
+        move |form, cx| {
+            form.restructure(cx, |state, _| {
+                if let Some(FormState::Array(items)) = array.state_in(state)
+                    && i < items.len()
+                {
+                    items.remove(i);
+                }
+            });
+        },
+    )
     .pt(px(6.))
     .child("×")
     .into_any_element()
 }
 
 /// Draws the link that adds an item to the array at `path`.
-fn add_link(path: &str, cx: &Context<ToolForm>) -> AnyElement {
-    let array_path = path.to_owned();
-    link(format!("add{path}"), 12., cx, move |form, cx| {
+fn add_link(array: &FieldPath, cx: &Context<ToolForm>) -> AnyElement {
+    let array = array.clone();
+    link(format!("add{}", array.text()), 12., cx, move |form, cx| {
         form.restructure(cx, |state, model| {
-            if let Some(FormModel::Array { items, .. }) = model_at(model, &array_path)
-                && let Some(FormState::Array(values)) = state_at_mut(state, model, &array_path)
+            if let Some(FormModel::Array { items, .. }) = array.model_in(model)
+                && let Some(FormState::Array(values)) = array.state_in(state)
             {
                 values.push(FormState::initial(items));
             }
         });
     })
     .child("+ add item")
+    .test_support()
     .into_any_element()
 }
 
@@ -221,7 +230,7 @@ pub(super) fn one_of_node(
     let choice = (labels, Some(selected));
     let select = form
         .fields
-        .select_at(&format!("{path}|"), choice, window, cx);
+        .select_at(&path.choice_key(), choice, window, cx);
     let chosen = select
         .read(cx)
         .selected_index(cx)
@@ -233,7 +242,7 @@ pub(super) fn one_of_node(
             let child = Node {
                 model: &variant.model,
                 state,
-                path: &format!("{path}|{chosen}"),
+                path: &path.variant(chosen),
                 label: one_of.label,
             };
             node(form, child, window, cx)

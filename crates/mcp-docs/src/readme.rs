@@ -4,11 +4,11 @@
 use std::fmt::Write as _;
 
 use mcp_core::Snapshot;
+use mcp_exchange::{fill_template, template_variables};
 use serde_json::{Value, json};
 
 use crate::caps::{capabilities, hints, size_label};
 use crate::schema::{Param, example_value, params};
-use crate::uri_template::{fill, variables};
 use crate::{SPEC_FILE, Sections, readiness};
 
 /// The whole file. `spec` links `spec.json`, written beside it.
@@ -126,7 +126,7 @@ pub(crate) fn document(snapshot: &Snapshot, sections: Sections, spec: bool) -> S
             }
             let _ = writeln!(out, "{}\n", facts.join(" · "));
             description(&mut out, template.description.as_deref());
-            let rows: Vec<Param> = variables(&template.uri_template)
+            let rows: Vec<Param> = template_variables(&template.uri_template)
                 .iter()
                 .map(|v| Param {
                     path: v.name.clone(),
@@ -143,7 +143,7 @@ pub(crate) fn document(snapshot: &Snapshot, sections: Sections, spec: bool) -> S
                 .collect();
             out.push_str("**Variables**\n\n");
             table(&mut out, &rows, "No variables.");
-            let uri = fill(&template.uri_template, str::to_owned);
+            let uri = fill_template(&template.uri_template, |name| Some(name.to_owned()));
             example(&mut out, "resources/read", &json!({"uri": uri}));
         }
     }
