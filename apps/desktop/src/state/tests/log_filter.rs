@@ -90,7 +90,7 @@ fn the_text_filter_shows_the_rows_with_the_text_in_them() {
     for (query, rows) in shown {
         state.query_log(query.into());
         assert_eq!(state.visible_log(), rows, "{query:?}");
-        let passing = rows.iter().filter(|&&ix| ix != 2).count();
+        let passing = rows.iter().filter(|&&index| index != 2).count();
         assert_eq!(state.log_counts(), (passing, 3), "{query:?}");
         assert_eq!(state.log_is_filtered(), !query.is_empty());
     }

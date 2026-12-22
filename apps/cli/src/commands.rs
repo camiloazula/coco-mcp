@@ -18,12 +18,16 @@ mod requests;
 /// Runs the command `cli` names and returns the exit code.
 pub(crate) async fn run(cli: Cli) -> Result<u8, String> {
     let Some(command) = cli.command else {
-        Cli::command().print_help().map_err(|e| e.to_string())?;
+        Cli::command()
+            .print_help()
+            .map_err(|error| error.to_string())?;
         println!();
         return Ok(EXIT_OK);
     };
     let store = match &cli.db {
-        Some(path) => Some(Store::open(path).map_err(|e| format!("--db {}: {e}", path.display()))?),
+        Some(path) => {
+            Some(Store::open(path).map_err(|error| format!("--db {}: {error}", path.display()))?)
+        }
         None => None,
     };
     let ctx = Ctx {
@@ -62,8 +66,8 @@ pub(crate) async fn run(cli: Cli) -> Result<u8, String> {
             trailing,
         } => return requests::prompt(&ctx, &source, &trailing, (name, &args)).await,
         Command::Diff {
-            a,
-            b,
+            before,
+            after,
             headers,
             bearer_env,
             oauth,
@@ -77,7 +81,7 @@ pub(crate) async fn run(cli: Cli) -> Result<u8, String> {
                 oauth,
                 protocol: protocol.clone(),
             };
-            return diff::diff(&ctx, (&side(a), &side(b)), text).await;
+            return diff::diff(&ctx, (&side(before), &side(after)), text).await;
         }
         Command::ExportConfig { server } => database::export_config(&ctx, server.as_deref())?,
         Command::ImportConfig { path } => database::import_config(&ctx, &path)?,

@@ -153,7 +153,7 @@ pub struct ImportedConfig {
 /// the `<token>` this crate exports, yields a bearer server with no token
 /// and a note.
 pub fn read_client_config(text: &str) -> Result<ImportedConfig, String> {
-    let value: Value = serde_json::from_str(text).map_err(|e| format!("not JSON: {e}"))?;
+    let value: Value = serde_json::from_str(text).map_err(|error| format!("not JSON: {error}"))?;
     let entries = value
         .get("mcpServers")
         .or_else(|| value.get("servers"))
@@ -206,7 +206,7 @@ fn read_entry(name: &str, entry: &Value) -> Result<(ImportedServer, Option<Strin
             .and_then(Value::as_array)
             .map(|args| {
                 args.iter()
-                    .filter_map(|a| a.as_str().map(str::to_owned))
+                    .filter_map(|argument| argument.as_str().map(str::to_owned))
                     .collect()
             })
             .unwrap_or_default();
@@ -259,7 +259,9 @@ fn map_of(value: Option<&Value>) -> BTreeMap<String, String> {
         .and_then(Value::as_object)
         .map(|map| {
             map.iter()
-                .filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_owned())))
+                .filter_map(|(key, value)| {
+                    value.as_str().map(|value| (key.clone(), value.to_owned()))
+                })
                 .collect()
         })
         .unwrap_or_default()

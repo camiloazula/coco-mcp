@@ -56,7 +56,8 @@ pub(crate) fn run_with(args: &[&str], schema: &str, mock_flags: &[&str]) -> Outp
 
 pub(crate) fn stdout_json(output: &Output) -> Value {
     let text = String::from_utf8_lossy(&output.stdout);
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("stdout is not JSON ({e}): {text}"))
+    serde_json::from_str(&text)
+        .unwrap_or_else(|error| panic!("stdout is not JSON ({error}): {text}"))
 }
 
 pub(crate) fn stderr(output: &Output) -> String {

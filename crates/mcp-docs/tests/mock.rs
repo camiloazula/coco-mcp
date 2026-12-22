@@ -68,7 +68,7 @@ async fn every_link_lands() {
     let ids: Vec<&str> = page
         .split(" id=\"")
         .skip(1)
-        .filter_map(|s| s.split('"').next())
+        .filter_map(|rest| rest.split('"').next())
         .collect();
     let mut unique = ids.clone();
     unique.sort_unstable();
@@ -117,7 +117,7 @@ async fn sections_left_out_are_left_out() {
 async fn the_spec_is_the_snapshot() {
     let snap = snapshot().await;
     let files = render(&snap, &Options::default());
-    let names: Vec<&str> = files.iter().map(|f| f.name).collect();
+    let names: Vec<&str> = files.iter().map(|file| file.name).collect();
     assert_eq!(names, ["index.html", "README.md", "spec.json"]);
     let spec: Snapshot = serde_json::from_str(&files[2].contents).unwrap();
     assert_eq!(spec, snap);

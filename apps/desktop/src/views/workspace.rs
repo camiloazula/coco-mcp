@@ -19,7 +19,7 @@ use scrolls::ListScrolls;
 use sheet::OpenSheets;
 use shown_form::ShownForm;
 
-mod handlers;
+mod answered_actions;
 mod keyboard;
 mod list_filter;
 mod panes;
@@ -92,7 +92,7 @@ impl Workspace {
             level_chosen,
             log_typed,
         ];
-        let ws = Self {
+        let workspace = Self {
             state,
             keyboard: Keyboard::new(cx),
             filter,
@@ -111,8 +111,8 @@ impl Workspace {
             roots_editor: None,
             _subscriptions: subscriptions,
         };
-        window.focus(&ws.keyboard.list, cx);
-        ws
+        window.focus(&workspace.keyboard.list, cx);
+        workspace
     }
 
     /// Keep the theme, the menus and the form in step with the model.
@@ -151,8 +151,8 @@ impl Workspace {
         // A form on screen, opened or shown for an off server, is what ⌘⏎
         // submits.
         if let Some(form) = &self.shown_form.form {
-            form.update(cx, |f, cx| {
-                f.submit(cx);
+            form.update(cx, |form, cx| {
+                form.submit(cx);
             });
             return;
         }
@@ -163,7 +163,7 @@ impl Workspace {
     pub fn set_raw(&mut self, raw: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.selection.schema_tab = false;
         if let Some(form) = &self.selection.form {
-            form.update(cx, |f, cx| f.set_raw_mode(raw, window, cx));
+            form.update(cx, |form, cx| form.set_raw_mode(raw, window, cx));
         }
         cx.notify();
     }

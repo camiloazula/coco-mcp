@@ -25,10 +25,11 @@ pub(super) fn setting_key(server_id: &str) -> String {
 /// `~/Documents/<server>-docs`.
 fn default_folder(server: &str) -> PathBuf {
     let base = directories::UserDirs::new()
-        .and_then(|d| {
-            d.document_dir()
+        .and_then(|directories| {
+            directories
+                .document_dir()
                 .map(Path::to_path_buf)
-                .or_else(|| Some(d.home_dir().to_path_buf()))
+                .or_else(|| Some(directories.home_dir().to_path_buf()))
         })
         .unwrap_or_else(|| PathBuf::from("."));
     base.join(mcp_docs::folder_name(server))
@@ -117,8 +118,8 @@ impl ExportDocs {
             options: self.choices.options,
         };
         cx.background_spawn(async move {
-            if let Err(e) = store.set_setting(&key, &value) {
-                tracing::warn!("docs export choices were not saved: {e}");
+            if let Err(error) = store.set_setting(&key, &value) {
+                tracing::warn!("docs export choices were not saved: {error}");
             }
         })
         .detach();

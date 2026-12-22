@@ -70,8 +70,8 @@ fn diff_exits_2_when_a_list_could_not_be_compared() {
         stdout_json(&out)["skipped"],
         serde_json::json!(["resources/list"])
     );
-    for f in [&complete, &partial] {
-        let _ = std::fs::remove_file(f);
+    for path in [&complete, &partial] {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -102,8 +102,8 @@ fn diff_classifies_schemas_and_exits_1_on_breaking() {
     let saved = |schema: &str| {
         servers
             .iter()
-            .find(|s| s.name.ends_with(&format!("--schema {schema}")))
-            .map(|s| s.name.clone())
+            .find(|server| server.name.ends_with(&format!("--schema {schema}")))
+            .map(|server| server.name.clone())
             .unwrap()
     };
     let (name, name_b) = (saved("v1"), saved("v2"));
@@ -120,7 +120,7 @@ fn diff_classifies_schemas_and_exits_1_on_breaking() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|c| c["name"] == "echo")
+        .find(|change| change["name"] == "echo")
         .unwrap();
     assert_eq!(removed["severity"], "breaking");
 
@@ -182,7 +182,7 @@ fn diff_classifies_schemas_and_exits_1_on_breaking() {
     assert_eq!(no_db.status.code(), Some(2));
     assert!(stderr(&no_db).contains("--db"));
 
-    for f in [&db, &a_file, &b_file] {
-        let _ = std::fs::remove_file(f);
+    for path in [&db, &a_file, &b_file] {
+        let _ = std::fs::remove_file(path);
     }
 }

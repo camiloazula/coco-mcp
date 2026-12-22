@@ -23,13 +23,13 @@ mod arguments;
 mod subscription;
 
 pub(super) fn resource_detail(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     facts: ResourceFacts,
     meta: &str,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Parts {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let mut info = vec![facts.mime.unwrap_or_else(|| "unknown type".into())];
     if let Some(size) = facts.size {
         info.push(crate::state::size_label(
@@ -39,7 +39,7 @@ pub(super) fn resource_detail(
     let vars = template_variables(&facts.uri);
     let watch = facts
         .concrete
-        .then(|| subscription(ws, &facts.uri, cx))
+        .then(|| subscription(workspace, &facts.uri, cx))
         .flatten();
     // The title where the server gave one, its name beside the type.
     if facts.title.is_some() {
@@ -53,20 +53,20 @@ pub(super) fn resource_detail(
             .px(px(24.))
             .pb(px(16.))
             .gap(px(4.))
-            .child(mono(cx, 12., facts.uri.clone()).text_color(t.fg))
+            .child(mono(cx, 12., facts.uri.clone()).text_color(theme.fg))
             .child(muted(cx, 12., info.join(" · ")))
             .children(watch)
             .into_any_element(),
     );
-    pinned.push(toolbar(ws, cx, Tabs::Declared, "Read").into_any_element());
+    pinned.push(toolbar(workspace, cx, Tabs::Declared, "Read").into_any_element());
     let mut body: Vec<AnyElement> = Vec::new();
-    if ws.selection.schema_tab {
+    if workspace.selection.schema_tab {
         let what = if facts.concrete {
             "resource"
         } else {
             "template"
         };
-        body.push(declaration(ws, facts.declared, what, &facts.uri, cx));
+        body.push(declaration(workspace, facts.declared, what, &facts.uri, cx));
         return Parts {
             pinned,
             input: InputBody {
@@ -80,9 +80,9 @@ pub(super) fn resource_detail(
             .iter()
             .map(|variable| {
                 let var = &variable.name;
-                let input = ws.arg_input(var, "", window, cx);
+                let input = workspace.arg_input(var, "", window, cx);
                 let control = with_suggestions(
-                    ws,
+                    workspace,
                     var,
                     Input::new(&input)
                         .id(SharedString::from(format!("var-{var}")))
@@ -93,14 +93,14 @@ pub(super) fn resource_detail(
                 arg_row(cx, var, true, control)
             })
             .collect();
-        let expanded = ws.expand_template(&facts.uri, cx);
+        let expanded = workspace.expand_template(&facts.uri, cx);
         body.push(
             v_flex()
                 .px(px(24.))
                 .py(px(16.))
                 .gap(px(10.))
                 .children(rows)
-                .child(mono(cx, 11., expanded).text_color(t.muted))
+                .child(mono(cx, 11., expanded).text_color(theme.muted))
                 .into_any_element(),
         );
     }
@@ -114,7 +114,7 @@ pub(super) fn resource_detail(
 }
 
 pub(super) fn prompt_detail(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     prompt: &mcp_core::Prompt,
     meta: &str,
     window: &mut Window,
@@ -125,11 +125,11 @@ pub(super) fn prompt_detail(
     pinned
         .extend(description(cx, prompt.description.as_deref()).map(IntoElement::into_any_element));
     pinned.extend(identifier(cx, &prompt.name, prompt.display_name()));
-    pinned.push(toolbar(ws, cx, Tabs::Declared, "Get").into_any_element());
+    pinned.push(toolbar(workspace, cx, Tabs::Declared, "Get").into_any_element());
     let mut body: Vec<AnyElement> = Vec::new();
-    if ws.selection.schema_tab {
+    if workspace.selection.schema_tab {
         let declared = serde_json::to_value(prompt).unwrap_or_default();
-        body.push(declaration(ws, declared, "prompt", &prompt.name, cx));
+        body.push(declaration(workspace, declared, "prompt", &prompt.name, cx));
         return Parts {
             pinned,
             input: InputBody {
@@ -141,19 +141,24 @@ pub(super) fn prompt_detail(
     let rows: Vec<AnyElement> = prompt
         .arguments
         .iter()
-        .map(|a| {
-            let input = ws.arg_input(&a.name, a.description.as_deref().unwrap_or(""), window, cx);
+        .map(|argument| {
+            let input = workspace.arg_input(
+                &argument.name,
+                argument.description.as_deref().unwrap_or(""),
+                window,
+                cx,
+            );
             let control = with_suggestions(
-                ws,
-                &a.name,
+                workspace,
+                &argument.name,
                 Input::new(&input)
-                    .id(SharedString::from(format!("arg-{}", a.name)))
+                    .id(SharedString::from(format!("arg-{}", argument.name)))
                     .h(px(26.))
                     .into_any_element(),
                 cx,
             );
-            let label = a.title.as_deref().unwrap_or(&a.name);
-            arg_row(cx, label, a.required == Some(true), control)
+            let label = argument.title.as_deref().unwrap_or(&argument.name);
+            arg_row(cx, label, argument.required == Some(true), control)
         })
         .collect();
     body.push(
@@ -161,8 +166,8 @@ pub(super) fn prompt_detail(
             .px(px(24.))
             .py(px(16.))
             .gap(px(10.))
-            .when(rows.is_empty(), |el| {
-                el.child(muted(cx, 12., "No arguments"))
+            .when(rows.is_empty(), |element| {
+                element.child(muted(cx, 12., "No arguments"))
             })
             .children(rows)
             .into_any_element(),
@@ -180,16 +185,22 @@ pub(super) fn prompt_detail(
 /// it was listed and foldable, vendor fields and `_meta` included, the way a
 /// tool's Schema tab shows a tool.
 pub(super) fn declaration(
-    ws: &Workspace,
+    workspace: &Workspace,
     value: serde_json::Value,
     what: &str,
     name: &str,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let toggle = ws.collapse_toggle(cx);
-    let prefix = format!("decl:{}:{what}:{name}", ws.server_scope(cx));
+    let toggle = workspace.collapse_toggle(cx);
+    let prefix = format!("decl:{}:{what}:{name}", workspace.server_scope(cx));
     let value = Rc::new(value);
-    let body = json_tree_rc(value.clone(), &ws.folds(&toggle), &prefix, Fit::Fill, cx);
+    let body = json_tree_rc(
+        value.clone(),
+        &workspace.folds(&toggle),
+        &prefix,
+        Fit::Fill,
+        cx,
+    );
     v_flex()
         .px(px(24.))
         .py(px(16.))

@@ -24,39 +24,39 @@ fn row(indent: u16, lead: Option<AnyElement>, runs: Vec<Run>) -> Div {
         .child(styled(runs))
 }
 
-/// `s` as a JSON string literal: quoted, with line breaks, tabs, control
+/// `text` as a JSON string literal: quoted, with line breaks, tabs, control
 /// characters, quotes and backslashes escaped. A row is one line tall, so
 /// a string that kept its line breaks would spill over its neighbours.
-fn quoted(s: &str) -> String {
-    serde_json::to_string(s).unwrap_or_default()
+fn quoted(text: &str) -> String {
+    serde_json::to_string(text).unwrap_or_default()
 }
 
 /// The leaf `value` as text, in its colour.
 fn leaf(value: &Value, cx: &App) -> Run {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let (text, color) = match value {
-        Value::String(s) => (quoted(s), t.str),
-        Value::Number(n) => (n.to_string(), t.num),
-        Value::Bool(b) => (b.to_string(), t.num),
-        Value::Null => ("null".to_string(), t.muted),
-        Value::Object(_) => ("{}".to_string(), t.muted),
-        Value::Array(_) => ("[]".to_string(), t.muted),
+        Value::String(text) => (quoted(text), theme.str),
+        Value::Number(n) => (n.to_string(), theme.number),
+        Value::Bool(value) => (value.to_string(), theme.number),
+        Value::Null => ("null".to_string(), theme.muted),
+        Value::Object(_) => ("{}".to_string(), theme.muted),
+        Value::Array(_) => ("[]".to_string(), theme.muted),
     };
     Run(SharedString::from(text), color)
 }
 
-/// Line `ix` of `plan`, drawn from `root`.
+/// Line `index` of `plan`, drawn from `root`.
 pub(super) fn line_element(
     plan: &Plan,
-    ix: usize,
+    index: usize,
     root: &Rc<Value>,
     toggle: &Toggle,
     cx: &App,
 ) -> AnyElement {
-    let t = *tokens(cx);
-    let p = |s: &str| Run(SharedString::from(s.to_owned()), t.muted);
-    let line = &plan.lines[ix];
-    let path = plan.path(ix);
+    let theme = *tokens(cx);
+    let punctuation = |text: &str| Run(SharedString::from(text.to_owned()), theme.muted);
+    let line = &plan.lines[index];
+    let path = plan.path(index);
     let trailing = if line.last { "" } else { "," };
     let value = resolve(root, &path);
     if line.kind == Kind::Close {
@@ -64,12 +64,17 @@ pub(super) fn line_element(
             Some(Value::Array(_)) => "]",
             _ => "}",
         };
-        return row(line.indent, None, vec![p(&format!("{bracket}{trailing}"))]).into_any_element();
+        return row(
+            line.indent,
+            None,
+            vec![punctuation(&format!("{bracket}{trailing}"))],
+        )
+        .into_any_element();
     }
     let mut runs = Vec::new();
-    if let Some(Segment::Key(k)) = &line.segment {
-        runs.push(Run(SharedString::from(quoted(k)), t.fg));
-        runs.push(p(": "));
+    if let Some(Segment::Key(key)) = &line.segment {
+        runs.push(Run(SharedString::from(quoted(key)), theme.fg));
+        runs.push(punctuation(": "));
     }
     let key = plan.key_of(&path);
     let lead = match (line.kind, value) {
@@ -79,7 +84,7 @@ pub(super) fn line_element(
                 Value::Array(items) => ("[", "]", items.len(), "items"),
                 other => {
                     runs.push(leaf(other, cx));
-                    runs.push(p(trailing));
+                    runs.push(punctuation(trailing));
                     return copy_menu(
                         row(line.indent, None, runs).id(SharedString::from(format!("row{key}"))),
                         root.clone(),
@@ -88,18 +93,18 @@ pub(super) fn line_element(
                 }
             };
             if folded {
-                runs.push(p(&format!("{open} ")));
-                runs.push(p(&format!("… {count} {noun}")));
-                runs.push(p(&format!(" {close}{trailing}")));
+                runs.push(punctuation(&format!("{open} ")));
+                runs.push(punctuation(&format!("… {count} {noun}")));
+                runs.push(punctuation(&format!(" {close}{trailing}")));
             } else {
-                runs.push(p(open));
+                runs.push(punctuation(open));
             }
             Some(chevron(!folded, key.clone(), toggle, cx))
         }
         (_, Some(value)) => {
             runs.push(leaf(value, cx));
             if !trailing.is_empty() {
-                runs.push(p(trailing));
+                runs.push(punctuation(trailing));
             }
             None
         }

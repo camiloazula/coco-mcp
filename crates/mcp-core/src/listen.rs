@@ -34,7 +34,7 @@ pub(crate) fn list_filter(capabilities: &Value) -> SubscriptionFilter {
     let announces = |list: &str| {
         capabilities
             .get(list)
-            .and_then(|c| c.get("listChanged"))
+            .and_then(|capability| capability.get("listChanged"))
             .and_then(Value::as_bool)
             == Some(true)
     };
@@ -145,8 +145,8 @@ async fn run(
         };
         let mut stream = match opened {
             Ok(stream) => stream,
-            Err(e) => {
-                let text = format!("the stream could not be opened: {}", Error::from(e));
+            Err(error) => {
+                let text = format!("the stream could not be opened: {}", Error::from(error));
                 note(&sink, &text, true);
                 settle(&mut uris, &mut waiting, Some(&text));
                 if !pause(retry, &mut changes, &mut uris, &mut waiting, &cancel).await {
@@ -173,8 +173,8 @@ async fn run(
                         note(&sink, "the stream ended abruptly; opening it again", true);
                         break Ended::Broke;
                     },
-                    Err(e) => {
-                        let text = format!("the stream failed: {}; opening it again", Error::from(e));
+                    Err(error) => {
+                        let text = format!("the stream failed: {}; opening it again", Error::from(error));
                         note(&sink, &text, true);
                         break Ended::Broke;
                     }

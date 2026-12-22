@@ -47,12 +47,12 @@ pub(crate) fn chatty_server_flow() {
     });
     live.settle();
     let (id, quiet, logged) = live.cx.update(|cx| {
-        let s = live.state.read(cx);
+        let state = live.state.read(cx);
         let ids = (
-            s.servers[0].record.id.clone(),
-            s.servers[1].record.id.clone(),
+            state.servers[0].record.id.clone(),
+            state.servers[1].record.id.clone(),
         );
-        (ids.0, ids.1, s.servers[0].log.rows().len())
+        (ids.0, ids.1, state.servers[0].log.rows().len())
     });
     burst_is_filed_together(&mut live, &id, logged);
     clear_lets_go_of_folds(&mut live, &id);
@@ -74,11 +74,14 @@ fn burst_is_filed_together(live: &mut Live, id: &str, logged: usize) {
     let burst = json!({"level": "info", "message": "tick", "count": 50});
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.call_tool("log".into(), burst, cx));
+            .update(cx, |state, cx| state.call_tool("log".into(), burst, cx));
     });
     std::thread::sleep(Duration::from_millis(300));
     live.wait_unseen("the call and its fifty notifications are logged", |state| {
-        let status = state.responses.get(&key).map(|r| r.status.clone());
+        let status = state
+            .responses
+            .get(&key)
+            .map(|response| response.status.clone());
         status == Some(ResponseStatus::Ok) && state.servers[0].log.rows().len() >= logged + 52
     });
     drop(counting);
@@ -99,7 +102,7 @@ fn clear_lets_go_of_folds(live: &mut Live, id: &str) {
             .log
             .rows()
             .iter()
-            .rposition(|r| r.dir == Dir::Out && r.method == "tools/call")
+            .rposition(|row| row.dir == Dir::Out && row.method == "tools/call")
             .unwrap()
     });
     let root = live
@@ -141,12 +144,13 @@ fn clear_lets_go_of_folds(live: &mut Live, id: &str) {
     });
     // Row ids are per server, so another server's log opens with none.
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.toggle_log_row(s.servers[0].log.next_id(), cx);
-            s.select_server(1, cx);
+        live.state.update(cx, |state, cx| {
+            state.toggle_log_row(state.servers[0].log.next_id(), cx);
+            state.select_server(1, cx);
         });
         assert!(live.state.read(cx).log_view.expanded.is_empty());
-        live.state.update(cx, |s, cx| s.select_server(0, cx));
+        live.state
+            .update(cx, |state, cx| state.select_server(0, cx));
     });
 }
 
@@ -154,8 +158,8 @@ fn clear_lets_go_of_folds(live: &mut Live, id: &str) {
 fn delete_lets_go_of_the_server(live: &mut Live, id: &str, quiet: &str) {
     // What the workspace kept for both servers, and a recorded call.
     live.cx.update(|cx| {
-        live.state.update(cx, |s, _| {
-            s.servers[0].history.push(CallRecord {
+        live.state.update(cx, |state, _| {
+            state.servers[0].history.push(CallRecord {
                 id: "call-chatty".into(),
                 server_id: id.to_owned(),
                 kind: CallKind::Tool,
@@ -169,14 +173,14 @@ fn delete_lets_go_of_the_server(live: &mut Live, id: &str, quiet: &str) {
                 agent: None,
             });
         });
-        live.workspace.update(cx, |ws, _| {
+        live.workspace.update(cx, |workspace, _| {
             for key in [
                 format!("{}$", fold_prefix(id, 60)),
                 format!("schema:{id}:log$"),
                 "hist:call-chatty$".to_owned(),
                 format!("schema:{quiet}:log$"),
             ] {
-                ws.tree_folds.collapsed.insert(key);
+                workspace.tree_folds.collapsed.insert(key);
             }
         });
     });
@@ -185,14 +189,15 @@ fn delete_lets_go_of_the_server(live: &mut Live, id: &str, quiet: &str) {
     let elicit = (id.to_owned(), Mode::Tools, "elicit".to_owned());
     let question = json!({"question": "Still there?"});
     live.cx.update(|cx| {
-        live.state
-            .update(cx, |s, cx| s.call_tool("elicit".into(), question, cx));
+        live.state.update(cx, |state, cx| {
+            state.call_tool("elicit".into(), question, cx);
+        });
     });
     wait_for_request(&mut live.cx, live.handle, &live.state);
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.request_delete_selected(cx);
-            s.confirm(cx);
+        live.state.update(cx, |state, cx| {
+            state.request_delete_selected(cx);
+            state.confirm(cx);
         });
     });
     live.wait("the server is deleted", |state| state.servers.len() == 1);
@@ -205,26 +210,28 @@ fn delete_lets_go_of_the_server(live: &mut Live, id: &str, quiet: &str) {
                 window.try_find("request-dialog").is_none(),
                 "the dialog left with its server"
             );
-            let s = live.state.read(cx);
-            assert_eq!(s.servers.len(), 1, "the server was deleted");
-            assert!(s.pending.is_empty(), "its request was dropped");
+            let state = live.state.read(cx);
+            assert_eq!(state.servers.len(), 1, "the server was deleted");
+            assert!(state.pending.is_empty(), "its request was dropped");
             assert!(
-                s.responses.get(&key).is_none(),
+                state.responses.get(&key).is_none(),
                 "its responses were dropped"
             );
-            assert!(s.responses.get(&elicit).is_none());
-            assert!(!s.responses.is_pending(&elicit));
-            let ws = live.workspace.read(cx);
+            assert!(state.responses.get(&elicit).is_none());
+            assert!(!state.responses.is_pending(&elicit));
+            let workspace = live.workspace.read(cx);
             assert!(
-                ws.tree_folds
+                workspace
+                    .tree_folds
                     .collapsed
                     .iter()
-                    .all(|k| !k.contains(id) && !k.contains("call-chatty")),
+                    .all(|key| !key.contains(id) && !key.contains("call-chatty")),
                 "{:?}",
-                ws.tree_folds.collapsed
+                workspace.tree_folds.collapsed
             );
             assert!(
-                ws.tree_folds
+                workspace
+                    .tree_folds
                     .collapsed
                     .contains(&format!("schema:{quiet}:log$"))
             );
@@ -234,7 +241,7 @@ fn delete_lets_go_of_the_server(live: &mut Live, id: &str, quiet: &str) {
 
 /// An agent's traffic through the gateway, in the log, under its name.
 pub(crate) fn log_agent_rows() {
-    let mut s = demo_state(true);
+    let mut state = demo_state(true);
     let sink = EventSink::new(64);
     let traffic = [
         EventKind::Request {
@@ -255,11 +262,11 @@ pub(crate) fn log_agent_rows() {
         let event = sink.emit(kind);
         let mut row = log_row(&event).unwrap();
         row.agent = Some("some-agent".into());
-        s.servers[0].log.push(row);
+        state.servers[0].log.push(row);
     }
-    s.log_view.is_open = true;
-    s.log_view.expanded.clear();
-    capture("76-log-agent", s, true);
+    state.log_view.is_open = true;
+    state.log_view.expanded.clear();
+    capture("76-log-agent", state, true);
 }
 
 /// At the window's smallest the drawer's text filter gives way, the

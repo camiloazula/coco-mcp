@@ -252,7 +252,7 @@ impl EventKind {
                 direction, method, ..
             } => format!("{} {method}", arrow(*direction)),
             Self::StateChange { state, detail } => match detail {
-                Some(d) => format!("{state:?}: {d}"),
+                Some(detail) => format!("{state:?}: {detail}"),
                 None => format!("{state:?}"),
             },
             Self::ListChanged(kind) => format!("{kind:?} list changed"),
@@ -262,7 +262,7 @@ impl EventKind {
                 logger,
                 data,
             } => match logger {
-                Some(l) => format!("[{level}] {l}: {data}"),
+                Some(logger) => format!("[{level}] {logger}: {data}"),
                 None => format!("[{level}] {data}"),
             },
             Self::Progress {
@@ -275,9 +275,9 @@ impl EventKind {
                 progress_label(*progress, *total, message.as_deref())
             ),
             Self::Stderr { line } => format!("stderr: {line}"),
-            Self::ServerRequest(req) => format!("server request: {}", req.kind.method()),
+            Self::ServerRequest(request) => format!("server request: {}", request.kind.method()),
             Self::RequestCancelled { id, reason } => match reason {
-                Some(r) => format!("server request {id} cancelled: {r}"),
+                Some(reason) => format!("server request {id} cancelled: {reason}"),
                 None => format!("server request {id} cancelled"),
             },
             Self::Note { topic, text, .. } => format!("{topic}: {text}"),
@@ -288,10 +288,12 @@ impl EventKind {
 /// A progress notification's fields in a few words: `2 (40%): copying`.
 pub fn progress_label(progress: f64, total: Option<f64>, message: Option<&str>) -> String {
     let pct = total
-        .filter(|t| *t > 0.0)
-        .map(|t| format!(" ({:.0}%)", progress / t * 100.0))
+        .filter(|total| *total > 0.0)
+        .map(|total| format!(" ({:.0}%)", progress / total * 100.0))
         .unwrap_or_default();
-    let message = message.map(|m| format!(": {m}")).unwrap_or_default();
+    let message = message
+        .map(|message| format!(": {message}"))
+        .unwrap_or_default();
     format!("{progress}{pct}{message}")
 }
 
@@ -304,7 +306,7 @@ fn arrow(direction: Direction) -> &'static str {
 
 fn fmt_elapsed(elapsed: Option<Duration>) -> String {
     elapsed
-        .map(|e| format!(" {}ms", e.as_millis()))
+        .map(|elapsed| format!(" {}ms", elapsed.as_millis()))
         .unwrap_or_default()
 }
 
@@ -417,12 +419,12 @@ impl ServerRequest {
         kind: ServerRequestKind,
     ) -> (Self, oneshot::Receiver<ServerResponse>) {
         let (tx, rx) = oneshot::channel();
-        let req = Self {
+        let request = Self {
             id,
             kind,
             responder: Responder(Arc::new(Mutex::new(Some(tx)))),
         };
-        (req, rx)
+        (request, rx)
     }
 
     /// Deliver the answer. Returns `false` if it was already answered or the
@@ -488,11 +490,11 @@ mod tests {
 
     #[test]
     fn responder_answers_once() {
-        let (req, rx) = ServerRequest::new(Value::from(1), ServerRequestKind::ListRoots);
-        assert!(!req.is_answered());
-        assert!(req.respond(ServerResponse::Roots(vec![])));
-        assert!(req.is_answered());
-        assert!(!req.respond(ServerResponse::Roots(vec![])));
+        let (request, rx) = ServerRequest::new(Value::from(1), ServerRequestKind::ListRoots);
+        assert!(!request.is_answered());
+        assert!(request.respond(ServerResponse::Roots(vec![])));
+        assert!(request.is_answered());
+        assert!(!request.respond(ServerResponse::Roots(vec![])));
         assert_eq!(rx.blocking_recv().unwrap(), ServerResponse::Roots(vec![]));
     }
 
@@ -500,12 +502,12 @@ mod tests {
     fn sink_numbers_events_and_categorizes() {
         let sink = EventSink::new(8);
         let mut rx = sink.subscribe();
-        let e = sink.emit(EventKind::StateChange {
+        let event = sink.emit(EventKind::StateChange {
             state: ConnectionState::Connected,
             detail: None,
         });
-        assert_eq!(e.seq, 1);
-        assert_eq!(e.kind.category(), EventCategory::State);
+        assert_eq!(event.seq, 1);
+        assert_eq!(event.kind.category(), EventCategory::State);
         assert_eq!(rx.try_recv().unwrap().seq, 1);
         let e2 = sink.emit(EventKind::Stderr { line: "x".into() });
         assert_eq!(e2.seq, 2);

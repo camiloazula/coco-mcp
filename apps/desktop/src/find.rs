@@ -47,13 +47,13 @@ pub fn find(text: &str, needle: &str) -> Option<Range<usize>> {
 /// Bytes of the match of `needle` at the start of `text`.
 fn match_at(text: &str, needle: &str) -> Option<usize> {
     let mut wanted = needle.chars().peekable();
-    for (at, c) in text.char_indices() {
+    for (at, character) in text.char_indices() {
         if wanted.peek().is_none() {
             return Some(at);
         }
         // A character that lowers to several must match all of them: a
         // match cannot end inside one.
-        for lowered in c.to_lowercase() {
+        for lowered in character.to_lowercase() {
             if wanted.next() != Some(lowered) {
                 return None;
             }

@@ -76,7 +76,11 @@ impl AppState {
         if let Some(store) = self.store.clone() {
             let key = roots_setting(server_id);
             self.in_background(
-                move || store.set_setting(&key, &roots).map_err(|e| e.to_string()),
+                move || {
+                    store
+                        .set_setting(&key, &roots)
+                        .map_err(|error| error.to_string())
+                },
                 move |state, saved, cx| {
                     let saved = saved.unwrap_or_else(|| Err("roots task failed".into()));
                     if state

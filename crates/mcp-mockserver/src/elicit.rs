@@ -35,7 +35,7 @@ pub(crate) fn asking(
             let requests = InputRequests::from([(key.to_owned(), request)]);
             InputRequiredResult::new(Some(requests), state).into()
         }
-        Err(e) => text_result(format!("input request error: {e}")),
+        Err(error) => text_result(format!("input request error: {error}")),
     }
 }
 
@@ -45,7 +45,7 @@ pub(crate) async fn elicit_over(peer: &Peer<RoleServer>, args: ElicitArgs) -> St
     if let Some(url) = args.url {
         let url = match url::Url::parse(&url) {
             Ok(url) => url,
-            Err(e) => return format!("elicitation error: {e}"),
+            Err(error) => return format!("elicitation error: {error}"),
         };
         return match peer
             .elicit_url_with_timeout(args.question, url, "mock-url", timeout)
@@ -54,8 +54,10 @@ pub(crate) async fn elicit_over(peer: &Peer<RoleServer>, args: ElicitArgs) -> St
             Ok(rmcp::model::ElicitationAction::Accept) => "accepted".into(),
             Ok(rmcp::model::ElicitationAction::Decline) => "declined".into(),
             Ok(_) => "cancelled".into(),
-            Err(e) if e.to_string().to_ascii_lowercase().contains("time") => "withdrawn".into(),
-            Err(e) => format!("elicitation error: {e}"),
+            Err(error) if error.to_string().to_ascii_lowercase().contains("time") => {
+                "withdrawn".into()
+            }
+            Err(error) => format!("elicitation error: {error}"),
         };
     }
     match peer
@@ -64,11 +66,15 @@ pub(crate) async fn elicit_over(peer: &Peer<RoleServer>, args: ElicitArgs) -> St
     {
         Ok(Some(answer)) => format!("answer={}", answer.answer),
         Ok(None) => "declined".into(),
-        Err(e) if e.to_string().to_ascii_lowercase().contains("time") => "withdrawn".into(),
+        Err(error) if error.to_string().to_ascii_lowercase().contains("time") => "withdrawn".into(),
         // rmcp reports decline/cancel as errors; keep the wire text simple.
-        Err(e) if e.to_string().to_ascii_lowercase().contains("declined") => "declined".into(),
-        Err(e) if e.to_string().to_ascii_lowercase().contains("cancel") => "cancelled".into(),
-        Err(e) => format!("elicitation error: {e}"),
+        Err(error) if error.to_string().to_ascii_lowercase().contains("declined") => {
+            "declined".into()
+        }
+        Err(error) if error.to_string().to_ascii_lowercase().contains("cancel") => {
+            "cancelled".into()
+        }
+        Err(error) => format!("elicitation error: {error}"),
     }
 }
 
@@ -80,10 +86,12 @@ pub(crate) fn elicit_in_rounds(
     state: Option<String>,
     args: &ElicitArgs,
 ) -> CallToolResponse {
-    let answer = responses.as_ref().and_then(|r| r.get(ELICIT_KEY));
+    let answer = responses
+        .as_ref()
+        .and_then(|responses| responses.get(ELICIT_KEY));
     let answered = state
         .as_deref()
-        .and_then(|s| s.parse::<u32>().ok())
+        .and_then(|text| text.parse::<u32>().ok())
         .unwrap_or(0)
         + u32::from(answer.is_some());
     if let Some(answer) = answer

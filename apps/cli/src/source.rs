@@ -40,7 +40,8 @@ pub(crate) fn parse(
     headers: &[String],
 ) -> Result<Source, String> {
     if let Some(rest) = source.strip_prefix("stdio:") {
-        let words = mcp_core::split_command_line(rest).map_err(|e| format!("`{source}`: {e}"))?;
+        let words =
+            mcp_core::split_command_line(rest).map_err(|error| format!("`{source}`: {error}"))?;
         return stdio(words, trailing);
     }
     if source == "stdio" {
@@ -48,11 +49,15 @@ pub(crate) fn parse(
     }
     if let Some(rest) = source.strip_prefix("saved:") {
         let (name, back) = match rest.rsplit_once('~') {
-            Some((name, n)) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => (
-                name,
-                n.parse::<usize>()
-                    .map_err(|e| format!("`{source}`: bad offset: {e}"))?,
-            ),
+            Some((name, n))
+                if !n.is_empty() && n.chars().all(|character| character.is_ascii_digit()) =>
+            {
+                (
+                    name,
+                    n.parse::<usize>()
+                        .map_err(|error| format!("`{source}`: bad offset: {error}"))?,
+                )
+            }
             _ => (rest, 0),
         };
         if name.is_empty() {
@@ -103,8 +108,10 @@ fn stdio(mut words: Vec<String>, trailing: &[String]) -> Result<Source, String> 
 
 /// Load a snapshot file.
 pub(crate) fn load_snapshot(path: &std::path::Path) -> Result<Snapshot, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    serde_json::from_str(&text).map_err(|e| format!("{}: not a snapshot: {e}", path.display()))
+    let text =
+        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    serde_json::from_str(&text)
+        .map_err(|error| format!("{}: not a snapshot: {error}", path.display()))
 }
 
 #[cfg(test)]

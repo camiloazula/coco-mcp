@@ -53,8 +53,8 @@ pub(super) fn response_header(
         .justify_between()
         .cursor_pointer()
         .hover(|style| style.bg(theme.hover))
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.state.update(cx, AppState::toggle_response);
+        .on_click(cx.listener(|workspace, _, _, cx| {
+            workspace.state.update(cx, AppState::toggle_response);
         }))
         .child(title)
         .child(controls(shown, prefix, open, cx))
@@ -81,8 +81,8 @@ fn controls(
         (IconName::PanelBottomOpen, "Show the response")
     };
     let toggle = clip::icon_button(cx, "toggle-response", toggle_icon, toggle_caption)
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.state.update(cx, AppState::toggle_response);
+        .on_click(cx.listener(|workspace, _, _, cx| {
+            workspace.state.update(cx, AppState::toggle_response);
         }))
         .test_support();
     h_flex()
@@ -101,7 +101,7 @@ fn controls(
                 IconName::Copy,
                 "Copy the whole response",
             )
-            .on_click(cx.listener(|ws, _, _, cx| copy_response(ws, cx)))
+            .on_click(cx.listener(|workspace, _, _, cx| copy_response(workspace, cx)))
             .test_support()
         }))
         .child(mono(cx, 11., elapsed).text_color(theme.muted))
@@ -118,8 +118,8 @@ fn cancel(cx: &Context<Workspace>) -> impl IntoElement {
         .hover(|style| style.text_color(theme.fg))
         .cursor_pointer()
         .child("Cancel")
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.state.update(cx, AppState::cancel_response);
+        .on_click(cx.listener(|workspace, _, _, cx| {
+            workspace.state.update(cx, AppState::cancel_response);
         }))
         .test_support()
 }

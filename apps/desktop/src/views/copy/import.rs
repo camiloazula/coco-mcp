@@ -26,10 +26,10 @@ pub fn import_config_file(cx: &mut Context<Workspace>) {
             .await;
         match read {
             Ok(text) => {
-                let _ = this.update(cx, |ws, cx| import_config(ws, &text, cx));
+                let _ = this.update(cx, |workspace, cx| import_config(workspace, &text, cx));
             }
-            Err(e) => cx.update(|cx| {
-                crate::clip::announce_nothing(format!("Cannot read the file: {e}"), cx);
+            Err(error) => cx.update(|cx| {
+                crate::clip::announce_nothing(format!("Cannot read the file: {error}"), cx);
             }),
         }
     })
@@ -58,29 +58,32 @@ pub fn compare_snapshot_file(cx: &mut Context<Workspace>) {
         let read = cx
             .background_spawn(async move {
                 let text = std::fs::read_to_string(&path)
-                    .map_err(|e| format!("Cannot read the file: {e}"))?;
+                    .map_err(|error| format!("Cannot read the file: {error}"))?;
                 serde_json::from_str::<mcp_core::Snapshot>(&text)
-                    .map_err(|e| format!("not a snapshot file: {e}"))
+                    .map_err(|error| format!("not a snapshot file: {error}"))
             })
             .await;
         match read {
             Ok(baseline) => {
-                let _ = this.update(cx, |ws, cx| {
-                    ws.state
-                        .update(cx, |s, cx| s.compare_with_snapshot(&baseline, name, cx));
+                let _ = this.update(cx, |workspace, cx| {
+                    workspace.state.update(cx, |state, cx| {
+                        state.compare_with_snapshot(&baseline, name, cx);
+                    });
                 });
             }
-            Err(e) => cx.update(|cx| crate::clip::announce_nothing(e, cx)),
+            Err(error) => cx.update(|cx| crate::clip::announce_nothing(error, cx)),
         }
     })
     .detach();
 }
 
 /// Imports the servers of a client config, and says how many came in.
-pub fn import_config(ws: &Workspace, text: &str, cx: &mut Context<Workspace>) {
+pub fn import_config(workspace: &Workspace, text: &str, cx: &mut Context<Workspace>) {
     match mcp_exchange::read_client_config(text) {
         Ok(config) => {
-            let imported = ws.state.update(cx, |s, cx| s.import_servers(config, cx));
+            let imported = workspace
+                .state
+                .update(cx, |state, cx| state.import_servers(config, cx));
             cx.spawn(async move |_, cx| {
                 // Dropped only with the model, when there is no one to tell.
                 let Ok(result) = imported.await else {
@@ -102,6 +105,6 @@ pub fn import_config(ws: &Workspace, text: &str, cx: &mut Context<Workspace>) {
             })
             .detach();
         }
-        Err(e) => crate::clip::announce_nothing(e, cx),
+        Err(error) => crate::clip::announce_nothing(error, cx),
     }
 }

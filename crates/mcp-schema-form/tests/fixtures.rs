@@ -14,14 +14,14 @@ use serde_json::Value;
 
 fn fixture(name: &str) -> Vec<(String, Value)> {
     let path = format!("{}/tests/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
     let tools: Vec<Value> = serde_json::from_str(&text).unwrap();
     tools
         .into_iter()
-        .map(|t| {
+        .map(|tool| {
             (
-                t["name"].as_str().unwrap().to_owned(),
-                t["inputSchema"].clone(),
+                tool["name"].as_str().unwrap().to_owned(),
+                tool["inputSchema"].clone(),
             )
         })
         .collect()
@@ -33,7 +33,7 @@ fn is_empty_min_length(model: &FormModel, path: &str) -> bool {
     for segment in path
         .trim_start_matches('$')
         .split('.')
-        .filter(|s| !s.is_empty())
+        .filter(|text| !text.is_empty())
     {
         match current.field(segment) {
             Some(field) => current = &field.model,
@@ -74,7 +74,7 @@ fn check_all(name: &str) -> Vec<(String, FormModel)> {
 #[test]
 fn filesystem_server() {
     let models = check_all("filesystem");
-    assert!(models.iter().all(|(_, m)| !m.has_unknown()));
+    assert!(models.iter().all(|(_, model)| !model.has_unknown()));
     let (_, edit) = models.iter().find(|(n, _)| n == "edit_file").unwrap();
     let edits = edit.field("edits").unwrap();
     assert!(edits.required);
@@ -93,7 +93,7 @@ fn filesystem_server() {
 #[test]
 fn github_server() {
     let models = check_all("github");
-    assert!(models.iter().all(|(_, m)| !m.has_unknown()));
+    assert!(models.iter().all(|(_, model)| !model.has_unknown()));
     let (_, review) = models
         .iter()
         .find(|(n, _)| n == "create_pull_request_review")
@@ -153,7 +153,7 @@ fn schemars_server() {
     }
     match &run.field("mode").unwrap().model {
         FormModel::Enum { options, .. } => {
-            let labels: Vec<&str> = options.iter().map(|o| o.label.as_str()).collect();
+            let labels: Vec<&str> = options.iter().map(|option| option.label.as_str()).collect();
             assert_eq!(labels, ["read_only", "read_write"]);
         }
         other => panic!("{other:?}"),

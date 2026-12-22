@@ -73,7 +73,7 @@ impl Default for LogList {
 #[derive(Debug)]
 pub(crate) struct LogRows {
     server: Option<String>,
-    /// Id of the first log row, so the row at index `ix` has id `first + ix`.
+    /// Id of the first log row, so the row at index `index` has id `first + index`.
     first: u64,
     /// Id the next row logged will get.
     next: u64,
@@ -93,7 +93,7 @@ impl LogRows {
     pub(crate) fn of(state: &AppState) -> Self {
         let server = state.server();
         Self {
-            server: server.map(|s| s.record.id.clone()),
+            server: server.map(|server| server.record.id.clone()),
             first: server.map_or(0, |entry| entry.log.first_id()),
             next: server.map_or(0, |entry| entry.log.next_id()),
             visible: state.visible_log(),
@@ -124,10 +124,10 @@ impl LogList {
     /// Bring the list state in step with the rows about to be rendered.
     pub(crate) fn sync(&mut self, log: LogRows, collapse_rev: u64) {
         let count = log.visible.len();
-        let id = |ix: usize| log.first + ix as u64;
+        let id = |index: usize| log.first + index as u64;
         // Rows with ids before the old end were already in the state; the
         // ones missing from its front left the log (the cap, Clear).
-        let kept = log.visible.partition_point(|&ix| id(ix) < self.end);
+        let kept = log.visible.partition_point(|&index| id(index) < self.end);
         if log.server != self.server
             || log.filter != self.filter
             || log.min_level != self.min_level
@@ -150,8 +150,8 @@ impl LogList {
         let position = |target: u64| {
             target
                 .checked_sub(log.first)
-                .and_then(|ix| usize::try_from(ix).ok())
-                .and_then(|ix| log.visible.binary_search(&ix).ok())
+                .and_then(|index| usize::try_from(index).ok())
+                .and_then(|index| log.visible.binary_search(&index).ok())
         };
         let toggled: Vec<u64> = self
             .expanded
@@ -163,8 +163,8 @@ impl LogList {
         } else {
             self.expanded.union(&log.expanded).copied().collect()
         };
-        for pos in remeasured.into_iter().filter_map(position) {
-            self.state.splice(pos..pos + 1, 1);
+        for row in remeasured.into_iter().filter_map(position) {
+            self.state.splice(row..row + 1, 1);
         }
         // The row a click toggled starts at the top of the drawer, opened or
         // closed: a payload of many lines reads from its first, and closing
@@ -174,10 +174,10 @@ impl LogList {
         // same log: another server's list has nothing to do with the id.
         if log.server == self.server
             && let [id] = toggled[..]
-            && let Some(pos) = position(id)
+            && let Some(position) = position(id)
         {
             self.state.scroll_to(ListOffset {
-                item_ix: pos,
+                item_ix: position,
                 offset_in_item: px(0.),
             });
         }

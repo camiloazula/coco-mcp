@@ -157,7 +157,7 @@ fn the_item_list_is_built_once_until_its_inputs_change() {
     assert_eq!(filtered.len(), 2);
 
     let mut snapshot = state.servers[0].snapshot().unwrap().clone();
-    snapshot.tools.retain(|t| &*t.name != "get_forecast");
+    snapshot.tools.retain(|tool| &*tool.name != "get_forecast");
     state.servers[0].set_snapshot(Some(snapshot));
     let rebuilt = state.items();
     assert!(!Rc::ptr_eq(&filtered, &rebuilt), "a new snapshot rebuilds");

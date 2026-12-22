@@ -64,22 +64,22 @@ impl Transport<RoleClient> for HttpTransport {
         item: TxJsonRpcMessage<RoleClient>,
     ) -> impl Future<Output = std::result::Result<(), Self::Error>> + Send + 'static {
         match self {
-            Self::Plain(t) => Either::Left(t.send(item)),
-            Self::OAuth(t) => Either::Right(t.send(item)),
+            Self::Plain(transport) => Either::Left(transport.send(item)),
+            Self::OAuth(transport) => Either::Right(transport.send(item)),
         }
     }
 
     fn receive(&mut self) -> impl Future<Output = Option<RxJsonRpcMessage<RoleClient>>> + Send {
         match self {
-            Self::Plain(t) => Either::Left(t.receive()),
-            Self::OAuth(t) => Either::Right(t.receive()),
+            Self::Plain(transport) => Either::Left(transport.receive()),
+            Self::OAuth(transport) => Either::Right(transport.receive()),
         }
     }
 
     fn close(&mut self) -> impl Future<Output = std::result::Result<(), Self::Error>> + Send {
         match self {
-            Self::Plain(t) => Either::Left(t.close()),
-            Self::OAuth(t) => Either::Right(t.close()),
+            Self::Plain(transport) => Either::Left(transport.close()),
+            Self::OAuth(transport) => Either::Right(transport.close()),
         }
     }
 }
@@ -92,19 +92,19 @@ pub fn spawn_stdio(
     env: &BTreeMap<String, String>,
     cwd: Option<&std::path::Path>,
 ) -> Result<(TokioChildProcess, Option<tokio::process::ChildStderr>)> {
-    let mut cmd = tokio::process::Command::new(command);
-    cmd.args(args);
-    for (k, v) in env {
-        cmd.env(k, v);
+    let mut child = tokio::process::Command::new(command);
+    child.args(args);
+    for (name, value) in env {
+        child.env(name, value);
     }
     if let Some(dir) = cwd {
-        cmd.current_dir(dir);
+        child.current_dir(dir);
     }
-    cmd.kill_on_drop(true);
-    TokioChildProcess::builder(cmd)
+    child.kill_on_drop(true);
+    TokioChildProcess::builder(child)
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| Error::Transport(format!("failed to spawn `{command}`: {e}")))
+        .map_err(|error| Error::Transport(format!("failed to spawn `{command}`: {error}")))
 }
 
 /// Bytes of one stderr line kept; what a child writes past that before a
@@ -126,7 +126,7 @@ pub fn forward_stderr(
                 Ok(chunk) if !chunk.is_empty() => chunk,
                 _ => break,
             };
-            let (take, ended) = match chunk.iter().position(|b| *b == b'\n') {
+            let (take, ended) = match chunk.iter().position(|byte| *byte == b'\n') {
                 Some(at) => (at + 1, true),
                 None => (chunk.len(), false),
             };
@@ -186,7 +186,7 @@ pub fn http_client_builder(url: &str) -> reqwest::ClientBuilder {
 fn is_loopback(url: &str) -> bool {
     match url::Url::parse(url)
         .ok()
-        .and_then(|u| u.host().map(|h| h.to_owned()))
+        .and_then(|url| url.host().map(|host| host.to_owned()))
     {
         Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
@@ -204,11 +204,11 @@ pub fn build_http(
     let mut config = StreamableHttpClientTransportConfig::with_uri(url.to_owned());
     if !headers.is_empty() {
         let mut map = HashMap::with_capacity(headers.len());
-        for (k, v) in headers {
-            let name = reqwest::header::HeaderName::from_bytes(k.as_bytes())
-                .map_err(|e| Error::InvalidSpec(format!("header `{k}`: {e}")))?;
-            let value = reqwest::header::HeaderValue::from_str(v)
-                .map_err(|e| Error::InvalidSpec(format!("header `{k}` value: {e}")))?;
+        for (key, text) in headers {
+            let name = reqwest::header::HeaderName::from_bytes(key.as_bytes())
+                .map_err(|error| Error::InvalidSpec(format!("header `{key}`: {error}")))?;
+            let value = reqwest::header::HeaderValue::from_str(text)
+                .map_err(|error| Error::InvalidSpec(format!("header `{key}` value: {error}")))?;
             map.insert(name, value);
         }
         config = config.custom_headers(map);
@@ -223,7 +223,7 @@ pub fn build_http(
     }
     let client = http_client_builder(url)
         .build()
-        .map_err(|e| Error::Transport(format!("http client: {e}")))?;
+        .map_err(|error| Error::Transport(format!("http client: {error}")))?;
     Ok(HttpTransport::Plain(
         StreamableHttpClientTransport::with_client(client, config),
     ))
@@ -237,7 +237,7 @@ pub fn check_spec(spec: &ServerSpec) -> Result<()> {
         }
         ServerSpec::Http { url, .. } => {
             let parsed = url::Url::parse(url)
-                .map_err(|e| Error::InvalidSpec(format!("invalid url `{url}`: {e}")))?;
+                .map_err(|error| Error::InvalidSpec(format!("invalid url `{url}`: {error}")))?;
             if !matches!(parsed.scheme(), "http" | "https") {
                 return Err(Error::InvalidSpec(format!(
                     "unsupported scheme `{}`",
@@ -383,7 +383,7 @@ fn record<M: Serialize>(
                     .and_then(|mut map| map.remove(&(direction, id.to_string())))
             });
             let elapsed = started.as_ref().map(|(at, _)| at.elapsed());
-            let method = started.map(|(_, m)| m);
+            let method = started.map(|(_, method)| method);
             if let Some(error) = value.get("error") {
                 sink.emit(EventKind::Error {
                     direction,
@@ -426,9 +426,9 @@ impl<T: Transport<RoleClient>> Transport<RoleClient> for TracedTransport<T> {
         let sink = self.sink.clone();
         let inflight = self.inflight.clone();
         let heard = self.heard.clone();
-        let fut = self.inner.receive();
+        let receiving = self.inner.receive();
         async move {
-            let message = fut.await;
+            let message = receiving.await;
             if let Some(message) = &message {
                 heard.now();
                 record(message, Direction::Inbound, &sink, &inflight);

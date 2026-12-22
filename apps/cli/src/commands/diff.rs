@@ -20,7 +20,7 @@ pub(super) async fn diff(
     if as_text {
         anstream::print!("{}", diff_text(&diff));
     } else {
-        ctx.print(&serde_json::to_value(&diff).map_err(|e| e.to_string())?)?;
+        ctx.print(&serde_json::to_value(&diff).map_err(|error| error.to_string())?)?;
     }
     if diff.has_breaking() {
         return Ok(EXIT_BREAKING);
@@ -36,7 +36,7 @@ pub(super) async fn diff(
 
 /// Human-readable diff listing.
 fn diff_text(diff: &mcp_diff::SnapshotDiff) -> String {
-    let severity_style = |s: mcp_diff::Severity| match s {
+    let severity_style = |severity: mcp_diff::Severity| match severity {
         mcp_diff::Severity::Breaking => style::ERROR,
         mcp_diff::Severity::Compatible => style::GOOD,
         mcp_diff::Severity::Cosmetic => style::MUTED,

@@ -59,8 +59,8 @@ impl LogHits {
         if self.server.as_deref() != Some(server) || self.needle != needle {
             return None;
         }
-        let ix = usize::try_from(id.checked_sub(self.first)?).ok()?;
-        self.hits.get(ix).copied()
+        let index = usize::try_from(id.checked_sub(self.first)?).ok()?;
+        self.hits.get(index).copied()
     }
 }
 
@@ -144,12 +144,13 @@ impl AppState {
     pub fn visible_log(&self) -> Vec<usize> {
         self.sync_log_hits();
         self.server()
-            .map(|s| {
-                s.log
+            .map(|server| {
+                server
+                    .log
                     .rows()
                     .iter()
                     .enumerate()
-                    .filter(|(_, r)| self.log_row_passes(r))
+                    .filter(|(_, row)| self.log_row_passes(row))
                     .map(|(i, _)| i)
                     .collect()
             })
@@ -160,12 +161,12 @@ impl AppState {
     /// server's spec, while the row is kept.
     pub fn log_row_by_id(&self, server_id: &str, id: u64) -> Option<(&LogRow, &ServerSpec)> {
         let entry = self.server_by_id(server_id)?;
-        let ix = entry
+        let index = entry
             .log
             .rows()
             .binary_search_by_key(&id, |row| row.row_id)
             .ok()?;
-        Some((&entry.log.rows()[ix], &entry.record.spec))
+        Some((&entry.log.rows()[index], &entry.record.spec))
     }
 
     /// Change the log filter.
@@ -191,7 +192,7 @@ impl AppState {
         if !self.features().get(Feature::LogLevel).is_available() {
             return;
         }
-        let asked = self.server().and_then(|s| s.log_level.clone());
+        let asked = self.server().and_then(|server| server.log_level.clone());
         let wanted = level.unwrap_or("debug");
         if (level.is_some() || asked.is_some()) && asked.as_deref() != Some(wanted) {
             self.set_log_level(wanted, cx);
@@ -240,8 +241,9 @@ impl AppState {
     /// separator was never on the wire.
     pub fn log_counts(&self) -> (usize, usize) {
         self.sync_log_hits();
-        self.server().map_or((0, 0), |s| {
-            s.log
+        self.server().map_or((0, 0), |server| {
+            server
+                .log
                 .rows()
                 .iter()
                 .filter(|row| !row.session_break)
@@ -279,11 +281,11 @@ impl AppState {
             return true;
         }
         self.server()
-            .and_then(|s| {
+            .and_then(|server| {
                 self.log_view
                     .hits
                     .borrow()
-                    .get(&s.record.id, needle, row.row_id)
+                    .get(&server.record.id, needle, row.row_id)
             })
             .unwrap_or_else(|| row.matches(needle))
     }
@@ -321,7 +323,10 @@ impl AppState {
 
     /// Clear the selected server's log.
     pub fn clear_log(&mut self, cx: &mut Context<Self>) {
-        if let Some(entry) = self.selected_server.and_then(|ix| self.servers.get_mut(ix)) {
+        if let Some(entry) = self
+            .selected_server
+            .and_then(|index| self.servers.get_mut(index))
+        {
             entry.log.clear();
             let gone = Gone::LogRows {
                 server_id: entry.record.id.clone(),
@@ -333,22 +338,22 @@ impl AppState {
         }
     }
 
-    /// Append a row to server `ix`'s log. When the cap or the byte budget
+    /// Append a row to server `index`'s log. When the cap or the byte budget
     /// dropped rows, returns the id every row below has left the log with.
-    pub(crate) fn append_log(&mut self, ix: usize, row: LogRow) -> Option<u64> {
-        let entry = self.servers.get_mut(ix)?;
+    pub(crate) fn append_log(&mut self, index: usize, row: LogRow) -> Option<u64> {
+        let entry = self.servers.get_mut(index)?;
         if entry.log.push(row) == 0 {
             return None;
         }
         let before = entry.log.first_id();
-        self.log_rows_left(ix, before);
+        self.log_rows_left(index, before);
         Some(before)
     }
 
-    /// The rows with ids below `before` left server `ix`'s log: an open row
+    /// The rows with ids below `before` left server `index`'s log: an open row
     /// stays on its row, and is forgotten when it was one of them.
-    pub(super) fn log_rows_left(&mut self, ix: usize, before: u64) {
-        if self.selected_server == Some(ix) {
+    pub(super) fn log_rows_left(&mut self, index: usize, before: u64) {
+        if self.selected_server == Some(index) {
             self.log_view.expanded.retain(|&id| id >= before);
         }
     }
@@ -356,16 +361,16 @@ impl AppState {
     /// Ask the selected server to send log messages at `level` and above.
     /// The choice is kept, and sent again when the server reconnects.
     pub fn set_log_level(&mut self, level: &str, cx: &mut Context<Self>) {
-        if let Some(ix) = self.selected_server {
-            self.send_log_level(ix, level.to_owned(), cx);
+        if let Some(index) = self.selected_server {
+            self.send_log_level(index, level.to_owned(), cx);
         }
     }
 
-    pub(super) fn send_log_level(&mut self, ix: usize, level: String, cx: &mut Context<Self>) {
+    pub(super) fn send_log_level(&mut self, index: usize, level: String, cx: &mut Context<Self>) {
         let Some(bridge) = self.bridge.clone() else {
             return;
         };
-        let Some(entry) = self.servers.get(ix) else {
+        let Some(entry) = self.servers.get(index) else {
             return;
         };
         let Some(session) = entry.session.clone() else {
@@ -377,39 +382,38 @@ impl AppState {
         let run = bridge.run(async move { session.set_log_level(&sent).await });
         cx.spawn(async move |this, cx| {
             let result = run.await;
-            let _ = this.update(cx, |state, cx| {
-                let Some(pos) = state
-                    .servers
-                    .iter()
-                    .position(|s| s.record.id == id && s.generation == generation)
-                else {
-                    return;
-                };
-                let failure = match result {
-                    Some(Ok(())) => {
-                        state.servers[pos].log_level = Some(level.clone());
-                        None
+            let _ =
+                this.update(cx, |state, cx| {
+                    let Some(position) = state.servers.iter().position(|server| {
+                        server.record.id == id && server.generation == generation
+                    }) else {
+                        return;
+                    };
+                    let failure = match result {
+                        Some(Ok(())) => {
+                            state.servers[position].log_level = Some(level.clone());
+                            None
+                        }
+                        Some(Err(error)) => Some(error.to_string()),
+                        None => Some("log level task failed".to_owned()),
+                    };
+                    if let Some(error) = failure {
+                        let row = LogRow::new(
+                            time::OffsetDateTime::now_utc(),
+                            Dir::Note,
+                            "logging/setLevel".into(),
+                            Value::String(format!("log level `{level}` was not set: {error}")),
+                            true,
+                        );
+                        if let Some(before) = state.append_log(position, row) {
+                            cx.emit(Gone::LogRows {
+                                server_id: id.clone(),
+                                before,
+                            });
+                        }
                     }
-                    Some(Err(e)) => Some(e.to_string()),
-                    None => Some("log level task failed".to_owned()),
-                };
-                if let Some(e) = failure {
-                    let row = LogRow::new(
-                        time::OffsetDateTime::now_utc(),
-                        Dir::Note,
-                        "logging/setLevel".into(),
-                        Value::String(format!("log level `{level}` was not set: {e}")),
-                        true,
-                    );
-                    if let Some(before) = state.append_log(pos, row) {
-                        cx.emit(Gone::LogRows {
-                            server_id: id.clone(),
-                            before,
-                        });
-                    }
-                }
-                state.changed(cx);
-            });
+                    state.changed(cx);
+                });
         })
         .detach();
     }
@@ -419,7 +423,11 @@ impl AppState {
 /// stderr), a level the protocol does not name, and a session separator
 /// always pass.
 fn level_passes(min: Option<&str>, row: &LogRow) -> bool {
-    let rank = |level: &str| mcp_core::LOG_LEVELS.iter().position(|l| *l == level);
+    let rank = |level: &str| {
+        mcp_core::LOG_LEVELS
+            .iter()
+            .position(|known| *known == level)
+    };
     match (min.and_then(rank), row.level.as_deref().and_then(rank)) {
         (Some(min), Some(level)) => row.session_break || level >= min,
         _ => true,

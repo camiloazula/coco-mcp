@@ -88,8 +88,8 @@ async fn server_requests_can_be_answered_by_a_listener() {
                 matches!(event.kind, EventKind::ServerRequest(_)),
                 event.kind.category() == EventCategory::ServerRequest
             );
-            if let EventKind::ServerRequest(req) = event.kind {
-                let response = match &req.kind {
+            if let EventKind::ServerRequest(request) = event.kind {
+                let response = match &request.kind {
                     ServerRequestKind::Elicitation { message, mode } => {
                         assert_eq!(message, "favourite colour?");
                         assert!(
@@ -114,7 +114,7 @@ async fn server_requests_can_be_answered_by_a_listener() {
                         name: Some("work".into()),
                     }]),
                 };
-                assert!(req.respond(response));
+                assert!(request.respond(response));
                 answered += 1;
             }
         }

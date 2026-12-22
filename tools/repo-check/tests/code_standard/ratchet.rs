@@ -20,11 +20,9 @@ pub(crate) const RATCHETS: &[&str] = &[
     "long-sentence",
     "long-summary",
     "run-on-summary",
-    "short-name",
     "string-error",
     "stringified-error",
     "summary-verb",
-    "vague-name",
 ];
 
 /// The rules held at zero, but for the rows [`KEPT`] names.
@@ -48,7 +46,9 @@ pub(crate) const LIMITS: &[&str] = &[
     "long-file",
     "long-view",
     "root-type",
+    "short-name",
     "ticket-number",
+    "vague-name",
     "wide-module",
     "wide-struct",
 ];
@@ -56,7 +56,12 @@ pub(crate) const LIMITS: &[&str] = &[
 /// The rows of a limit kept on purpose: the rule, the key and the count.
 ///
 /// The comment beside a row says why it stays. It cannot grow.
-pub(crate) const KEPT: &[(&str, &str, usize)] = &[];
+pub(crate) const KEPT: &[(&str, &str, usize)] = &[
+    // `PackageManager` is what npm, pnpm, Yarn and Bun are called.
+    ("vague-name", "crates/coco-update/src/channel.rs", 1),
+    // `ClientInfo` is the MCP protocol's name for that object, `clientInfo`.
+    ("vague-name", "crates/mcp-gateway/src/observe.rs", 1),
+];
 
 /// Whether [`KEPT`] names the row at exactly `count`.
 fn is_kept(rule: &str, key: &str, count: usize) -> bool {

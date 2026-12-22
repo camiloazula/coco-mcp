@@ -15,8 +15,8 @@ use crate::views::detail::recorded_call::when_label;
 use crate::views::{Workspace, labelled, mono, muted, text_tab};
 
 /// Draws the snapshots stored for the server, and the diff of the two picked.
-pub(super) fn snapshots(ws: &mut Workspace, cx: &mut Context<Workspace>) -> AnyElement {
-    let Some(server) = ws.state.read(cx).server() else {
+pub(super) fn snapshots(workspace: &mut Workspace, cx: &mut Context<Workspace>) -> AnyElement {
+    let Some(server) = workspace.state.read(cx).server() else {
         return div().into_any_element();
     };
     let listed = server.stored_snapshots.listed.clone().unwrap_or_default();
@@ -24,7 +24,7 @@ pub(super) fn snapshots(ws: &mut Workspace, cx: &mut Context<Workspace>) -> AnyE
     let rows: Vec<AnyElement> = listed
         .iter()
         .enumerate()
-        .map(|(ix, stored)| snapshot_row(ix, stored, &picked, cx))
+        .map(|(index, stored)| snapshot_row(index, stored, &picked, cx))
         .collect();
     let compare_file = text_tab(cx, "Compare with a file…", false)
         .id("compare-file")
@@ -33,7 +33,7 @@ pub(super) fn snapshots(ws: &mut Workspace, cx: &mut Context<Workspace>) -> AnyE
     let body = v_flex()
         .gap(px(8.))
         .child(v_flex().gap(px(4.)).children(rows))
-        .child(comparison(ws, listed.len(), cx))
+        .child(comparison(workspace, listed.len(), cx))
         .child(h_flex().child(compare_file))
         .into_any_element();
     div()
@@ -45,7 +45,7 @@ pub(super) fn snapshots(ws: &mut Workspace, cx: &mut Context<Workspace>) -> AnyE
 
 /// Draws one stored snapshot: its time, its digest and its two picks.
 fn snapshot_row(
-    ix: usize,
+    index: usize,
     stored: &SnapshotSummary,
     picked: &Picked,
     cx: &Context<Workspace>,
@@ -53,7 +53,7 @@ fn snapshot_row(
     let theme = *tokens(cx);
     let digest: String = stored.digest.chars().take(12).collect();
     h_flex()
-        .id(("snapshot", ix))
+        .id(("snapshot", index))
         .gap(px(16.))
         .items_center()
         .child(
@@ -63,15 +63,15 @@ fn snapshot_row(
                 .text_color(theme.fg),
         )
         .child(mono(cx, 11., digest).flex_1().text_color(theme.muted))
-        .child(pick_button(ix, stored, Side::Older, picked, cx))
-        .child(pick_button(ix, stored, Side::Newer, picked, cx))
+        .child(pick_button(index, stored, Side::Older, picked, cx))
+        .child(pick_button(index, stored, Side::Newer, picked, cx))
         .test_support()
         .into_any_element()
 }
 
 /// Draws the button that compares from or to a stored snapshot.
 fn pick_button(
-    ix: usize,
+    index: usize,
     stored: &SnapshotSummary,
     side: Side,
     picked: &Picked,
@@ -84,19 +84,20 @@ fn pick_button(
     let is_picked = picked.id(side) == Some(stored.id.as_str());
     let snapshot = stored.id.clone();
     text_tab(cx, label, is_picked)
-        .id((id, ix))
-        .on_click(cx.listener(move |ws, _, _, cx| {
+        .id((id, index))
+        .on_click(cx.listener(move |workspace, _, _, cx| {
             let snapshot = snapshot.clone();
-            ws.state
+            workspace
+                .state
                 .update(cx, |state, cx| state.pick_snapshot(side, snapshot, cx));
         }))
         .test_support()
 }
 
 /// Draws the diff of the two picked snapshots, in the change banner's terms.
-fn comparison(ws: &Workspace, listed: usize, cx: &Context<Workspace>) -> AnyElement {
+fn comparison(workspace: &Workspace, listed: usize, cx: &Context<Workspace>) -> AnyElement {
     let theme = *tokens(cx);
-    let diff = ws
+    let diff = workspace
         .state
         .read(cx)
         .server()
@@ -112,7 +113,7 @@ fn comparison(ws: &Workspace, listed: usize, cx: &Context<Workspace>) -> AnyElem
                 .changes()
                 .iter()
                 .enumerate()
-                .map(|(ix, change)| banner::change_row(ws, ix, change, cx))
+                .map(|(index, change)| banner::change_row(workspace, index, change, cx))
                 .collect();
             v_flex()
                 .gap(px(4.))

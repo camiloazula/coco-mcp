@@ -135,8 +135,8 @@ pub(crate) fn history_flow(
     })
     .unwrap();
     let (mode, name) = cx.update(|cx| {
-        let s = state.read(cx);
-        (s.listing.mode, s.selected_name())
+        let state = state.read(cx);
+        (state.listing.mode, state.selected_name())
     });
     assert_eq!(mode, Mode::Tools);
     assert_eq!(name.as_deref(), Some("add"));
@@ -206,7 +206,7 @@ fn banner_shows_the_changes(live: &mut Live, id: &str) {
     assert!(
         diff.changes()
             .iter()
-            .any(|c| c.name == "multiply" && c.summary == "tool removed")
+            .any(|change| change.name == "multiply" && change.summary == "tool removed")
     );
     // The changed snapshot was stored; the store now has two.
     assert_eq!(live.store.list_snapshots(id, 10).unwrap().len(), 2);
@@ -305,14 +305,14 @@ fn edit_renames_the_server(live: &mut Live, id: &str) {
         state.form.editing.is_none() && state.servers[0].status == Status::Connected
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
+        let state = live.state.read(cx);
         assert_eq!(
-            s.servers[0].status,
+            state.servers[0].status,
             Status::Connected,
             "reconnected after save"
         );
-        assert_eq!(s.servers[0].record.name, "mock edited");
-        assert!(s.form.editing.is_none());
+        assert_eq!(state.servers[0].record.name, "mock edited");
+        assert!(state.form.editing.is_none());
     });
     assert_eq!(
         live.store.get_server(id).unwrap().unwrap().name,
@@ -436,7 +436,7 @@ pub(crate) fn lazy_history_flow() {
         model
             .servers
             .iter()
-            .position(|s| s.record.name == name)
+            .position(|server| server.record.name == name)
             .unwrap()
     };
     let (weather, files) = (index("weather"), index("files"));
@@ -458,8 +458,10 @@ pub(crate) fn lazy_history_flow() {
 
 /// Opens History, which says it is reading and hides what arrives meanwhile.
 fn history_says_it_is_reading(live: &mut Live, weather: usize) {
-    live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.select_server(weather, cx)));
+    live.cx.update(|cx| {
+        live.state
+            .update(cx, |state, cx| state.select_server(weather, cx));
+    });
     live.cx
         .update_window(live.handle.into(), |_, window, cx| {
             window.render_frame(cx);
@@ -471,21 +473,24 @@ fn history_says_it_is_reading(live: &mut Live, weather: usize) {
             window.click(("mode", 3usize), cx);
             window.render_frame(cx);
             assert!(window.try_find("history-loading").is_some(), "reading");
-            let s = live.state.read(cx);
-            assert_eq!(s.servers[weather].history.load(), HistoryLoad::Loading);
-            assert_eq!(s.count(Mode::History), None);
+            let state = live.state.read(cx);
+            assert_eq!(state.servers[weather].history.load(), HistoryLoad::Loading);
+            assert_eq!(state.count(Mode::History), None);
 
             // A call recorded while the stored ones are read (here the newest
             // of them, which the read then lists once) stays out of sight:
             // no count, no key selects it, and no detail is drawn for it.
-            let id = s.servers[weather].record.id.clone();
+            let id = state.servers[weather].record.id.clone();
             let newest = live.store.list_calls(Some(&id), 1).unwrap().remove(0);
-            live.state.update(cx, |s, cx| {
-                s.servers[weather].history.push(newest);
-                assert_eq!(s.list_count(), "", "no count while reading");
-                s.move_item(1, cx);
-                assert_eq!(s.listing.selected, None, "no key selects an undrawn row");
-                s.listing.selected = Some(0);
+            live.state.update(cx, |state, cx| {
+                state.servers[weather].history.push(newest);
+                assert_eq!(state.list_count(), "", "no count while reading");
+                state.move_item(1, cx);
+                assert_eq!(
+                    state.listing.selected, None,
+                    "no key selects an undrawn row"
+                );
+                state.listing.selected = Some(0);
                 cx.notify();
             });
             window.render_frame(cx);
@@ -528,8 +533,9 @@ fn history_lists_the_stored_calls(live: &mut Live, weather: usize, newest_first:
             .collect();
         (
             names,
-            live.workspace
-                .read_with(cx, |ws, cx| copy::export(ws, Export::History, cx)),
+            live.workspace.read_with(cx, |workspace, cx| {
+                copy::export(workspace, Export::History, cx)
+            }),
         )
     });
     assert_eq!(listed, newest_first, "newest first");
@@ -548,11 +554,14 @@ fn export_waits_for_the_read(live: &mut Live, weather: usize, files: usize) {
             window.render_frame(cx);
         })
         .unwrap();
-    live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.select_server(files, cx)));
+    live.cx.update(|cx| {
+        live.state
+            .update(cx, |state, cx| state.select_server(files, cx));
+    });
     let mut export = live.cx.update(|cx| {
-        live.workspace
-            .update(cx, |ws, cx| copy::export_ready(ws, Export::History, cx))
+        live.workspace.update(cx, |workspace, cx| {
+            copy::export_ready(workspace, Export::History, cx)
+        })
     });
     assert_eq!(export.try_recv(), Ok(None), "waits for the read");
     live.cx.update(|cx| {
@@ -561,7 +570,8 @@ fn export_waits_for_the_read(live: &mut Live, weather: usize, files: usize) {
             HistoryLoad::Loading,
             "the export started the read"
         );
-        live.state.update(cx, |s, cx| s.select_server(weather, cx));
+        live.state
+            .update(cx, |state, cx| state.select_server(weather, cx));
     });
     live.wait("the history is read", |state| {
         state.servers[files].history.load() == HistoryLoad::Read
@@ -576,9 +586,10 @@ fn export_waits_for_the_read(live: &mut Live, weather: usize, files: usize) {
     let body = String::from_utf8(body).unwrap();
     assert_eq!(body.lines().count(), 3);
     assert!(body.lines().all(|line| line.contains("files-")));
-    let mut again = live
-        .cx
-        .update(|cx| live.state.update(cx, |s, cx| s.history_ready(files, cx)));
+    let mut again = live.cx.update(|cx| {
+        live.state
+            .update(cx, |state, cx| state.history_ready(files, cx))
+    });
     assert_eq!(
         again.try_recv(),
         Ok(Some(())),
@@ -652,19 +663,19 @@ pub(crate) fn long_list_flow() {
         let row = window.find(("item", 140usize));
         assert!(row.visible(), "the selection is scrolled into view");
 
-        state.update(cx, |s, cx| {
-            s.set_mode(Mode::History, cx);
-            let ix = s.items().iter().position(|i| i.name == "call-far");
-            s.select_item(ix.unwrap(), cx);
+        state.update(cx, |state, cx| {
+            state.set_mode(Mode::History, cx);
+            let index = state.items().iter().position(|i| i.name == "call-far");
+            state.select_item(index.unwrap(), cx);
         });
         window.render_frame(cx);
         window.click("open-call", cx);
         window.render_frame(cx);
-        let s = state.read(cx);
-        assert_eq!(s.listing.mode, Mode::Tools);
-        assert_eq!(s.selected_name().as_deref(), Some("tool-2500"));
-        let ix = s.listing.selected.unwrap();
-        let row = window.find(("item", ix));
+        let state = state.read(cx);
+        assert_eq!(state.listing.mode, Mode::Tools);
+        assert_eq!(state.selected_name().as_deref(), Some("tool-2500"));
+        let index = state.listing.selected.unwrap();
+        let row = window.find(("item", index));
         assert!(
             row.visible(),
             "the tool opened by name is scrolled into view"
@@ -678,8 +689,8 @@ pub(crate) fn long_list_flow() {
 /// detail, where it can be replayed.
 pub(crate) fn history_agent_calls() {
     use mcp_store::{CallKind, CallRecord, CallStatus};
-    let mut s = demo_state(true);
-    let server_id = s.servers[0].record.id.clone();
+    let mut state = demo_state(true);
+    let server_id = state.servers[0].record.id.clone();
     let call = |id: &str,
                 name: &str,
                 args: serde_json::Value,
@@ -698,8 +709,8 @@ pub(crate) fn history_agent_calls() {
         status,
         agent: agent.map(str::to_owned),
     };
-    let text = |t: &str| json!({"content": [{"type": "text", "text": t}]});
-    s.servers[0].history.push(call(
+    let text = |text: &str| json!({"content": [{"type": "text", "text": text}]});
+    state.servers[0].history.push(call(
         "c1",
         "search_city",
         json!({"query": "Bergen"}),
@@ -707,7 +718,7 @@ pub(crate) fn history_agent_calls() {
         CallStatus::Ok,
         None,
     ));
-    s.servers[0].history.push(call(
+    state.servers[0].history.push(call(
         "c2",
         "get_alerts",
         json!({"region": "NO-46"}),
@@ -715,7 +726,7 @@ pub(crate) fn history_agent_calls() {
         CallStatus::ToolError,
         Some("cursor"),
     ));
-    s.servers[0].history.push(call(
+    state.servers[0].history.push(call(
         "c3",
         "get_forecast",
         json!({"city": "Oslo", "days": 3}),
@@ -723,7 +734,7 @@ pub(crate) fn history_agent_calls() {
         CallStatus::Ok,
         Some("some-agent"),
     ));
-    s.servers[0].history.push(call(
+    state.servers[0].history.push(call(
         "c4",
         "get_weather",
         json!({"city": "Oslo", "units": "metric"}),
@@ -731,7 +742,7 @@ pub(crate) fn history_agent_calls() {
         CallStatus::Ok,
         Some("some-agent"),
     ));
-    s.listing.mode = Mode::History;
-    s.listing.selected = Some(1);
-    capture("77-history-agent", s, true);
+    state.listing.mode = Mode::History;
+    state.listing.selected = Some(1);
+    capture("77-history-agent", state, true);
 }

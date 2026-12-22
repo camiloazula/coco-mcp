@@ -101,12 +101,17 @@ mod secs {
 
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    pub(super) fn serialize<S: Serializer>(d: &Duration, s: S) -> Result<S::Ok, S::Error> {
-        d.as_secs().serialize(s)
+    pub(super) fn serialize<S: Serializer>(
+        duration: &Duration,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        duration.as_secs().serialize(serializer)
     }
 
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error> {
-        u64::deserialize(d).map(Duration::from_secs)
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Duration, D::Error> {
+        u64::deserialize(deserializer).map(Duration::from_secs)
     }
 }
 
@@ -205,9 +210,9 @@ impl CocoClient {
                     match self.ask(id, kind, policy.prompt_timeout, cancelled).await {
                         Some(ServerResponse::Sampling(value)) => {
                             serde_json::from_value::<CreateMessageResult>(value.clone()).map_err(
-                                |e| {
+                                |error| {
                                     ErrorData::invalid_params(
-                                        format!("bad sampling result: {e}"),
+                                        format!("bad sampling result: {error}"),
                                         None,
                                     )
                                 },
@@ -310,8 +315,8 @@ fn web_url(url: &str) -> Result<String, String> {
             "the server asked to open a `{}:` URL; only http and https are opened",
             parsed.scheme()
         )),
-        Err(e) => Err(format!(
-            "the server asked to open `{url}`, which is not a URL: {e}"
+        Err(error) => Err(format!(
+            "the server asked to open `{url}`, which is not a URL: {error}"
         )),
     }
 }
@@ -330,7 +335,8 @@ fn rejected(message: impl Into<String>) -> ErrorData {
 
 /// An answer as the typed result `rmcp` sends back.
 fn typed<T: DeserializeOwned>(answer: Value) -> Result<T, ErrorData> {
-    serde_json::from_value(answer).map_err(|e| ErrorData::internal_error(e.to_string(), None))
+    serde_json::from_value(answer)
+        .map_err(|error| ErrorData::internal_error(error.to_string(), None))
 }
 
 impl ClientHandler for CocoClient {
@@ -418,7 +424,7 @@ impl ClientHandler for CocoClient {
     ) {
         let level = serde_json::to_value(params.level)
             .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))
+            .and_then(|value| value.as_str().map(str::to_owned))
             .unwrap_or_else(|| "info".into());
         self.sink.emit(EventKind::Log {
             level,

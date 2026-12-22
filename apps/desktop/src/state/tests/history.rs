@@ -112,7 +112,7 @@ fn deleting_one_call_leaves_the_others() {
             .history
             .calls()
             .iter()
-            .map(|c| c.id.as_str())
+            .map(|call| call.id.as_str())
             .collect();
         assert_eq!(ids, ["c2", "c0"]);
         assert_eq!(
@@ -251,7 +251,7 @@ fn history_is_not_read_at_startup() {
 
     assert_eq!(state.servers[0].history.load(), HistoryLoad::Read);
     assert!(!state.history_reading());
-    let mut expected: Vec<_> = stored.iter().map(|c| c.id.as_str()).collect();
+    let mut expected: Vec<_> = stored.iter().map(|call| call.id.as_str()).collect();
     expected.push("session");
     let listed: Vec<_> = state.items().iter().map(|i| i.name.clone()).collect();
     assert_eq!(listed, expected, "newest first, the session's call kept");

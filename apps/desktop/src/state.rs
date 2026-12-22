@@ -263,14 +263,14 @@ impl AppState {
             Status::Off => format!("{name} · Disconnected"),
             Status::Connecting => format!("{name} · Connecting…"),
             Status::Error(_) if failure_shown => format!("{name} · Error"),
-            Status::Error(e) => format!("{name} · Error · {e}"),
+            Status::Error(error) => format!("{name} · Error · {error}"),
             Status::Connected => {
                 let mut parts = vec![name.clone(), "Connected".to_string()];
                 if let Some(snap) = &server.snapshot {
                     parts.extend(
                         snap.list_failures
                             .iter()
-                            .map(|f| format!("{} failed", f.method)),
+                            .map(|failure| format!("{} failed", failure.method)),
                     );
                 }
                 if let Some(ms) = server.last_call_ms {
@@ -282,13 +282,13 @@ impl AppState {
     }
 
     /// Select a server and show its detail.
-    pub fn select_server(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if ix < self.servers.len() {
+    pub fn select_server(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index < self.servers.len() {
             // Row ids are per server: another server's row may share the id.
-            if self.selected_server != Some(ix) {
+            if self.selected_server != Some(index) {
                 self.log_view.expanded.clear();
             }
-            self.selected_server = Some(ix);
+            self.selected_server = Some(index);
             self.listing.selected = None;
             self.listing.filter.clear();
             self.form.screen = Screen::Detail;

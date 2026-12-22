@@ -56,16 +56,16 @@ pub fn fold_icon(open: bool, cx: &App) -> Div {
 }
 
 /// A 1px hairline row separator (top border).
-pub fn hairline_top(cx: &App, el: Div) -> Div {
-    el.border_t_1().border_color(tokens(cx).hair)
+pub fn hairline_top(cx: &App, element: Div) -> Div {
+    element.border_t_1().border_color(tokens(cx).hair)
 }
 
 /// A text-only tab button (`Form` / `Raw`, `stdio` / `HTTP`).
 pub fn text_tab(cx: &App, label: &'static str, selected: bool) -> Div {
-    let t = tokens(cx);
+    let theme = tokens(cx);
     div()
         .text_size(px(12.))
-        .text_color(if selected { t.fg } else { t.muted })
+        .text_color(if selected { theme.fg } else { theme.muted })
         .font_weight(if selected {
             FontWeight::MEDIUM
         } else {
@@ -84,10 +84,10 @@ pub fn disabled_control(
     label: &'static str,
     reason: &'static str,
 ) -> Stateful<Div> {
-    let t = tokens(cx);
+    let theme = tokens(cx);
     text_tab(cx, label, false)
         .id(id)
-        .text_color(t.muted)
+        .text_color(theme.muted)
         .cursor_default()
         .tooltip(move |window, cx| Tooltip::new(reason).build(window, cx))
         .on_click(move |_, _, cx| clip::announce_nothing(reason, cx))
@@ -95,13 +95,13 @@ pub fn disabled_control(
 
 /// The accent action button (`Call`, `Connect`, `Add server`).
 pub fn accent_button(cx: &App, label: &'static str, height: f32) -> Div {
-    let t = tokens(cx);
+    let theme = tokens(cx);
     h_flex()
         .h(px(height))
         .px(px(12.))
         .rounded(px(3.))
-        .bg(t.accent)
-        .text_color(t.on_accent)
+        .bg(theme.accent)
+        .text_color(theme.on_accent)
         .text_size(px(12.))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()

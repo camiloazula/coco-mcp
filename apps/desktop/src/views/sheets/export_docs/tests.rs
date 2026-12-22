@@ -31,8 +31,8 @@ fn window(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Workspace>) {
             env: BTreeMap::default(),
             cwd: None,
         };
-        let ix = state.add_demo_server("weather", spec, Status::Off);
-        state.servers[ix].set_snapshot(Some(
+        let index = state.add_demo_server("weather", spec, Status::Off);
+        state.servers[index].set_snapshot(Some(
             serde_json::from_value(json!({
                 "protocolVersion": "2025-11-25",
                 "serverInfo": {"name": "weather", "version": "0.4.1"},
@@ -50,22 +50,22 @@ fn window(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Workspace>) {
         ));
         state
     });
-    let mut workspace = None;
+    let mut opened = None;
     let handle = cx.add_window(|window, cx| {
-        let ws = cx.new(|cx| Workspace::new(state.clone(), window, cx));
-        workspace = Some(ws.clone());
-        Root::new(ws, window, cx)
+        let workspace = cx.new(|cx| Workspace::new(state.clone(), window, cx));
+        opened = Some(workspace.clone());
+        Root::new(workspace, window, cx)
     });
-    (handle, workspace.unwrap())
+    (handle, opened.unwrap())
 }
 
-fn sheet(cx: &mut TestAppContext, ws: &Entity<Workspace>) -> Option<Entity<ExportDocs>> {
-    cx.read(|cx| ws.read(cx).sheets.export_docs())
+fn sheet(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> Option<Entity<ExportDocs>> {
+    cx.read(|cx| workspace.read(cx).sheets.export_docs())
 }
 
 #[gpui_kit::test]
 fn the_sheet_opens_reads_and_closes(cx: &mut TestAppContext) {
-    let (handle, ws) = window(cx);
+    let (handle, workspace) = window(cx);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.press("cmd-shift-e", cx);
@@ -92,15 +92,18 @@ fn the_sheet_opens_reads_and_closes(cx: &mut TestAppContext) {
         assert!(window.try_find(("docs-gap", 1usize)).is_none(), "one gap");
     })
     .unwrap();
-    let open = sheet(cx, &ws).expect("⌘⇧E opened the sheet");
+    let open = sheet(cx, &workspace).expect("⌘⇧E opened the sheet");
     cx.read(|cx| {
-        let s = open.read(cx);
-        assert_eq!(s.ready.summary(), "2 tools · 1 prompt");
-        assert_eq!(s.ready.gaps[0].text(), "1 tool has no description: bare");
+        let sheet = open.read(cx);
+        assert_eq!(sheet.ready.summary(), "2 tools · 1 prompt");
+        assert_eq!(
+            sheet.ready.gaps[0].text(),
+            "1 tool has no description: bare"
+        );
         assert!(
-            s.choices.folder.ends_with("weather-docs"),
+            sheet.choices.folder.ends_with("weather-docs"),
             "{}",
-            s.choices.folder.display()
+            sheet.choices.folder.display()
         );
     });
 
@@ -111,10 +114,10 @@ fn the_sheet_opens_reads_and_closes(cx: &mut TestAppContext) {
     })
     .unwrap();
     cx.read(|cx| {
-        let s = open.read(cx);
-        assert!(!s.choices.options.sections.tools);
-        assert_eq!(s.ready.summary(), "1 prompt");
-        assert!(s.ready.gaps.is_empty());
+        let sheet = open.read(cx);
+        assert!(!sheet.choices.options.sections.tools);
+        assert_eq!(sheet.ready.summary(), "1 prompt");
+        assert!(sheet.ready.gaps.is_empty());
     });
 
     // The sheet holds the keyboard, so Esc closes it.
@@ -130,25 +133,25 @@ fn the_sheet_opens_reads_and_closes(cx: &mut TestAppContext) {
         assert!(window.try_find("export-docs").is_none(), "closed");
     })
     .unwrap();
-    assert!(sheet(cx, &ws).is_none());
+    assert!(sheet(cx, &workspace).is_none());
 }
 
 #[gpui_kit::test]
 fn export_writes_the_files_and_closes(cx: &mut TestAppContext) {
-    let (handle, ws) = window(cx);
+    let (handle, workspace) = window(cx);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.dispatch_action(Box::new(crate::actions::ExportDocs), cx);
         window.render_frame(cx);
     })
     .unwrap();
-    let open = sheet(cx, &ws).expect("the action opened the sheet");
+    let open = sheet(cx, &workspace).expect("the action opened the sheet");
     let dir = std::env::temp_dir().join(format!("coco-export-docs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    open.update(cx, |s, cx| {
-        s.choices.folder = dir.clone();
-        s.refresh(cx);
-        assert!(s.replaced.is_empty());
+    open.update(cx, |sheet, cx| {
+        sheet.choices.folder = dir.clone();
+        sheet.refresh(cx);
+        assert!(sheet.replaced.is_empty());
     });
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
@@ -159,7 +162,7 @@ fn export_writes_the_files_and_closes(cx: &mut TestAppContext) {
     let page = std::fs::read_to_string(dir.join(mcp_docs::HTML_FILE)).unwrap();
     assert!(page.contains("id=\"tool-get_weather\""));
     assert!(dir.join(mcp_docs::SPEC_FILE).is_file());
-    assert!(sheet(cx, &ws).is_none(), "the sheet closed");
+    assert!(sheet(cx, &workspace).is_none(), "the sheet closed");
     let written = cx.read(crate::clip::written);
     assert_eq!(
         written,
@@ -211,18 +214,18 @@ fn a_change_made_before_the_choices_are_read_back_stays(cx: &mut TestAppContext)
     };
     let sheet = cx.new(|cx| {
         let mut sheet = ExportDocs::new(target, cx);
-        sheet.change(cx, |o| o.sections.tools = false);
+        sheet.change(cx, |options| options.sections.tools = false);
         sheet
     });
     cx.run_until_parked();
     cx.read(|cx| {
-        let s = sheet.read(cx);
-        assert!(!s.choices.options.sections.tools, "the change stayed");
+        let sheet = sheet.read(cx);
+        assert!(!sheet.choices.options.sections.tools, "the change stayed");
         assert!(
-            s.choices.options.sections.prompts,
+            sheet.choices.options.sections.prompts,
             "not replaced by last time's"
         );
-        assert_eq!(s.choices.folder, kept, "the folder was filled in");
+        assert_eq!(sheet.choices.folder, kept, "the folder was filled in");
     });
     let saved: Remembered = store.get_setting(&setting_key("weather")).unwrap().unwrap();
     assert!(!saved.options.sections.tools);
@@ -231,19 +234,20 @@ fn a_change_made_before_the_choices_are_read_back_stays(cx: &mut TestAppContext)
 
 #[gpui_kit::test]
 fn without_a_snapshot_it_says_why(cx: &mut TestAppContext) {
-    let (handle, ws) = window(cx);
+    let (handle, workspace) = window(cx);
     cx.update(|cx| {
-        ws.read(cx)
+        workspace
+            .read(cx)
             .state
             .clone()
-            .update(cx, |s, _| s.servers[0].set_snapshot(None));
+            .update(cx, |state, _| state.servers[0].set_snapshot(None));
     });
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.press("cmd-shift-e", cx);
     })
     .unwrap();
-    assert!(sheet(cx, &ws).is_none());
+    assert!(sheet(cx, &workspace).is_none());
     assert_eq!(
         cx.read(crate::clip::note).as_deref(),
         Some("No snapshot to document: connect the server first")

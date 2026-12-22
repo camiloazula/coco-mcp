@@ -187,9 +187,9 @@ impl AppState {
             result: answer.result,
             status: answer.status,
             error: answer.error,
-            elapsed_ms: answer
-                .elapsed
-                .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
+            elapsed_ms: answer.elapsed.map_or(0, |duration| {
+                u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+            }),
             agent: Some(agent.name.clone()),
         };
         let Ok(Some(store)) = self.writable_store() else {
@@ -197,7 +197,7 @@ impl AppState {
         };
         self.in_background(
             move || {
-                let record = store.record_call(call).map_err(|e| e.to_string())?;
+                let record = store.record_call(call).map_err(|error| error.to_string())?;
                 // Whatever an agent does, the database keeps the newest few.
                 let _ = store.prune_agent_calls(&record.server_id, MAX_AGENT_CALLS);
                 Ok::<_, String>(record)

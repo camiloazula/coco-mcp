@@ -6,12 +6,12 @@ use crate::theme::tokens;
 use crate::views::{Workspace, detail_header, mono};
 
 pub(super) fn header(cx: &Context<Workspace>, title: String, meta: &str) -> Div {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     detail_header(
         mono(cx, 15., title)
             .font_weight(FontWeight::MEDIUM)
-            .text_color(t.fg),
-        mono(cx, 11., meta.to_owned()).text_color(t.muted),
+            .text_color(theme.fg),
+        mono(cx, 11., meta.to_owned()).text_color(theme.muted),
     )
 }
 
@@ -28,12 +28,12 @@ pub(super) fn identifier(cx: &Context<Workspace>, id: &str, shown: &str) -> Opti
 }
 
 pub(super) fn description(cx: &Context<Workspace>, text: Option<&str>) -> Option<Div> {
-    text.map(|d| {
+    text.map(|text| {
         div()
             .px(px(24.))
             .pb(px(16.))
             .text_color(tokens(cx).muted)
             .max_w(px(640.))
-            .child(d.to_owned())
+            .child(text.to_owned())
     })
 }

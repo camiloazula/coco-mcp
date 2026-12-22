@@ -23,7 +23,7 @@ pub fn resolve<'a>(root: &'a Value, path: &[Segment]) -> Option<&'a Value> {
     for segment in path {
         current = match segment {
             Segment::Key(key) => current.get(key)?,
-            Segment::Index(ix) => current.get(ix)?,
+            Segment::Index(index) => current.get(index)?,
         };
     }
     Some(current)
@@ -44,8 +44,8 @@ pub fn path_string(path: &[Segment]) -> String {
                 out.push_str(&key.replace('\\', "\\\\").replace('"', "\\\""));
                 out.push_str("\"]");
             }
-            Segment::Index(ix) => {
-                let _ = write!(out, "[{ix}]");
+            Segment::Index(index) => {
+                let _ = write!(out, "[{index}]");
             }
         }
     }
@@ -54,10 +54,10 @@ pub fn path_string(path: &[Segment]) -> String {
 
 fn is_identifier(key: &str) -> bool {
     !key.is_empty()
-        && !key.starts_with(|c: char| c.is_ascii_digit())
+        && !key.starts_with(|character: char| character.is_ascii_digit())
         && key
             .chars()
-            .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+            .all(|character| character.is_alphanumeric() || character == '_' || character == '-')
 }
 
 /// Indented JSON, the shape a person reads.
@@ -89,8 +89,8 @@ pub fn json_head(value: &Value, limit: usize) -> (String, usize) {
     let _ = serde_json::to_writer(&mut head, value);
     let mut kept = head.kept;
     // The cut may land inside a character; keep only the whole ones.
-    if let Err(e) = std::str::from_utf8(&kept) {
-        kept.truncate(e.valid_up_to());
+    if let Err(error) = std::str::from_utf8(&kept) {
+        kept.truncate(error.valid_up_to());
     }
     (String::from_utf8(kept).unwrap_or_default(), head.total)
 }
@@ -123,7 +123,7 @@ impl std::io::Write for Head {
 /// is for. Everything else copies as indented JSON.
 pub fn copy_text(value: &Value) -> String {
     match value {
-        Value::String(s) => s.clone(),
+        Value::String(text) => text.clone(),
         other => pretty(other),
     }
 }
@@ -133,8 +133,8 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn key(k: &str) -> Segment {
-        Segment::Key(k.to_owned())
+    fn key(name: &str) -> Segment {
+        Segment::Key(name.to_owned())
     }
 
     #[test]

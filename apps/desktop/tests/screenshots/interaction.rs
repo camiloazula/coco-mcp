@@ -20,19 +20,25 @@ pub(crate) fn dialog_keyboard_flow() {
     live.call("echo", json!({"text": "to be cleared"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
     live.show(Mode::History);
-    live.wait("the call is listed", |s| s.count(Mode::History) == Some(1));
+    live.wait("the call is listed", |state| {
+        state.count(Mode::History) == Some(1)
+    });
     live.cx
         .update(|cx| live.state.update(cx, AppState::request_clear_history));
     live.ui(|window, _| assert!(window.try_find("confirm-dialog").is_some()));
     // ⌘E would open the edit form behind the dialog.
     live.ui(|window, cx| window.press("cmd-e", cx));
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert_ne!(s.form.screen, Screen::AddServer, "held back by the dialog");
-        assert_eq!(s.confirm, Some(Confirm::ClearHistory(0)));
+        let state = live.state.read(cx);
+        assert_ne!(
+            state.form.screen,
+            Screen::AddServer,
+            "held back by the dialog"
+        );
+        assert_eq!(state.confirm, Some(Confirm::ClearHistory(0)));
     });
     live.ui(|window, cx| window.press("escape", cx));
-    live.wait("Esc cancels", |s| s.confirm.is_none());
+    live.wait("Esc cancels", |state| state.confirm.is_none());
     assert_eq!(
         live.cx
             .update(|cx| live.state.read(cx).count(Mode::History)),
@@ -42,8 +48,8 @@ pub(crate) fn dialog_keyboard_flow() {
     live.cx
         .update(|cx| live.state.update(cx, AppState::request_clear_history));
     live.ui(|window, cx| window.press("enter", cx));
-    live.wait("Enter confirms", |s| {
-        s.confirm.is_none() && s.count(Mode::History) == Some(0)
+    live.wait("Enter confirms", |state| {
+        state.confirm.is_none() && state.count(Mode::History) == Some(0)
     });
 
     // A server request is answered with Enter.
@@ -56,12 +62,14 @@ pub(crate) fn dialog_keyboard_flow() {
     // With no dialog open, ⌘E edits the selected server and Esc leaves.
     live.ui(|window, cx| window.press("cmd-e", cx));
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert_eq!(s.form.screen, Screen::AddServer);
-        assert_eq!(s.form.editing, Some(0));
+        let state = live.state.read(cx);
+        assert_eq!(state.form.screen, Screen::AddServer);
+        assert_eq!(state.form.editing, Some(0));
     });
     live.ui(|window, cx| window.press("escape", cx));
-    live.wait("the form closes", |s| s.form.screen != Screen::AddServer);
+    live.wait("the form closes", |state| {
+        state.form.screen != Screen::AddServer
+    });
 }
 
 /// An empty list, a filter that hides everything and an empty log each say
@@ -71,43 +79,45 @@ pub(crate) fn empty_states_flow() {
     live.show(Mode::Tools);
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter("no such tool".into(), cx));
+            .update(cx, |state, cx| state.set_filter("no such tool".into(), cx));
     });
     live.ui(|window, _| {
         assert!(window.try_find("list-empty").is_some(), "filtered out");
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert!(s.items().is_empty());
-        assert!(s.items_total() > 0, "the tools are still there");
+        let state = live.state.read(cx);
+        assert!(state.items().is_empty());
+        assert!(state.items_total() > 0, "the tools are still there");
     });
     snap(&mut live.cx, live.handle, "46-nothing-matches");
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter(String::new(), cx));
+            .update(cx, |state, cx| state.set_filter(String::new(), cx));
     });
     live.ui(|window, _| assert!(window.try_find("list-empty").is_none()));
 
     live.show(Mode::History);
-    live.wait("the history is read", |s| s.count(Mode::History) == Some(0));
+    live.wait("the history is read", |state| {
+        state.count(Mode::History) == Some(0)
+    });
     live.ui(|window, _| {
         assert!(window.try_find("list-empty").is_some(), "no calls yet");
     });
 
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            if !s.log_view.is_open {
-                s.toggle_drawer(cx);
+        live.state.update(cx, |state, cx| {
+            if !state.log_view.is_open {
+                state.toggle_drawer(cx);
             }
-            s.set_log_filter(LogFilter::Errors, cx);
+            state.set_log_filter(LogFilter::Errors, cx);
         });
     });
     live.ui(|window, _| {
         assert!(window.try_find("log-empty").is_some(), "no errors logged");
     });
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.set_log_filter(LogFilter::All, cx);
+        live.state.update(cx, |state, cx| {
+            state.set_log_filter(LogFilter::All, cx);
         });
     });
     live.ui(|window, _| assert!(window.try_find("log-empty").is_none()));
@@ -125,10 +135,10 @@ pub(crate) fn titles_and_declaration_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.ui(|window, _| assert!(window.try_find("server-rows").is_some()));
     live.show(Mode::Resources);
-    let ix = item_index(&mut live.cx, &live.state, "mock://text/hello");
+    let index = item_index(&mut live.cx, &live.state, "mock://text/hello");
     let label = |live: &mut Live| {
         live.cx
-            .update(|cx| live.state.read(cx).items()[ix].label.clone())
+            .update(|cx| live.state.read(cx).items()[index].label.clone())
     };
     assert_eq!(label(&mut live), "mock://text/hello", "the URI by default");
     live.ui(|window, cx| window.click("display-names", cx));
@@ -137,7 +147,7 @@ pub(crate) fn titles_and_declaration_flow() {
     for needle in ["text/hello", "hello"] {
         live.cx.update(|cx| {
             live.state
-                .update(cx, |s, cx| s.set_filter(needle.into(), cx));
+                .update(cx, |state, cx| state.set_filter(needle.into(), cx));
         });
         assert_eq!(
             live.cx.update(|cx| live.state.read(cx).items().len()),
@@ -148,12 +158,12 @@ pub(crate) fn titles_and_declaration_flow() {
     live.ui(|window, cx| window.click("display-names", cx));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter(String::new(), cx));
+            .update(cx, |state, cx| state.set_filter(String::new(), cx));
     });
     assert_eq!(label(&mut live), "mock://text/hello", "back to the URI");
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter("text/hello".into(), cx));
+            .update(cx, |state, cx| state.set_filter("text/hello".into(), cx));
     });
     live.select(Mode::Resources, "mock://text/hello");
     live.ui(|window, _| {
@@ -191,9 +201,9 @@ pub(crate) fn schema_blocks_flow() {
         let meta = window.find(row("_meta", "$")).bounds().origin.y;
         // The output schema has more rows than the cap, so the annotations
         // start one cap, a label and a gap below it: not a row further.
-        let cap = px(LINE_HEIGHT * MAX_TREE_ROWS as f32);
+        let tallest = px(LINE_HEIGHT * MAX_TREE_ROWS as f32);
         assert!(
-            annotations > output + cap && annotations < output + cap + px(60.),
+            annotations > output + tallest && annotations < output + tallest + px(60.),
             "annotations at {annotations:?} follow the output schema at {output:?}"
         );
         assert!(meta > annotations, "_meta at {meta:?} follows annotations");
@@ -294,31 +304,31 @@ pub(crate) fn tree_takes_the_wheel_flow() {
     // past the cap, so it scrolls inside its row, and a wheel over it leaves
     // the rows around it where they are.
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("the drawer opens", |s| s.log_view.is_open);
-    let (ix, prefix) = live.cx.update(|cx| {
+    live.wait("the drawer opens", |state| state.log_view.is_open);
+    let (index, prefix) = live.cx.update(|cx| {
         let entry = &live.state.read(cx).servers[0];
-        let ix = entry
+        let index = entry
             .log
             .rows()
             .iter()
             .position(|row| row.method == "tools/list" && row.dir == Dir::In)
             .expect("the tools/list answer is logged");
-        let prefix = coco_mcp::views::fold_prefix(&entry.record.id, entry.log.rows()[ix].row_id);
-        (ix, prefix)
+        let prefix = coco_mcp::views::fold_prefix(&entry.record.id, entry.log.rows()[index].row_id);
+        (index, prefix)
     });
     // A row a few down, still built once the tree has scrolled two.
     let tools = gpui_kit::SharedString::from(format!("row{prefix}$.tools[0].inputSchema"));
-    live.ui(|window, cx| window.click(("log-row", ix), cx));
+    live.ui(|window, cx| window.click(("log-row", index), cx));
     let (line, payload) = live.ui(|window, _| {
         (
-            window.find(("log-row", ix)).bounds().origin.y,
+            window.find(("log-row", index)).bounds().origin.y,
             top(window, tools.clone()),
         )
     });
     live.ui(|window, cx| over(window, tools.clone(), 2. * LINE_HEIGHT, cx));
     live.ui(|window, _| {
         assert_eq!(
-            window.find(("log-row", ix)).bounds().origin.y,
+            window.find(("log-row", index)).bounds().origin.y,
             line,
             "the log rows stay put"
         );
@@ -383,13 +393,15 @@ pub(crate) fn replay_needs_session_flow() {
     live.call("echo", json!({"text": "again"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
     live.show(Mode::History);
-    live.wait("the call is listed", |s| s.count(Mode::History) == Some(1));
+    live.wait("the call is listed", |state| {
+        state.count(Mode::History) == Some(1)
+    });
     live.select(Mode::History, "echo");
     live.ui(|window, _| assert!(window.try_find("replay-why").is_none()));
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.disconnect(0, cx)));
-    live.wait("the session ends", |s| {
-        s.servers[0].status != Status::Connected
+        .update(|cx| live.state.update(cx, |state, cx| state.disconnect(0, cx)));
+    live.wait("the session ends", |state| {
+        state.servers[0].status != Status::Connected
     });
     live.ui(|window, cx| {
         assert!(window.try_find("replay-why").is_some(), "says why");
@@ -421,41 +433,45 @@ pub(crate) fn log_level_filter_flow() {
     assert_eq!(live.text(), "logged=true");
     // A log message the server sent: the call that asked for it carries the
     // same text but has no level.
-    let shown = |s: &AppState, text: &str| {
-        let log = s.servers[0].log.rows();
-        s.visible_log()
+    let shown = |state: &AppState, text: &str| {
+        let log = state.servers[0].log.rows();
+        state
+            .visible_log()
             .iter()
-            .any(|&ix| log[ix].level.is_some() && log[ix].body.contains(text))
+            .any(|&index| log[index].level.is_some() && log[index].body.contains(text))
     };
-    live.wait("both messages are logged", move |s| {
-        shown(s, "chatty") && shown(s, "disk full")
+    live.wait("both messages are logged", move |state| {
+        shown(state, "chatty") && shown(state, "disk full")
     });
     live.ui(|window, cx| window.click("toggle-log", cx));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx));
+            .update(cx, |state, cx| state.choose_log_level(Some("error"), cx));
     });
-    live.wait("the server is asked", |s| {
-        s.servers[0].log_level.as_deref() == Some("error")
+    live.wait("the server is asked", |state| {
+        state.servers[0].log_level.as_deref() == Some("error")
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert!(shown(s, "disk full"), "at the level");
-        assert!(!shown(s, "chatty"), "below it, although already logged");
-        let log = s.servers[0].log.rows();
+        let state = live.state.read(cx);
+        assert!(shown(state, "disk full"), "at the level");
+        assert!(!shown(state, "chatty"), "below it, although already logged");
+        let log = state.servers[0].log.rows();
         assert!(
-            s.visible_log()
+            state
+                .visible_log()
                 .iter()
-                .any(|&ix| log[ix].method == "tools/call"),
+                .any(|&index| log[index].method == "tools/call"),
             "rows without a level stay"
         );
     });
     assert!(live.logged("logging/setLevel"));
     snap(&mut live.cx, live.handle, "53-log-level-filter");
-    live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.choose_log_level(None, cx)));
-    live.wait("every level again", |s| {
-        s.log_view.min_level.is_none() && s.servers[0].log_level.as_deref() == Some("debug")
+    live.cx.update(|cx| {
+        live.state
+            .update(cx, |state, cx| state.choose_log_level(None, cx));
+    });
+    live.wait("every level again", |state| {
+        state.log_view.min_level.is_none() && state.servers[0].log_level.as_deref() == Some("debug")
     });
     live.cx
         .update(|cx| assert!(shown(live.state.read(cx), "chatty")));
@@ -526,7 +542,9 @@ pub(crate) fn log_zoom_flow() {
 
     // ⌘⇧J on a hidden drawer shows it zoomed in one step.
     live.ui(|window, cx| window.press("cmd-shift-j", cx));
-    live.wait("zoomed", |s| s.log_view.is_open && s.log_view.is_zoomed);
+    live.wait("zoomed", |state| {
+        state.log_view.is_open && state.log_view.is_zoomed
+    });
     live.ui(|window, _| {
         assert!(window.try_find("log-zoomed").is_some());
         assert!(
@@ -540,16 +558,18 @@ pub(crate) fn log_zoom_flow() {
     live.ui(|window, cx| window.press("escape", cx));
     live.ui(|window, _| assert!(window.try_find("log-zoomed").is_some()));
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
+        let state = live.state.read(cx);
         assert!(
-            s.log_view.is_open && s.log_view.is_zoomed,
+            state.log_view.is_open && state.log_view.is_zoomed,
             "Esc leaves the drawer"
         );
     });
 
     // The header's button restores the columns and keeps the drawer open.
     live.ui(|window, cx| window.click("zoom-log", cx));
-    live.wait("restored", |s| s.log_view.is_open && !s.log_view.is_zoomed);
+    live.wait("restored", |state| {
+        state.log_view.is_open && !state.log_view.is_zoomed
+    });
     live.ui(|window, _| {
         assert!(window.try_find("add-server").is_some());
         assert!(window.try_find("clear-log").is_some(), "still open");
@@ -558,9 +578,11 @@ pub(crate) fn log_zoom_flow() {
     // Zoomed again, hiding the drawer drops the zoom, so ⌘J brings back the
     // drawer at its height, not the whole window.
     live.ui(|window, cx| window.click("zoom-log", cx));
-    live.wait("zoomed again", |s| s.log_view.is_zoomed);
+    live.wait("zoomed again", |state| state.log_view.is_zoomed);
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("hidden", |s| !s.log_view.is_open && !s.log_view.is_zoomed);
+    live.wait("hidden", |state| {
+        !state.log_view.is_open && !state.log_view.is_zoomed
+    });
     // Collapsed, the header keeps its two buttons: the toggle shows the
     // drawer again at its height.
     live.ui(|window, _| {
@@ -569,8 +591,8 @@ pub(crate) fn log_zoom_flow() {
         assert!(window.try_find("clear-log").is_none(), "Clear needs rows");
     });
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("shown at its height", |s| {
-        s.log_view.is_open && !s.log_view.is_zoomed
+    live.wait("shown at its height", |state| {
+        state.log_view.is_open && !state.log_view.is_zoomed
     });
     live.ui(|window, _| assert!(window.try_find("add-server").is_some()));
 }
@@ -588,28 +610,28 @@ pub(crate) fn log_text_filter_flow() {
 
     // ⌘F on a hidden drawer shows it and puts the keyboard in the field.
     live.ui(|window, cx| window.press("cmd-f", cx));
-    live.wait("shown", |s| s.log_view.is_open);
+    live.wait("shown", |state| state.log_view.is_open);
     live.ui(|window, cx| window.input("find me", cx));
-    live.wait("filtered", |s| s.log_query() == "find me");
+    live.wait("filtered", |state| state.log_query() == "find me");
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        let log = s.servers[0].log.rows();
-        let shown = s.visible_log();
+        let state = live.state.read(cx);
+        let log = state.servers[0].log.rows();
+        let shown = state.visible_log();
         assert!(!shown.is_empty() && shown.len() < total, "{shown:?}");
         assert!(
-            shown.iter().all(|&ix| log[ix].method == "tools/call"),
+            shown.iter().all(|&index| log[index].method == "tools/call"),
             "the call and its answer carry the text"
         );
-        assert_eq!(s.log_counts(), (shown.len(), total));
+        assert_eq!(state.log_counts(), (shown.len(), total));
     });
     snap(&mut live.cx, live.handle, "78-log-text-filter");
 
     // Esc leaves the text and the drawer.
     live.ui(|window, cx| window.press("escape", cx));
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert!(s.log_view.is_open, "Esc leaves the drawer");
-        assert_eq!(s.log_query(), "find me", "and the filter");
+        let state = live.state.read(cx);
+        assert!(state.log_view.is_open, "Esc leaves the drawer");
+        assert_eq!(state.log_query(), "find me", "and the filter");
     });
 
     // ⌘F takes the keyboard from another field, which would keep the key
@@ -618,7 +640,9 @@ pub(crate) fn log_text_filter_flow() {
     live.ui(|window, cx| window.click("filter", cx));
     live.ui(|window, cx| window.press("cmd-f", cx));
     live.ui(|window, cx| window.input(" nowhere", cx));
-    live.wait("nothing matches", |s| s.log_query() == "find me nowhere");
+    live.wait("nothing matches", |state| {
+        state.log_query() == "find me nowhere"
+    });
     live.cx.update(|cx| {
         assert_eq!(
             live.state.read(cx).listing.filter,
@@ -630,11 +654,11 @@ pub(crate) fn log_text_filter_flow() {
 
     // The field's button empties it, and every row is back.
     live.ui(|window, cx| window.within("log-filter").click("clean", cx));
-    live.wait("emptied", |s| s.log_query().is_empty());
+    live.wait("emptied", |state| state.log_query().is_empty());
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert!(s.visible_log().len() >= total);
-        assert!(!s.log_is_filtered());
+        let state = live.state.read(cx);
+        assert!(state.visible_log().len() >= total);
+        assert!(!state.log_is_filtered());
     });
 
     // A click on the header beside the field still hides the drawer, and one
@@ -647,17 +671,17 @@ pub(crate) fn log_text_filter_flow() {
         );
     });
     live.ui(|window, cx| window.click_at("log-header", gpui_kit::point(px(60.), px(14.)), cx));
-    live.wait("hidden", |s| !s.log_view.is_open);
+    live.wait("hidden", |state| !state.log_view.is_open);
     live.ui(|window, _| assert!(window.try_find("log-filter").is_none()));
     // Hidden, the header has no field, and a click anywhere on it shows the
     // drawer, the filter as it was left.
     live.ui(|window, cx| window.click("log-header", cx));
-    live.wait("shown again", |s| s.log_view.is_open);
+    live.wait("shown again", |state| state.log_view.is_open);
     live.ui(|window, _| assert!(window.try_find("log-filter").is_some()));
 
     // The raw editor has a search of its own on ⌘F and keeps it.
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("hidden", |s| !s.log_view.is_open);
+    live.wait("hidden", |state| !state.log_view.is_open);
     live.ui(|window, cx| window.click("tab-raw", cx));
     live.ui(|window, cx| window.click("raw-editor", cx));
     live.ui(|window, cx| window.press("cmd-f", cx));
@@ -690,7 +714,9 @@ pub(crate) fn log_text_filter_flow() {
 pub(crate) fn double_click_server_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.ui(|window, cx| window.double_click(("server", 0usize), cx));
-    live.wait("it disconnects", |s| s.servers[0].status == Status::Off);
+    live.wait("it disconnects", |state| {
+        state.servers[0].status == Status::Off
+    });
     live.cx.update(|cx| {
         assert_eq!(
             live.state.read(cx).selected_server,
@@ -699,8 +725,8 @@ pub(crate) fn double_click_server_flow() {
         );
     });
     live.ui(|window, cx| window.double_click(("server", 0usize), cx));
-    live.wait("it connects again", |s| {
-        s.servers[0].status == Status::Connected
+    live.wait("it connects again", |state| {
+        state.servers[0].status == Status::Connected
     });
     // A single click only selects.
     live.ui(|window, cx| window.click(("server", 0usize), cx));

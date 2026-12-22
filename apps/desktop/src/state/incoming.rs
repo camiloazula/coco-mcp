@@ -140,13 +140,13 @@ fn request_row(at: time::OffsetDateTime, request: &mcp_core::ServerRequest) -> L
 fn frame_row(at: time::OffsetDateTime, kind: EventKind) -> Option<LogRow> {
     // A row that was a JSON-RPC frame remembers which one and its id, so the
     // log can hand back the whole message rather than the one field it shows.
-    let frame = |dir, method, payload, is_error, f, id| {
+    let frame = |dir, method, payload, is_error, is_final, id| {
         let mut row = LogRow::new(at, dir, method, payload, is_error);
-        row.frame = Some(f);
+        row.frame = Some(is_final);
         row.id = id;
         row
     };
-    let dir_of = |d: Direction| match d {
+    let dir_of = |direction: Direction| match direction {
         Direction::Outbound => Dir::Out,
         Direction::Inbound => Dir::In,
     };
@@ -208,7 +208,7 @@ fn frame_row(at: time::OffsetDateTime, kind: EventKind) -> Option<LogRow> {
                 .flatten();
             let is_error = level
                 .as_deref()
-                .is_some_and(|l| matches!(l, "error" | "critical" | "alert" | "emergency"));
+                .is_some_and(|level| matches!(level, "error" | "critical" | "alert" | "emergency"));
             let mut row = frame(
                 Dir::Note,
                 method,

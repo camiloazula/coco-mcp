@@ -21,7 +21,7 @@ fn agreed(live: &mut Live) -> String {
         live.state
             .read(cx)
             .snapshot()
-            .map(|s| s.protocol_version.clone())
+            .map(|snapshot| snapshot.protocol_version.clone())
             .unwrap_or_default()
     })
 }
@@ -34,7 +34,7 @@ pub(crate) fn modern_session_flow() {
     assert_eq!(agreed(&mut live), MODERN_VERSION);
     live.cx.update(|cx| {
         let session = live.state.read(cx).servers[0].session.clone();
-        assert_eq!(session.map(|s| s.era()), Some(Era::Modern));
+        assert_eq!(session.map(|session| session.era()), Some(Era::Modern));
     });
     assert!(live.logged("server/discover"));
     assert!(!live.logged("initialize"), "no handshake");
@@ -63,23 +63,25 @@ pub(crate) fn modern_session_flow() {
     // Changes arrive on the subscription stream the session keeps open.
     live.call("add_resource", json!({"name": "notes"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
-    live.wait("the new resource is listed", |s| {
-        s.snapshot()
+    live.wait("the new resource is listed", |state| {
+        state
+            .snapshot()
             .is_some_and(|snap| snap.resource("mock://extra/notes").is_some())
     });
     live.select(Mode::Resources, "mock://counter");
     live.ui(|window, cx| window.click("subscribe", cx));
-    live.wait("the subscription is taken", |s| {
-        s.servers[0].subscriptions.contains("mock://counter")
+    live.wait("the subscription is taken", |state| {
+        state.servers[0].subscriptions.contains("mock://counter")
     });
     live.ui(|window, cx| window.click("call", cx));
     assert_eq!(live.text(), "0");
     live.call("bump", json!({}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
     live.select(Mode::Resources, "mock://counter");
-    live.wait("the change is read again", |s| {
-        s.response()
-            .is_some_and(|r| r.raw["contents"][0]["text"] == "1")
+    live.wait("the change is read again", |state| {
+        state
+            .response()
+            .is_some_and(|response| response.raw["contents"][0]["text"] == "1")
     });
     assert!(live.logged("subscriptions/listen"));
     assert!(!live.logged("resources/subscribe"));
@@ -91,10 +93,10 @@ pub(crate) fn modern_session_flow() {
     });
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx));
+            .update(cx, |state, cx| state.choose_log_level(Some("error"), cx));
     });
-    live.wait("the level is kept", |s| {
-        s.servers[0].log_level.as_deref() == Some("error")
+    live.wait("the level is kept", |state| {
+        state.servers[0].log_level.as_deref() == Some("error")
     });
     live.call("log", json!({"level": "info", "message": "quiet"}));
     assert_eq!(live.text(), "logged=false");
@@ -114,11 +116,11 @@ pub(crate) fn modern_session_flow() {
         window.input("file:///tmp/modern", cx);
         window.click("save-roots", cx);
     });
-    live.wait("the roots are kept", |s| {
-        s.servers[0]
+    live.wait("the roots are kept", |state| {
+        state.servers[0]
             .roots
             .as_ref()
-            .is_some_and(|roots| roots.iter().any(|r| r.uri == "file:///tmp/modern"))
+            .is_some_and(|roots| roots.iter().any(|root| root.uri == "file:///tmp/modern"))
     });
     live.call("roots", json!({}));
     wait_for_request(&mut live.cx, live.handle, &live.state);
@@ -170,8 +172,9 @@ pub(crate) fn protocol_select_flow() {
     });
     snap(&mut live.cx, live.handle, "59-protocol-select");
     live.ui(|window, cx| window.click("connect", cx));
-    live.wait("the server connects in the chosen era", |s| {
-        s.servers
+    live.wait("the server connects in the chosen era", |state| {
+        state
+            .servers
             .first()
             .is_some_and(|server| server.status == Status::Connected)
     });
@@ -193,9 +196,10 @@ pub(crate) fn protocol_select_flow() {
         window.press("enter", cx);
     });
     live.ui(|window, cx| window.click("connect", cx));
-    live.wait("it reconnects with the handshake", |s| {
-        s.servers[0].status == Status::Connected
-            && s.snapshot()
+    live.wait("it reconnects with the handshake", |state| {
+        state.servers[0].status == Status::Connected
+            && state
+                .snapshot()
                 .is_some_and(|snap| snap.protocol_version == LEGACY_VERSION)
     });
     assert_eq!(
@@ -214,7 +218,7 @@ pub(crate) fn disabled_control_flow() {
         env: BTreeMap::default(),
         cwd: None,
     };
-    let ix = model.add_demo_server("quiet", spec, Status::Connected);
+    let index = model.add_demo_server("quiet", spec, Status::Connected);
     let snapshot: mcp_core::Snapshot = serde_json::from_value(json!({
         "protocolVersion": LEGACY_VERSION,
         "serverInfo": {"name": "quiet", "version": "1.0"},
@@ -223,7 +227,7 @@ pub(crate) fn disabled_control_flow() {
         "takenAt": "2026-09-15T12:00:00Z"
     }))
     .unwrap();
-    model.servers[ix].set_snapshot(Some(snapshot));
+    model.servers[index].set_snapshot(Some(snapshot));
     let mut live = open(model, mcp_store::Store::open_in_memory().unwrap());
     live.select(Mode::Resources, "mock://counter");
     live.ui(|window, _| {
@@ -242,7 +246,7 @@ pub(crate) fn disabled_control_flow() {
             features
                 .get(Feature::LogLevel)
                 .reason()
-                .is_some_and(|r| r.contains("logging"))
+                .is_some_and(|text| text.contains("logging"))
         );
     });
     snap(&mut live.cx, live.handle, "60-disabled-control");

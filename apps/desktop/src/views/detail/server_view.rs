@@ -31,12 +31,12 @@ mod snapshots;
 
 /// Render the Server view of the selected server.
 pub(crate) fn render(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
     let (snapshot, section, server_id, roots, features) = {
-        let state = ws.state.read(cx);
+        let state = workspace.state.read(cx);
         let Some(server) = state.server() else {
             return div().into_any_element();
         };
@@ -56,22 +56,22 @@ pub(crate) fn render(
             .min_h_0()
             .overflow_y_scroll()
             .pb(px(20.))
-            .child(settings(ws, cx))
+            .child(settings(workspace, cx))
             .into_any_element();
     }
     let Some(snap) = snapshot else {
         return muted(cx, 13., "Nothing was captured from this server yet").into_any_element();
     };
-    let wanted = |key: &str| section.as_deref().is_none_or(|s| s == key);
+    let wanted = |key: &str| section.as_deref().is_none_or(|section| section == key);
     let mut parts: Vec<AnyElement> = vec![header(&snap, cx)];
     if wanted("server") {
         let info = snap.server_info.clone();
-        parts.push(tree(ws, "Server info", &server_id, "info", info, cx));
+        parts.push(tree(workspace, "Server info", &server_id, "info", info, cx));
     }
     if wanted("capabilities") {
         let capabilities = snap.capabilities.clone();
         parts.push(tree(
-            ws,
+            workspace,
             "Capabilities",
             &server_id,
             "caps",
@@ -86,13 +86,15 @@ pub(crate) fn render(
         parts.push(lists(&snap, &features, cx));
     }
     if wanted("snapshots") {
-        parts.push(snapshots(ws, cx));
+        parts.push(snapshots(workspace, cx));
     }
     if wanted("roots") {
-        parts.push(roots_section(ws, &server_id, roots, &features, window, cx));
+        parts.push(roots_section(
+            workspace, &server_id, roots, &features, window, cx,
+        ));
     }
     if wanted(SETTINGS_SECTION) {
-        parts.push(settings(ws, cx));
+        parts.push(settings(workspace, cx));
     }
     v_flex()
         .id("detail")
@@ -106,7 +108,7 @@ pub(crate) fn render(
 
 /// Name, version and negotiated protocol version.
 fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let name = snap.server_name().unwrap_or("Unnamed server").to_owned();
     let title = match snap.server_version() {
         Some(version) => format!("{name} {version}"),
@@ -121,13 +123,13 @@ fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
             mcp_core::Era::of(&snap.protocol_version).label()
         ),
     )
-    .text_color(t.muted);
+    .text_color(theme.muted);
     // What a server offers is what its docs say, so they are exported from
     // where it is read.
     let export = div()
         .id("server-export-docs")
         .text_size(px(12.))
-        .text_color(t.accent)
+        .text_color(theme.accent)
         .cursor_pointer()
         .hover(Styled::underline)
         .tooltip(|window, cx| {
@@ -139,7 +141,7 @@ fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
     detail_header(
         mono(cx, 15., title)
             .font_weight(FontWeight::MEDIUM)
-            .text_color(t.fg),
+            .text_color(theme.fg),
         h_flex()
             .gap(px(16.))
             .items_baseline()
@@ -151,17 +153,23 @@ fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
 
 /// A foldable, copyable block of what `initialize` returned.
 fn tree(
-    ws: &Workspace,
+    workspace: &Workspace,
     label: &'static str,
     server_id: &str,
     what: &str,
     value: Value,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let toggle = ws.collapse_toggle(cx);
+    let toggle = workspace.collapse_toggle(cx);
     let prefix = format!("server:{server_id}:{what}");
     let value = Rc::new(value);
-    let body = json_tree_rc(value.clone(), &ws.folds(&toggle), &prefix, Fit::Rows, cx);
+    let body = json_tree_rc(
+        value.clone(),
+        &workspace.folds(&toggle),
+        &prefix,
+        Fit::Rows,
+        cx,
+    );
     let id = SharedString::from(format!("{prefix}-copy"));
     div()
         .px(px(24.))
@@ -171,12 +179,12 @@ fn tree(
 }
 
 fn instructions(text: String, cx: &Context<Workspace>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let body = div()
         .id("server-instructions")
         .max_w(px(640.))
         .text_size(px(13.))
-        .text_color(t.fg)
+        .text_color(theme.fg)
         .child(text)
         .test_support()
         .into_any_element();
@@ -190,26 +198,29 @@ fn instructions(text: String, cx: &Context<Workspace>) -> AnyElement {
 /// Each list a snapshot is taken with: how many items came back, why it did
 /// not, or why the server does not offer it.
 fn lists(snap: &Snapshot, features: &Features, cx: &Context<Workspace>) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let rows: Vec<AnyElement> = list_method::ALL
         .iter()
         .enumerate()
-        .map(|(ix, method)| {
-            let failure = snap.list_failures.iter().find(|f| f.method == *method);
+        .map(|(index, method)| {
+            let failure = snap
+                .list_failures
+                .iter()
+                .find(|failure| failure.method == *method);
             let not_offered = features.get(list_feature(method)).reason();
             let (text, color) = match (failure, not_offered) {
-                (Some(failure), _) => (format!("Failed · {}", failure.error), t.err),
-                (None, Some(reason)) => (reason.to_owned(), t.muted),
-                (None, None) => (format!("{} listed", listed(snap, method)), t.fg),
+                (Some(failure), _) => (format!("Failed · {}", failure.error), theme.err),
+                (None, Some(reason)) => (reason.to_owned(), theme.muted),
+                (None, None) => (format!("{} listed", listed(snap, method)), theme.fg),
             };
             h_flex()
-                .id(("list-status", ix))
+                .id(("list-status", index))
                 .gap(px(16.))
                 .child(
                     mono(cx, 12., *method)
                         .w(px(200.))
                         .flex_none()
-                        .text_color(t.muted),
+                        .text_color(theme.muted),
                 )
                 .child(
                     div()

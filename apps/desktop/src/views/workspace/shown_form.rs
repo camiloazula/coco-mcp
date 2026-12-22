@@ -38,7 +38,7 @@ impl Workspace {
         else {
             return false;
         };
-        form.update(cx, |f, cx| f.focus_fix(window, cx));
+        form.update(cx, |form, cx| form.focus_fix(window, cx));
         true
     }
 
@@ -54,16 +54,21 @@ impl Workspace {
     /// came from: it shows the connect under the fields, and keeps what was
     /// typed and the stored token it read.
     fn wanted_form(&self, state: &AppState) -> Option<FormTarget> {
-        let id = |ix: usize| state.servers.get(ix).map(|s| s.record.id.clone());
+        let id = |index: usize| {
+            state
+                .servers
+                .get(index)
+                .map(|server| server.record.id.clone())
+        };
         if state.form.screen == Screen::AddServer {
             return Some(FormTarget {
                 server: state.form.editing.and_then(id),
                 is_opened: true,
             });
         }
-        if let Some(ix) = state.settings_pane() {
+        if let Some(index) = state.settings_pane() {
             return Some(FormTarget {
-                server: id(ix),
+                server: id(index),
                 is_opened: false,
             });
         }

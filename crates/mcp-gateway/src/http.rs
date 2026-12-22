@@ -141,14 +141,14 @@ impl Upstream for Http {
     }
 }
 
-fn failed(e: impl std::fmt::Display) -> UpstreamError {
-    UpstreamError::Failed(e.to_string())
+fn failed(error: impl std::fmt::Display) -> UpstreamError {
+    UpstreamError::Failed(error.to_string())
 }
 
 /// A failed request, without the URL reqwest names it by: the URL may carry
 /// the server's credential, and this goes back to the agent.
-fn unreached(e: reqwest::Error) -> UpstreamError {
-    UpstreamError::Failed(e.without_url().to_string())
+fn unreached(error: reqwest::Error) -> UpstreamError {
+    UpstreamError::Failed(error.without_url().to_string())
 }
 
 impl HttpSession {
@@ -172,7 +172,9 @@ impl HttpSession {
     }
 
     fn remember(&self, headers: &reqwest::header::HeaderMap) {
-        if let Some(id) = headers.get("mcp-session-id").and_then(|v| v.to_str().ok())
+        if let Some(id) = headers
+            .get("mcp-session-id")
+            .and_then(|value| value.to_str().ok())
             && let Ok(mut slot) = self.id.lock()
         {
             *slot = Some(id.to_owned());
@@ -210,7 +212,7 @@ impl HttpSession {
         let content_type = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
+            .and_then(|value| value.to_str().ok())
             .unwrap_or_default()
             .to_ascii_lowercase();
         // The id of the request this answers, if it was one: an answer that
@@ -246,8 +248,8 @@ impl HttpSession {
             Ok(message) => {
                 let _ = self.tx.send(message).await;
             }
-            Err(e) => {
-                tracing::warn!("an HTTP server answered with JSON that does not parse: {e}");
+            Err(error) => {
+                tracing::warn!("an HTTP server answered with JSON that does not parse: {error}");
                 if let Some(id) = awaiting {
                     self.unanswered(id, "the server answered with JSON that does not parse")
                         .await;
@@ -301,7 +303,9 @@ impl HttpSession {
                                 return;
                             }
                         }
-                        Err(e) => tracing::warn!("an event of an HTTP server is not JSON: {e}"),
+                        Err(error) => {
+                            tracing::warn!("an event of an HTTP server is not JSON: {error}");
+                        }
                     }
                 }
             }
@@ -334,8 +338,12 @@ impl HttpSession {
             let streams = response
                 .headers()
                 .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .is_some_and(|t| t.to_ascii_lowercase().starts_with("text/event-stream"));
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|content_type| {
+                    content_type
+                        .to_ascii_lowercase()
+                        .starts_with("text/event-stream")
+                });
             if response.status().is_success() && streams {
                 this.stream(response, None);
             }
@@ -367,14 +375,14 @@ async fn error_of(response: reqwest::Response) -> UpstreamError {
     }
 }
 
-async fn read_capped(response: reqwest::Response, cap: usize) -> Result<Vec<u8>, UpstreamError> {
+async fn read_capped(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, UpstreamError> {
     let mut body = Vec::new();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(unreached)?;
-        if body.len() + chunk.len() > cap {
+        if body.len() + chunk.len() > limit {
             return Err(UpstreamError::Failed(format!(
-                "the server's answer is over {cap} bytes"
+                "the server's answer is over {limit} bytes"
             )));
         }
         body.extend_from_slice(&chunk);
@@ -417,11 +425,15 @@ impl Events {
 
 /// Where the first event in `buffer` ends, and how long its separator is.
 fn event_end(buffer: &[u8]) -> Option<(usize, usize)> {
-    let find = |pattern: &[u8]| buffer.windows(pattern.len()).position(|w| w == pattern);
+    let find = |pattern: &[u8]| {
+        buffer
+            .windows(pattern.len())
+            .position(|window| window == pattern)
+    };
     match (find(b"\n\n"), find(b"\r\n\r\n")) {
-        (Some(a), Some(b)) if b < a => Some((b, 4)),
-        (Some(a), _) => Some((a, 2)),
-        (None, Some(b)) => Some((b, 4)),
+        (Some(unix), Some(windows)) if windows < unix => Some((windows, 4)),
+        (Some(unix), _) => Some((unix, 2)),
+        (None, Some(windows)) => Some((windows, 4)),
         (None, None) => None,
     }
 }

@@ -38,29 +38,29 @@ impl Bridge {
         })
     }
 
-    /// Run `fut` on the tokio runtime; the returned future resolves on
+    /// Run `future` on the tokio runtime; the returned future resolves on
     /// whichever executor awaits it. Resolves to `None` if the task panicked.
-    pub fn run<F>(&self, fut: F) -> impl Future<Output = Option<F::Output>> + Send + 'static
+    pub fn run<F>(&self, future: F) -> impl Future<Output = Option<F::Output>> + Send + 'static
     where
         F: Future + Send + 'static,
         F::Output: Send + 'static,
     {
         let (tx, rx) = oneshot::channel();
         self.runtime.spawn(async move {
-            let _ = tx.send(fut.await);
+            let _ = tx.send(future.await);
         });
         async move { rx.await.ok() }
     }
 
     /// Run blocking work (SQLite) on the runtime's blocking pool.
-    pub fn run_blocking<F, R>(&self, f: F) -> impl Future<Output = Option<R>> + Send + 'static
+    pub fn run_blocking<F, R>(&self, work: F) -> impl Future<Output = Option<R>> + Send + 'static
     where
         F: FnOnce() -> R + Send + 'static,
         R: Send + 'static,
     {
         let (tx, rx) = oneshot::channel();
         self.runtime.spawn_blocking(move || {
-            let _ = tx.send(f());
+            let _ = tx.send(work());
         });
         async move { rx.await.ok() }
     }

@@ -195,8 +195,8 @@ fn response_and_request_copy(
     // The response header copies the whole result, and the toolbar copies
     // the request that produced it.
     let response_copy = cx.update(|cx| {
-        let s = state.read(cx);
-        let (server, mode, name) = s.response_key().unwrap();
+        let state = state.read(cx);
+        let (server, mode, name) = state.response_key().unwrap();
         format!("resp:{server}:{mode:?}:{name}-copy")
     });
     cx.update_window(handle.into(), |_, window, cx| {
@@ -638,10 +638,10 @@ fn log_fills_after_a_clear(
         }
     }
     let (total, filter) = cx.update(|cx| {
-        let s = state.read(cx);
+        let state = state.read(cx);
         (
-            s.server().map_or(0, |e| e.log.rows().len()),
-            s.log_view.filter,
+            state.server().map_or(0, |server| server.log.rows().len()),
+            state.log_view.filter,
         )
     });
     assert!(
@@ -702,7 +702,7 @@ fn log_rows_open(
     let ids: Vec<u64> = cx.update(|cx| {
         state.read(cx).servers[0].log.rows()[..2]
             .iter()
-            .map(|r| r.row_id)
+            .map(|row| row.row_id)
             .collect()
     });
     cx.update_window(handle.into(), |_, window, cx| {

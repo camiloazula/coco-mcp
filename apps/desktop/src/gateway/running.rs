@@ -104,14 +104,14 @@ async fn open_gateway(
     }
     let token = tokio::task::spawn_blocking(move || token_from(&secrets))
         .await
-        .map_err(|e| e.to_string())??;
+        .map_err(|error| error.to_string())??;
     let gateway = Gateway::start(port, token.clone(), servers, Arc::new(tap))
         .await
-        .map_err(|e| match e.kind() {
+        .map_err(|error| match error.kind() {
             std::io::ErrorKind::AddrInUse => {
                 format!("port {port} is in use: choose another")
             }
-            _ => format!("cannot listen on port {port}: {e}"),
+            _ => format!("cannot listen on port {port}: {error}"),
         })?;
     Ok((gateway, token))
 }
@@ -188,9 +188,9 @@ impl AppState {
             }
             // What the settings ask for cannot be built: the gateway does not
             // go on answering for what they no longer say.
-            Err(e) => {
+            Err(error) => {
                 self.gateway_stop(cx);
-                self.gateway.status = GatewayStatus::Failed(e);
+                self.gateway.status = GatewayStatus::Failed(error);
             }
         }
     }
@@ -243,8 +243,8 @@ impl AppState {
         self.gateway.running.connectors.clear();
         let servers = match self.gateway_servers() {
             Ok(servers) => servers,
-            Err(e) => {
-                self.gateway.status = GatewayStatus::Failed(e);
+            Err(error) => {
+                self.gateway.status = GatewayStatus::Failed(error);
                 if let Some(old) = old {
                     self.gateway_halt(old, cx);
                 }
@@ -289,9 +289,9 @@ impl AppState {
                 self.changed(cx);
                 true
             }
-            Err(e) => {
+            Err(error) => {
                 if current {
-                    self.gateway.status = GatewayStatus::Failed(e);
+                    self.gateway.status = GatewayStatus::Failed(error);
                     self.changed(cx);
                 }
                 false

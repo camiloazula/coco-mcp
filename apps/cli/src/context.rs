@@ -27,7 +27,7 @@ impl Ctx {
         } else {
             serde_json::to_string_pretty(value)
         }
-        .map_err(|e| e.to_string())?;
+        .map_err(|error| error.to_string())?;
         println!("{text}");
         Ok(())
     }
@@ -79,7 +79,7 @@ impl Ctx {
         style::status("Connecting", spec.label());
         Session::connect(spec, options)
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|error| error.to_string())
     }
 
     /// Resolve a source to a snapshot: read a file, look one up in the
@@ -100,7 +100,7 @@ impl Ctx {
                 let server = saved::find(store, &name)?;
                 let summaries = store
                     .list_snapshots(&server.id, back + 1)
-                    .map_err(|e| e.to_string())?;
+                    .map_err(|error| error.to_string())?;
                 let summary = summaries.get(back).ok_or_else(|| {
                     format!(
                         "`{name}` has {} stored snapshot(s), none at offset ~{back}",
@@ -109,13 +109,16 @@ impl Ctx {
                 })?;
                 store
                     .get_snapshot(&summary.id)
-                    .map_err(|e| e.to_string())?
-                    .map(|r| r.snapshot)
+                    .map_err(|error| error.to_string())?
+                    .map(|record| record.snapshot)
                     .ok_or_else(|| format!("snapshot {} vanished", summary.id))
             }
             Source::Server(spec) => {
                 let session = self.connect(spec.clone(), source).await?;
-                let snapshot = session.snapshot().await.map_err(|e| e.to_string())?;
+                let snapshot = session
+                    .snapshot()
+                    .await
+                    .map_err(|error| error.to_string())?;
                 // The other lists are still worth printing, but the store
                 // keeps no snapshot with a list that failed (the app follows
                 // the same rule), so a `saved:` baseline has every list.
@@ -123,7 +126,7 @@ impl Ctx {
                     && let Some(store) = &self.store
                     && store
                         .add_snapshot(&id, &snapshot)
-                        .map_err(|e| e.to_string())?
+                        .map_err(|error| error.to_string())?
                         .is_none()
                 {
                     style::warn(
@@ -146,7 +149,7 @@ impl Ctx {
         let Some(store) = &self.store else {
             return Ok(ProtocolMode::default());
         };
-        let saved = saved::existing_for(store, spec).map_err(|e| e.to_string())?;
+        let saved = saved::existing_for(store, spec).map_err(|error| error.to_string())?;
         Ok(saved.map(|server| server.protocol).unwrap_or_default())
     }
 
@@ -162,13 +165,13 @@ impl Ctx {
         };
         let protocol = self.protocol(spec, source)?;
         saved::server_for(store, spec, protocol)
-            .map(|r| Some(r.id))
-            .map_err(|e| e.to_string())
+            .map(|record| Some(record.id))
+            .map_err(|error| error.to_string())
     }
 
     pub(crate) fn record(&self, call: NewCall) -> Result<(), String> {
         if let Some(store) = &self.store {
-            store.record_call(call).map_err(|e| e.to_string())?;
+            store.record_call(call).map_err(|error| error.to_string())?;
         }
         Ok(())
     }

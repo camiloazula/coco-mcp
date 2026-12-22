@@ -152,7 +152,7 @@ impl Readiness {
 
 fn undescribed<'a>(items: impl Iterator<Item = (&'a str, Option<&'a str>)>) -> Vec<String> {
     items
-        .filter(|(_, description)| description.is_none_or(|d| d.trim().is_empty()))
+        .filter(|(_, description)| description.is_none_or(|text| text.trim().is_empty()))
         .map(|(name, _)| name.to_owned())
         .collect()
 }
@@ -184,7 +184,7 @@ pub fn readiness(snapshot: &Snapshot, sections: Sections) -> Readiness {
             snapshot
                 .tools
                 .iter()
-                .map(|t| (t.name.as_str(), t.description.as_deref())),
+                .map(|tool| (tool.name.as_str(), tool.description.as_deref())),
         );
         if !names.is_empty() {
             out.gaps.push(Gap::Undescribed {
@@ -218,7 +218,7 @@ pub fn readiness(snapshot: &Snapshot, sections: Sections) -> Readiness {
             snapshot
                 .resources
                 .iter()
-                .map(|r| (r.name.as_str(), r.description.as_deref())),
+                .map(|resource| (resource.name.as_str(), resource.description.as_deref())),
         );
         if !names.is_empty() {
             out.gaps.push(Gap::Undescribed {
@@ -233,7 +233,7 @@ pub fn readiness(snapshot: &Snapshot, sections: Sections) -> Readiness {
             snapshot
                 .resource_templates
                 .iter()
-                .map(|r| (r.name.as_str(), r.description.as_deref())),
+                .map(|template| (template.name.as_str(), template.description.as_deref())),
         );
         if !names.is_empty() {
             out.gaps.push(Gap::Undescribed {
@@ -248,7 +248,7 @@ pub fn readiness(snapshot: &Snapshot, sections: Sections) -> Readiness {
             snapshot
                 .prompts
                 .iter()
-                .map(|p| (p.name.as_str(), p.description.as_deref())),
+                .map(|prompt| (prompt.name.as_str(), prompt.description.as_deref())),
         );
         if !names.is_empty() {
             out.gaps.push(Gap::Undescribed {

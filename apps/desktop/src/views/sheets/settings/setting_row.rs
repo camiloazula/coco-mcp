@@ -45,9 +45,9 @@ pub(super) fn choice(
     text_tab(cx, label, standing == Standing::Chosen)
         .id(id.into())
         .py(px(4.))
-        .when(!is_available, |el| el.opacity(0.5))
-        .when(is_available, |el| {
-            el.on_click(cx.listener(move |this, _, window, cx| on(this, window, cx)))
+        .when(!is_available, |element| element.opacity(0.5))
+        .when(is_available, |element| {
+            element.on_click(cx.listener(move |this, _, window, cx| on(this, window, cx)))
         })
         .test_support()
         .into_any_element()
@@ -61,12 +61,12 @@ pub(super) fn row(
     control: AnyElement,
     cx: &App,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     h_flex()
         .py(px(12.))
         .gap(px(24.))
         .border_b_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .child(
             v_flex()
                 .flex_1()
@@ -75,7 +75,7 @@ pub(super) fn row(
                 .child(
                     div()
                         .text_size(px(13.))
-                        .text_color(t.fg)
+                        .text_color(theme.fg)
                         .child(title.into()),
                 )
                 .children(description),

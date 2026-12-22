@@ -56,24 +56,29 @@ fn log_actions<E: InteractiveElement>(element: E, cx: &Context<Workspace>) -> E 
 fn list_actions<E: InteractiveElement>(element: E, cx: &Context<Workspace>) -> E {
     element
         .on_action(cx.listener(|this, _: &ShowTools, _, cx| {
-            this.state.update(cx, |s, cx| s.set_mode(Mode::Tools, cx));
+            this.state
+                .update(cx, |state, cx| state.set_mode(Mode::Tools, cx));
         }))
         .on_action(cx.listener(|this, _: &ShowResources, _, cx| {
             this.state
-                .update(cx, |s, cx| s.set_mode(Mode::Resources, cx));
+                .update(cx, |state, cx| state.set_mode(Mode::Resources, cx));
         }))
         .on_action(cx.listener(|this, _: &ShowPrompts, _, cx| {
-            this.state.update(cx, |s, cx| s.set_mode(Mode::Prompts, cx));
+            this.state
+                .update(cx, |state, cx| state.set_mode(Mode::Prompts, cx));
         }))
         .on_action(cx.listener(|this, _: &ShowHistory, _, cx| {
-            this.state.update(cx, |s, cx| s.set_mode(Mode::History, cx));
+            this.state
+                .update(cx, |state, cx| state.set_mode(Mode::History, cx));
         }))
         .on_action(cx.listener(|this, _: &ShowServer, _, cx| {
-            this.state.update(cx, |s, cx| s.set_mode(Mode::Server, cx));
+            this.state
+                .update(cx, |state, cx| state.set_mode(Mode::Server, cx));
         }))
         .on_action(cx.listener(|this, _: &ToggleDisplayNames, _, cx| {
             let on = !this.state.read(cx).preferences.display_names;
-            this.state.update(cx, |s, cx| s.set_display_names(on, cx));
+            this.state
+                .update(cx, |state, cx| state.set_display_names(on, cx));
         }))
         .on_action(cx.listener(|this, _: &ClearHistory, _, cx| {
             this.state.update(cx, AppState::request_clear_history);
@@ -87,7 +92,8 @@ fn server_actions<E: InteractiveElement>(element: E, cx: &Context<Workspace>) ->
         .on_action(cx.listener(|_, _: &ImportConfig, _, cx| import::import_config_file(cx)))
         .on_action(cx.listener(|this, action: &SelectServer, _, cx| {
             let index = action.index;
-            this.state.update(cx, |s, cx| s.select_server(index, cx));
+            this.state
+                .update(cx, |state, cx| state.select_server(index, cx));
         }))
         .on_action(cx.listener(|this, _: &EditServer, window, cx| {
             this.close_settings(window, cx);
@@ -101,16 +107,16 @@ fn server_actions<E: InteractiveElement>(element: E, cx: &Context<Workspace>) ->
             this.state.update(cx, AppState::request_delete_selected);
         }))
         .on_action(cx.listener(|this, _: &Disconnect, _, cx| {
-            this.state.update(cx, |s, cx| {
-                if let Some(ix) = s.selected_server {
-                    s.disconnect(ix, cx);
+            this.state.update(cx, |state, cx| {
+                if let Some(index) = state.selected_server {
+                    state.disconnect(index, cx);
                 }
             });
         }))
         .on_action(cx.listener(|this, _: &Reconnect, _, cx| {
-            this.state.update(cx, |s, cx| {
-                if let Some(ix) = s.selected_server {
-                    s.connect(ix, cx);
+            this.state.update(cx, |state, cx| {
+                if let Some(index) = state.selected_server {
+                    state.connect(index, cx);
                 }
             });
         }))
@@ -158,7 +164,7 @@ fn window_actions<E: InteractiveElement>(element: E, cx: &Context<Workspace>) ->
     element
         .on_action(cx.listener(|this, _: &ToggleTheme, _, cx| {
             let dark = !this.state.read(cx).preferences.dark;
-            this.state.update(cx, |s, cx| s.set_dark(dark, cx));
+            this.state.update(cx, |state, cx| state.set_dark(dark, cx));
         }))
         .on_action(cx.listener(|this, _: &OpenSettings, window, cx| this.open_settings(window, cx)))
         .on_action(cx.listener(|this, _: &CommandPalette, window, cx| {

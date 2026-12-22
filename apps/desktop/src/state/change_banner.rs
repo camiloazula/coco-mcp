@@ -27,7 +27,10 @@ impl AppState {
         name: String,
         cx: &mut Context<Self>,
     ) {
-        let Some(entry) = self.selected_server.and_then(|ix| self.servers.get_mut(ix)) else {
+        let Some(entry) = self
+            .selected_server
+            .and_then(|index| self.servers.get_mut(index))
+        else {
             return;
         };
         let Some(diff) = entry
@@ -45,16 +48,16 @@ impl AppState {
 
     /// Close the change banner of the selected server.
     pub fn dismiss_diff(&mut self, cx: &mut Context<Self>) {
-        if let Some(ix) = self.selected_server {
-            self.servers[ix].banner.is_dismissed = true;
+        if let Some(index) = self.selected_server {
+            self.servers[index].banner.is_dismissed = true;
             self.changed(cx);
         }
     }
 
     /// Show or hide the change list of the selected server.
     pub fn toggle_diff_details(&mut self, cx: &mut Context<Self>) {
-        if let Some(ix) = self.selected_server {
-            self.servers[ix].banner.is_expanded = !self.servers[ix].banner.is_expanded;
+        if let Some(index) = self.selected_server {
+            self.servers[index].banner.is_expanded = !self.servers[index].banner.is_expanded;
             self.changed(cx);
         }
     }
@@ -66,9 +69,9 @@ impl AppState {
             return None;
         }
         // A comparison with a file is shown whatever it found: it was asked for.
-        server.banner.diff.as_ref().filter(|d| {
+        server.banner.diff.as_ref().filter(|diff| {
             server.banner.baseline.is_some()
-                || matches!(d.outcome, mcp_diff::Outcome::Changed { .. })
+                || matches!(diff.outcome, mcp_diff::Outcome::Changed { .. })
         })
     }
 }

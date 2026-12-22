@@ -39,7 +39,7 @@ pub(super) fn cell(text: &str) -> String {
     text.trim()
         .lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty())
+        .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
         .replace('|', "\\|")
@@ -58,7 +58,10 @@ pub(super) fn prose(text: &str) -> String {
         } else if fenced {
             out.push(line.to_owned());
         } else if trimmed.starts_with('#') {
-            let level = trimmed.chars().take_while(|c| *c == '#').count();
+            let level = trimmed
+                .chars()
+                .take_while(|character| *character == '#')
+                .count();
             let rest = &trimmed[level..];
             out.push(format!("{}{rest}", "#".repeat((level + 3).min(6))));
         } else {

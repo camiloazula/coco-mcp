@@ -61,8 +61,8 @@ impl AppState {
     ) -> Option<T> {
         match result {
             Ok(value) => Some(value),
-            Err(e) => {
-                self.note_failure(what, e);
+            Err(error) => {
+                self.note_failure(what, error);
                 None
             }
         }
@@ -126,21 +126,21 @@ pub fn compare_and_store(
     snapshot: &Snapshot,
 ) -> (Option<mcp_diff::SnapshotDiff>, Option<String>) {
     let previous = match store.latest_snapshot(server_id) {
-        Ok(previous) => previous.map(|r| r.snapshot),
-        Err(e) => return (None, Some(e.to_string())),
+        Ok(previous) => previous.map(|record| record.snapshot),
+        Err(error) => return (None, Some(error.to_string())),
     };
     let diff = mcp_diff::diff(previous.as_ref(), snapshot);
     // Decided by content rather than by the diff, which skips a list that
     // failed on either side and so can say unchanged when the digests differ.
     let changed = previous
         .as_ref()
-        .is_none_or(|p| p.digest() != snapshot.digest());
+        .is_none_or(|previous| previous.digest() != snapshot.digest());
     let error = if changed {
         store.add_snapshot(server_id, snapshot).err()
     } else {
         None
     };
-    (Some(diff), error.map(|e| e.to_string()))
+    (Some(diff), error.map(|error| error.to_string()))
 }
 
 /// A server's recorded calls once its stored history is read: the calls
@@ -153,7 +153,7 @@ pub fn merge_history(session: Vec<CallRecord>, stored: Vec<CallRecord>) -> Vec<C
         .chain(stored)
         .filter(|call| seen.insert(call.id.clone()))
         .collect();
-    calls.sort_by(|a, b| (b.at, &b.id).cmp(&(a.at, &a.id)));
+    calls.sort_by(|left, right| (right.at, &right.id).cmp(&(left.at, &left.id)));
     calls.truncate(MAX_HISTORY);
     calls
 }
@@ -236,18 +236,20 @@ pub fn replace_server(
     token: Option<&str>,
 ) -> Result<SavedServer, String> {
     if let Some(store) = store {
-        store.update_server(&record).map_err(|e| e.to_string())?;
+        store
+            .update_server(&record)
+            .map_err(|error| error.to_string())?;
     }
     let mut lost: Vec<_> = store_token(secrets, &record, token).into_iter().collect();
     let current = keyring_id(&record.spec);
     if let Some(unused) = keyring_id(previous).filter(|old| current.as_ref() != Some(old))
-        && let Err(e) = secrets.delete(&unused)
+        && let Err(error) = secrets.delete(&unused)
     {
         let what = format!(
             "old token of `{}` was not removed from the keyring",
             record.name
         );
-        lost.push((what, e));
+        lost.push((what, error));
     }
     Ok(SavedServer { record, lost })
 }

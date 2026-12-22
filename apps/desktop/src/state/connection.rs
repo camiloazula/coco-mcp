@@ -98,23 +98,23 @@ fn file_events(
 }
 
 impl AppState {
-    /// Disconnect server `ix` when it is connected, connect it when it is off
+    /// Disconnect server `index` when it is connected, connect it when it is off
     /// or failed. A connect still on its way is left alone.
-    pub fn toggle_connection(&mut self, ix: usize, cx: &mut Context<Self>) {
-        match self.servers.get(ix).map(|s| &s.status) {
-            Some(Status::Connected) => self.disconnect(ix, cx),
-            Some(Status::Off | Status::Error(_)) => self.connect(ix, cx),
+    pub fn toggle_connection(&mut self, index: usize, cx: &mut Context<Self>) {
+        match self.servers.get(index).map(|server| &server.status) {
+            Some(Status::Connected) => self.disconnect(index, cx),
+            Some(Status::Off | Status::Error(_)) => self.connect(index, cx),
             Some(Status::Connecting) | None => {}
         }
     }
 
-    /// Connects (or reconnects) server `ix`, whose events stream into its log.
-    pub fn connect(&mut self, ix: usize, cx: &mut Context<Self>) {
+    /// Connects (or reconnects) server `index`, whose events stream into its log.
+    pub fn connect(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(bridge) = self.bridge.clone() else {
             return;
         };
-        let oauth = self.oauth_options(ix);
-        let Some(entry) = self.servers.get_mut(ix) else {
+        let oauth = self.oauth_options(index);
+        let Some(entry) = self.servers.get_mut(index) else {
             return;
         };
         entry.start_connecting();
@@ -123,7 +123,7 @@ impl AppState {
             server_id: record.id.clone(),
             generation: entry.generation,
         };
-        if let Some(gone) = self.open_session_log(ix) {
+        if let Some(gone) = self.open_session_log(index) {
             cx.emit(gone);
         }
         let sink = EventSink::new(4096);
@@ -154,7 +154,7 @@ impl AppState {
         result: Option<Result<Opened, mcp_core::Error>>,
         cx: &mut Context<Self>,
     ) {
-        let Some(ix) = self.server_index(&attempt.server_id) else {
+        let Some(index) = self.server_index(&attempt.server_id) else {
             return;
         };
         // A write that failed is reported even when this connection
@@ -168,10 +168,10 @@ impl AppState {
         };
         let is_reported = not_stored.is_some();
         if let Some(error) = not_stored {
-            let name = &self.servers[ix].record.name;
+            let name = &self.servers[index].record.name;
             self.note_failure(&format!("snapshot of `{name}` was not stored"), error);
         }
-        let entry = &mut self.servers[ix];
+        let entry = &mut self.servers[index];
         if entry.generation != attempt.generation {
             if is_reported {
                 self.changed(cx);
@@ -184,42 +184,47 @@ impl AppState {
             Some(Err(error)) => entry.connect_failed(&error),
             None => entry.connect_stopped(),
         }
-        if self.servers[ix].status == Status::Connected {
-            self.after_connect(ix, unread_roots, cx);
+        if self.servers[index].status == Status::Connected {
+            self.after_connect(index, unread_roots, cx);
         }
         self.changed(cx);
     }
 
-    /// Does what waited for server `ix` to be in session.
+    /// Does what waited for server `index` to be in session.
     ///
     /// `unread_roots` says why its stored roots could not be read, when they
     /// could not.
-    fn after_connect(&mut self, ix: usize, unread_roots: Option<String>, cx: &mut Context<Self>) {
+    fn after_connect(
+        &mut self,
+        index: usize,
+        unread_roots: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         // Connected, the form that saved the server has done its
         // job; failed, it stays with the failure under its fields.
-        if self.form.awaits == Some(ix) {
+        if self.form.awaits == Some(index) {
             self.form.awaits = None;
-            if self.form.screen == Screen::AddServer && self.form.editing == Some(ix) {
+            if self.form.screen == Screen::AddServer && self.form.editing == Some(index) {
                 self.form.editing = None;
                 self.form.screen = Screen::Detail;
             }
         }
-        if self.selected_server == Some(ix) {
+        if self.selected_server == Some(index) {
             self.show_snapshots(cx);
         }
         if let Some(error) = unread_roots {
-            let name = &self.servers[ix].record.name;
+            let name = &self.servers[index].record.name;
             self.note_failure(&format!("roots of `{name}` could not be read"), error);
         }
         // A new session starts at the server's own level.
-        if let Some(level) = self.servers[ix].log_level.clone() {
-            self.send_log_level(ix, level, cx);
+        if let Some(level) = self.servers[index].log_level.clone() {
+            self.send_log_level(index, level, cx);
         }
     }
 
-    /// Close the session of server `ix`.
-    pub fn disconnect(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if let Some(entry) = self.servers.get_mut(ix) {
+    /// Close the session of server `index`.
+    pub fn disconnect(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(entry) = self.servers.get_mut(index) {
             entry.generation += 1;
             if let Some(session) = entry.session.take() {
                 session.close();
@@ -229,12 +234,12 @@ impl AppState {
         }
     }
 
-    /// Log in again to server `ix`, whose OAuth credentials it refused: the
+    /// Log in again to server `index`, whose OAuth credentials it refused: the
     /// stored ones are dropped and the browser flow runs again, starting
     /// from the challenge the server sent. A server without OAuth has
     /// nothing to log in to; its credentials are set in its settings.
-    pub fn authorize(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let Some(entry) = self.servers.get(ix) else {
+    pub fn authorize(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(entry) = self.servers.get(index) else {
             return;
         };
         let ServerSpec::Http {
@@ -253,19 +258,19 @@ impl AppState {
                 let _ = mcp_auth::forget(&*secrets, &key);
             },
             move |state, _, cx| {
-                if let Some(ix) = state.server_index(&id) {
-                    state.connect(ix, cx);
+                if let Some(index) = state.server_index(&id) {
+                    state.connect(index, cx);
                 }
             },
             cx,
         );
     }
 
-    /// The OAuth options a connect of server `ix` authorizes with. The
+    /// The OAuth options a connect of server `index` authorizes with. The
     /// server named where its authorization metadata is when it turned the
     /// last attempt away, so the flow starts from that challenge rather than
     /// from guessed well-known locations.
-    pub(crate) fn oauth_options(&self, ix: usize) -> mcp_auth::OAuthOptions {
+    pub(crate) fn oauth_options(&self, index: usize) -> mcp_auth::OAuthOptions {
         let open = self
             .connecting
             .oauth_open
@@ -273,24 +278,27 @@ impl AppState {
             .unwrap_or_else(mcp_auth::browser_opener);
         let defaults = mcp_auth::OAuthOptions::default();
         mcp_auth::OAuthOptions {
-            challenge: self.servers.get(ix).and_then(|s| s.auth_challenge.clone()),
+            challenge: self
+                .servers
+                .get(index)
+                .and_then(|server| server.auth_challenge.clone()),
             open,
             timeout: self.connecting.oauth_timeout.unwrap_or(defaults.timeout),
             ..defaults
         }
     }
 
-    /// Mark where server `ix`'s new session starts in its log. When the
+    /// Mark where server `index`'s new session starts in its log. When the
     /// separator pushed old rows out, says which, for the views to let go of
     /// what they kept for them.
-    pub(super) fn open_session_log(&mut self, ix: usize) -> Option<Gone> {
-        let entry = self.servers.get_mut(ix)?;
+    pub(super) fn open_session_log(&mut self, index: usize) -> Option<Gone> {
+        let entry = self.servers.get_mut(index)?;
         if entry.log.start_session(time::OffsetDateTime::now_utc()) == 0 {
             return None;
         }
         let before = entry.log.first_id();
         let server_id = entry.record.id.clone();
-        self.log_rows_left(ix, before);
+        self.log_rows_left(index, before);
         Some(Gone::LogRows { server_id, before })
     }
 
@@ -330,10 +338,10 @@ impl AppState {
         batch: Vec<Incoming>,
     ) -> Applied {
         let mut applied = Applied::default();
-        let Some(pos) = self.server_index(id) else {
+        let Some(position) = self.server_index(id) else {
             return applied;
         };
-        if self.servers[pos].generation != generation {
+        if self.servers[position].generation != generation {
             return applied;
         }
         for event in batch {
@@ -344,7 +352,9 @@ impl AppState {
             }
             if let Some(uri) = event.resource_updated {
                 let at = time_label(time::OffsetDateTime::now_utc());
-                self.servers[pos].subscriptions.updated(uri.clone(), at);
+                self.servers[position]
+                    .subscriptions
+                    .updated(uri.clone(), at);
                 if !applied.updated.contains(&uri) {
                     applied.updated.push(uri);
                 }
@@ -359,11 +369,12 @@ impl AppState {
             // for an answer it no longer waits for.
             if let Some(withdrawn) = event.withdrawn {
                 let before = self.pending.len();
-                self.pending
-                    .retain(|p| !(p.server_id == id && p.request.id == withdrawn));
+                self.pending.retain(|request| {
+                    !(request.server_id == id && request.request.id == withdrawn)
+                });
                 applied.changed |= self.pending.len() != before;
             }
-            let entry = &mut self.servers[pos];
+            let entry = &mut self.servers[position];
             if let Some((state, detail)) = event.change {
                 match state {
                     // The end of a session that was up. mcp-core says whether
@@ -389,7 +400,7 @@ impl AppState {
                 applied.changed = true;
             }
             if let Some(row) = event.row {
-                if let Some(before) = self.append_log(pos, row) {
+                if let Some(before) = self.append_log(position, row) {
                     applied.rows_left_before = Some(before);
                 }
                 applied.changed = true;
@@ -397,7 +408,7 @@ impl AppState {
             if let Some(request) = event.request {
                 self.pending.push(PendingRequest {
                     server_id: id.to_owned(),
-                    server_name: self.servers[pos].record.name.clone(),
+                    server_name: self.servers[position].record.name.clone(),
                     request,
                 });
                 applied.changed = true;
@@ -432,22 +443,24 @@ impl AppState {
         cx.spawn(async move |this, cx| {
             let result = run.await;
             let _ = this.update(cx, |state, cx| {
-                let Some(pos) = state.server_index(&id) else {
+                let Some(position) = state.server_index(&id) else {
                     return;
                 };
-                if state.servers[pos].generation != generation {
+                if state.servers[position].generation != generation {
                     return;
                 }
                 let failure = match result {
                     Some(Ok((fresh, kinds))) => {
-                        state.servers[pos].apply_relisted(fresh, &kinds);
+                        state.servers[position].apply_relisted(fresh, &kinds);
                         None
                     }
-                    Some(Err(e)) => Some(explain(&e, Some(&state.servers[pos].record.spec))),
+                    Some(Err(error)) => {
+                        Some(explain(&error, Some(&state.servers[position].record.spec)))
+                    }
                     None => Some("relist task failed".to_owned()),
                 };
-                if let Some(e) = failure {
-                    let text = format!("the changed list could not be read again: {e}");
+                if let Some(error) = failure {
+                    let text = format!("the changed list could not be read again: {error}");
                     let row = LogRow::new(
                         time::OffsetDateTime::now_utc(),
                         Dir::Note,
@@ -455,7 +468,7 @@ impl AppState {
                         Value::String(text),
                         true,
                     );
-                    if let Some(before) = state.append_log(pos, row) {
+                    if let Some(before) = state.append_log(position, row) {
                         cx.emit(Gone::LogRows {
                             server_id: id.clone(),
                             before,

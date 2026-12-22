@@ -113,20 +113,20 @@ impl ServerEntry {
         }
     }
 
-    /// The last connect failed with `e`. `unauthorized` says whether this
+    /// The last connect failed with `error`. `unauthorized` says whether this
     /// one wants credentials (the server turned it away, or the sign-in did
     /// not complete), so a later failure of another kind is not taken for a
     /// refusal; the challenge of the last refusal is kept either way for the
     /// next authorization.
-    pub fn connect_failed(&mut self, e: &mcp_core::Error) {
+    pub fn connect_failed(&mut self, error: &mcp_core::Error) {
         self.unauthorized = matches!(
-            e,
+            error,
             mcp_core::Error::AuthRequired { .. } | mcp_core::Error::Credentials(_)
         );
-        if let mcp_core::Error::AuthRequired { challenge } = e {
+        if let mcp_core::Error::AuthRequired { challenge } = error {
             self.auth_challenge.clone_from(challenge);
         }
-        self.status = Status::Error(explain(e, Some(&self.record.spec)));
+        self.status = Status::Error(explain(error, Some(&self.record.spec)));
     }
 
     /// The connect stopped before it had a result (its task failed). That
@@ -167,8 +167,8 @@ impl ServerEntry {
         let snapshot = self.snapshot();
         Features::of(
             &self.status,
-            snapshot.map(|s| mcp_core::Era::of(&s.protocol_version)),
-            snapshot.map_or(&none, |s| &s.capabilities),
+            snapshot.map(|snapshot| mcp_core::Era::of(&snapshot.protocol_version)),
+            snapshot.map_or(&none, |snapshot| &snapshot.capabilities),
         )
     }
 
@@ -220,18 +220,23 @@ impl ServerEntry {
             match kind {
                 ListKind::Tools => {
                     let tools = std::mem::take(&mut fresh.tools);
-                    marks.extend(altered(&current.tools, &tools, |t| &t.name).map(|n| (mode, n)));
+                    marks.extend(
+                        altered(&current.tools, &tools, |tool| &tool.name).map(|n| (mode, n)),
+                    );
                     current.tools = tools;
                 }
                 ListKind::Resources => {
                     let resources = std::mem::take(&mut fresh.resources);
                     let templates = std::mem::take(&mut fresh.resource_templates);
                     marks.extend(
-                        altered(&current.resources, &resources, |r| &r.uri).map(|n| (mode, n)),
+                        altered(&current.resources, &resources, |resource| &resource.uri)
+                            .map(|n| (mode, n)),
                     );
                     marks.extend(
-                        altered(&current.resource_templates, &templates, |t| &t.uri_template)
-                            .map(|n| (mode, n)),
+                        altered(&current.resource_templates, &templates, |template| {
+                            &template.uri_template
+                        })
+                        .map(|n| (mode, n)),
                     );
                     current.resources = resources;
                     current.resource_templates = templates;
@@ -239,7 +244,8 @@ impl ServerEntry {
                 ListKind::Prompts => {
                     let prompts = std::mem::take(&mut fresh.prompts);
                     marks.extend(
-                        altered(&current.prompts, &prompts, |p| &p.name).map(|n| (mode, n)),
+                        altered(&current.prompts, &prompts, |prompt| &prompt.name)
+                            .map(|n| (mode, n)),
                     );
                     current.prompts = prompts;
                 }
@@ -247,12 +253,12 @@ impl ServerEntry {
             let methods = mode.list_methods();
             current
                 .list_failures
-                .retain(|f| !methods.contains(&f.method.as_str()));
+                .retain(|failure| !methods.contains(&failure.method.as_str()));
             current.list_failures.extend(
                 fresh
                     .list_failures
                     .iter()
-                    .filter(|f| methods.contains(&f.method.as_str()))
+                    .filter(|failure| methods.contains(&failure.method.as_str()))
                     .cloned(),
             );
         }

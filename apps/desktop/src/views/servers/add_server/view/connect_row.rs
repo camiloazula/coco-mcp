@@ -76,8 +76,9 @@ fn authorize_button(as_saved: bool, cx: &Context<AddServerForm>) -> AnyElement {
         .aria_label("Authorize");
     let button = if as_saved {
         button.on_click(cx.listener(|this, _, _, cx| {
-            if let Some(ix) = this.edited(cx) {
-                this.state.update(cx, |state, cx| state.authorize(ix, cx));
+            if let Some(index) = this.edited(cx) {
+                this.state
+                    .update(cx, |state, cx| state.authorize(index, cx));
             }
         }))
     } else {

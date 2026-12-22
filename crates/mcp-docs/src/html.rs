@@ -93,7 +93,7 @@ pub(crate) fn page(snapshot: &Snapshot, sections: Sections, spec: bool) -> Strin
         env!("CARGO_PKG_VERSION")
     );
     let heading = match version {
-        Some(v) => format!("{name} {v}"),
+        Some(version) => format!("{name} {version}"),
         None => name.to_owned(),
     };
     let _ = writeln!(out, "<title>{} · MCP docs</title>", escape(&heading));
@@ -137,8 +137,12 @@ fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
         "<a href=\"#top\" class=\"brand-name\">{}</a>",
         escape(name)
     );
-    if let Some(v) = snapshot.server_version() {
-        let _ = write!(out, "<span class=\"brand-version\">{}</span>", escape(v));
+    if let Some(version) = snapshot.server_version() {
+        let _ = write!(
+            out,
+            "<span class=\"brand-version\">{}</span>",
+            escape(version)
+        );
     }
     let _ = writeln!(
         out,
@@ -159,7 +163,7 @@ fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
          <nav aria-label=\"Contents\">\n<a class=\"nav-top\" href=\"#overview\">Overview</a>\n",
         icons::chevron()
     );
-    for part in parts.iter().filter(|p| !p.entries.is_empty()) {
+    for part in parts.iter().filter(|part| !part.entries.is_empty()) {
         // Templates sit under Resources, as the part of them with a URI to
         // fill.
         let (sub, title) = if part.kind == ItemKind::Template {
@@ -179,7 +183,7 @@ fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
             let tip = entry
                 .tip
                 .as_deref()
-                .map(|t| format!(" title=\"{}\"", escape(t)))
+                .map(|title| format!(" title=\"{}\"", escape(title)))
                 .unwrap_or_default();
             let _ = write!(
                 out,
@@ -208,14 +212,14 @@ fn header(
     let info = &snapshot.server_info;
     out.push_str("<header class=\"head\">\n");
     let _ = write!(out, "<h1>{}", escape(name));
-    if let Some(v) = snapshot.server_version() {
-        let _ = write!(out, " <span class=\"version\">{}</span>", escape(v));
+    if let Some(version) = snapshot.server_version() {
+        let _ = write!(out, " <span class=\"version\">{}</span>", escape(version));
     }
     out.push_str("</h1>\n");
     if let Some(title) = info
         .get("title")
         .and_then(Value::as_str)
-        .filter(|t| !t.trim().is_empty() && *t != name)
+        .filter(|title| !title.trim().is_empty() && *title != name)
     {
         let _ = writeln!(out, "<p class=\"subtitle\">{}</p>", escape(title));
     }
@@ -233,7 +237,7 @@ fn header(
     if let Some(site) = info
         .get("websiteUrl")
         .and_then(Value::as_str)
-        .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+        .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
     {
         let shown = site
             .trim_start_matches("https://")
@@ -278,7 +282,7 @@ fn section(out: &mut String, snapshot: &Snapshot, part: &Part) {
     let failure = snapshot
         .list_failures
         .iter()
-        .find(|f| f.method == part.method);
+        .find(|failure| failure.method == part.method);
     if part.entries.is_empty() && failure.is_none() {
         return;
     }

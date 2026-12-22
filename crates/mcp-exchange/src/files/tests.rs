@@ -54,7 +54,7 @@ fn history_is_written_oldest_first() {
     let text = history_jsonl(&[call("new", 100), call("old", 1)]);
     let ids: Vec<String> = text
         .lines()
-        .map(|l| serde_json::from_str::<Value>(l).unwrap()["id"].to_string())
+        .map(|line| serde_json::from_str::<Value>(line).unwrap()["id"].to_string())
         .collect();
     assert_eq!(ids, vec!["\"old\"", "\"new\""]);
 }
@@ -78,7 +78,7 @@ fn a_summary_cannot_break_the_table() {
     let diff = mcp_diff::diff(Some(&before), &snapshot);
     let text = diff_markdown("weather", &diff);
     assert!(text.starts_with("# weather: changes since the last snapshot"));
-    for row in text.lines().filter(|l| l.starts_with("| ")) {
+    for row in text.lines().filter(|line| line.starts_with("| ")) {
         assert_eq!(row.matches(" | ").count(), 3, "{row}");
     }
 }

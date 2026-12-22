@@ -98,7 +98,11 @@ impl Anchors {
         if let Some(id) = PAGE_IDS.iter().find(|id| **id == fragment) {
             return Some(id);
         }
-        if let Some(slug) = slugs.iter().flat_map(|l| l.iter()).find(|s| *s == fragment) {
+        if let Some(slug) = slugs
+            .iter()
+            .flat_map(|taken| taken.iter())
+            .find(|slug| *slug == fragment)
+        {
             return Some(slug);
         }
         self.by_path.get(fragment).map(String::as_str)

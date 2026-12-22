@@ -122,7 +122,11 @@ impl Builder<'_> {
         ref_stack: &mut Vec<String>,
     ) -> FormModel {
         let types = declared_types(obj);
-        let non_null: Vec<&str> = types.iter().copied().filter(|t| *t != "null").collect();
+        let non_null: Vec<&str> = types
+            .iter()
+            .copied()
+            .filter(|name| *name != "null")
+            .collect();
         let is_nullable = types.len() != non_null.len();
         let only = match non_null.as_slice() {
             [] => infer_type(obj),
@@ -177,7 +181,7 @@ impl Builder<'_> {
         let required: Vec<&str> = obj
             .get("required")
             .and_then(Value::as_array)
-            .map(|r| r.iter().filter_map(Value::as_str).collect())
+            .map(|required| required.iter().filter_map(Value::as_str).collect())
             .unwrap_or_default();
         match obj.get("properties") {
             Some(Value::Object(props)) => FormModel::Object {
@@ -212,19 +216,25 @@ impl Builder<'_> {
         nullable: bool,
         ref_stack: &mut Vec<String>,
     ) -> FormModel {
-        let models: Vec<FormModel> = alts.iter().map(|a| self.build(a, ref_stack)).collect();
+        let models: Vec<FormModel> = alts
+            .iter()
+            .map(|alternative| self.build(alternative, ref_stack))
+            .collect();
         // A union of consts is an enum.
-        if models.iter().all(|m| matches!(m, FormModel::Enum { .. })) {
+        if models
+            .iter()
+            .all(|model| matches!(model, FormModel::Enum { .. }))
+        {
             let options = models
                 .into_iter()
-                .flat_map(|m| match m {
+                .flat_map(|model| match model {
                     FormModel::Enum { options, meta } => options
                         .into_iter()
-                        .map(move |mut o| {
+                        .map(move |mut option| {
                             if let Some(title) = &meta.title {
-                                o.label.clone_from(title);
+                                option.label.clone_from(title);
                             }
-                            o
+                            option
                         })
                         .collect::<Vec<_>>(),
                     _ => Vec::new(),
@@ -239,7 +249,7 @@ impl Builder<'_> {
         // Two alternatives that read the same are told apart by their place.
         let repeated: Vec<bool> = labels
             .iter()
-            .map(|l| labels.iter().filter(|other| *other == l).count() > 1)
+            .map(|label| labels.iter().filter(|other| *other == label).count() > 1)
             .collect();
         FormModel::OneOf {
             meta: meta_of(obj, nullable),
@@ -280,24 +290,24 @@ impl Builder<'_> {
         };
         for part in parts {
             let resolved = match part.get("$ref").and_then(Value::as_str) {
-                Some(r) => self.resolve_ref(r),
+                Some(reference) => self.resolve_ref(reference),
                 None => Some(part),
             };
-            let Some(Value::Object(p)) = resolved else {
+            let Some(Value::Object(properties)) = resolved else {
                 return unknown(meta_of(obj, false), raw);
             };
-            let is_object = p.get("type").and_then(Value::as_str) == Some("object")
-                || p.contains_key("properties");
+            let is_object = properties.get("type").and_then(Value::as_str) == Some("object")
+                || properties.contains_key("properties");
             if !is_object {
                 return unknown(meta_of(obj, false), raw);
             }
-            if let Some(Value::Object(props)) = p.get("properties") {
-                for (k, v) in props {
-                    merged.insert(k.clone(), v.clone());
+            if let Some(Value::Object(props)) = properties.get("properties") {
+                for (name, value) in props {
+                    merged.insert(name.clone(), value.clone());
                 }
             }
-            if let Some(Value::Array(req)) = p.get("required") {
-                required.extend(req.iter().cloned());
+            if let Some(Value::Array(names)) = properties.get("required") {
+                required.extend(names.iter().cloned());
             }
         }
         let mut synthetic = obj.clone();
@@ -362,8 +372,8 @@ fn is_null_schema(schema: &Value) -> bool {
 
 fn declared_types(obj: &Map<String, Value>) -> Vec<&str> {
     match obj.get("type") {
-        Some(Value::String(t)) => vec![t.as_str()],
-        Some(Value::Array(ts)) => ts.iter().filter_map(Value::as_str).collect(),
+        Some(Value::String(name)) => vec![name.as_str()],
+        Some(Value::Array(names)) => names.iter().filter_map(Value::as_str).collect(),
         _ => Vec::new(),
     }
 }
@@ -375,12 +385,12 @@ fn infer_type(obj: &Map<String, Value>) -> Option<&'static str> {
         Some("array")
     } else if ["minLength", "maxLength", "pattern", "format"]
         .iter()
-        .any(|k| obj.contains_key(*k))
+        .any(|key| obj.contains_key(*key))
     {
         Some("string")
     } else if ["minimum", "maximum", "multipleOf"]
         .iter()
-        .any(|k| obj.contains_key(*k))
+        .any(|key| obj.contains_key(*key))
     {
         Some("number")
     } else {
@@ -408,15 +418,15 @@ fn meta_of(obj: &Map<String, Value>, nullable: bool) -> Meta {
 
 /// Keywords next to a `$ref` (or wrapping a combinator) win over the target's.
 fn overlay_meta(meta: &mut Meta, obj: &Map<String, Value>) {
-    if let Some(t) = str_of(obj, "title") {
-        meta.title = Some(t);
+    if let Some(title) = str_of(obj, "title") {
+        meta.title = Some(title);
     }
-    if let Some(d) = str_of(obj, "description") {
-        meta.description = Some(d);
+    if let Some(description) = str_of(obj, "description") {
+        meta.description = Some(description);
     }
-    if let Some(d) = obj.get("default") {
-        meta.default = Some(d.clone());
-        if d.is_null() {
+    if let Some(default) = obj.get("default") {
+        meta.default = Some(default.clone());
+        if default.is_null() {
             meta.nullable = true;
         }
     }
@@ -456,7 +466,7 @@ fn variant_label(model: &FormModel) -> String {
         return title.clone();
     }
     if let FormModel::Object { fields, .. } = model
-        && let Some(tag) = fields.iter().find_map(|f| match &f.model {
+        && let Some(tag) = fields.iter().find_map(|field| match &field.model {
             FormModel::Enum { options, .. } if options.len() == 1 => Some(options[0].label.clone()),
             _ => None,
         })
@@ -466,9 +476,9 @@ fn variant_label(model: &FormModel) -> String {
     model.kind_label().to_owned()
 }
 
-fn label_of(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
+fn label_of(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
         other => other.to_string(),
     }
 }

@@ -230,7 +230,7 @@ mod tests {
         let result = json!({"jsonrpc": "2.0", "id": 4, "result": {"ok": true}});
         assert!(matches!(
             event(Direction::Inbound, result, Some("tools/call")),
-            Some(EventKind::Response { method: Some(m), elapsed: Some(_), .. }) if m == "tools/call"
+            Some(EventKind::Response { method: Some(method), elapsed: Some(_), .. }) if method == "tools/call"
         ));
         let error = json!({"jsonrpc": "2.0", "id": 4,
             "error": {"code": -32602, "message": "bad", "data": {"x": 1}}});

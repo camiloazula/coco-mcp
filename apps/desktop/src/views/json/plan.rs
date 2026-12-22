@@ -54,10 +54,10 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    /// The steps from the root to the node of line `ix`.
-    pub(super) fn path(&self, ix: usize) -> Vec<Segment> {
+    /// The steps from the root to the node of line `index`.
+    pub(super) fn path(&self, index: usize) -> Vec<Segment> {
         let mut path = Vec::new();
-        let mut at = ix;
+        let mut at = index;
         loop {
             let line = &self.lines[at];
             if let Some(segment) = &line.segment {
@@ -73,7 +73,7 @@ impl Plan {
         path
     }
 
-    /// The fold key of the node of line `ix`.
+    /// The fold key of the node of line `index`.
     pub(super) fn key_of(&self, path: &[Segment]) -> String {
         path.iter()
             .fold(self.key.clone(), |key, segment| child_key(&key, segment))
@@ -132,7 +132,7 @@ impl Planner<'_> {
         reason = "a tree of 2^32 lines does not fit in memory"
     )]
     fn push(&mut self, value: &Value, key: &str, place: Place) {
-        let ix = self.lines.len() as u32;
+        let index = self.lines.len() as u32;
         let Place {
             parent,
             segment,
@@ -140,7 +140,7 @@ impl Planner<'_> {
             last,
         } = place;
         // The root is its own parent, which ends a walk up.
-        let parent = if segment.is_none() { ix } else { parent };
+        let parent = if segment.is_none() { index } else { parent };
         let folded = self.collapsed.contains(key);
         let kind = if is_container(value) {
             Kind::Open { folded }
@@ -157,10 +157,10 @@ impl Planner<'_> {
         if kind != (Kind::Open { folded: false }) {
             return;
         }
-        self.push_children(value, key, ix, indent + 1);
+        self.push_children(value, key, index, indent + 1);
         self.lines.push(Line {
             indent,
-            parent: ix,
+            parent: index,
             segment: None,
             kind: Kind::Close,
             last,

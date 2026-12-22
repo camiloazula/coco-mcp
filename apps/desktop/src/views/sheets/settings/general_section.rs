@@ -16,8 +16,8 @@ fn choices(options: Vec<AnyElement>) -> AnyElement {
 /// Theme, list names and update checks.
 pub(super) fn general_section(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let (dark, names) = {
-        let s = sheet.state.read(cx);
-        (s.preferences.dark, s.preferences.display_names)
+        let state = sheet.state.read(cx);
+        (state.preferences.dark, state.preferences.display_names)
     };
     let (checks, env_off) = update::checks(cx);
     let theme = vec![
@@ -48,7 +48,7 @@ pub(super) fn general_section(sheet: &Settings, cx: &mut Context<Settings>) -> A
             cx,
             |this, _, cx| {
                 this.state
-                    .update(cx, |s, cx| s.set_display_names(false, cx));
+                    .update(cx, |state, cx| state.set_display_names(false, cx));
             },
         ),
         choice(
@@ -56,7 +56,10 @@ pub(super) fn general_section(sheet: &Settings, cx: &mut Context<Settings>) -> A
             "Display names",
             Standing::chosen_if(names),
             cx,
-            |this, _, cx| this.state.update(cx, |s, cx| s.set_display_names(true, cx)),
+            |this, _, cx| {
+                this.state
+                    .update(cx, |state, cx| state.set_display_names(true, cx));
+            },
         ),
     ];
     let updates = switch(

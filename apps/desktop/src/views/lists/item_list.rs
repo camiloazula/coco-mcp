@@ -24,13 +24,13 @@ use item_row::{Row, item_row};
 
 /// Draws the list column.
 pub(crate) fn render(
-    ws: &Workspace,
+    workspace: &Workspace,
     filter: &Entity<InputState>,
     focus: &FocusHandle,
     _window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let state = ws.state.read(cx);
+    let state = workspace.state.read(cx);
     // Above the rows rather than among them: every row is sized from the first.
     let notice = list_notice(&state.list_failures(state.listing.mode), cx);
     let body = if state.history_reading() {
@@ -38,15 +38,15 @@ pub(crate) fn render(
     } else if state.items().is_empty() {
         note_row(cx, "list-empty", empty_text(state))
     } else {
-        rows(ws, cx)
+        rows(workspace, cx)
     };
     on_keys(v_flex().id("item-list").key_context(ITEM_LIST), cx)
         .track_focus(focus)
         .h_full()
         .w_full()
-        .child(filter_row(ws, filter, cx))
+        .child(filter_row(workspace, filter, cx))
         .children(notice)
-        .children(stale_note(ws, cx))
+        .children(stale_note(workspace, cx))
         .child(body)
         .into_any_element()
 }
@@ -81,8 +81,8 @@ fn on_keys(list: Stateful<Div>, cx: &Context<Workspace>) -> Stateful<Div> {
 /// Without a session the rows are shown, not opened. The note goes with the
 /// settings pane, whose Connect it names; while connecting, the rows are
 /// only waited on.
-fn stale_note(ws: &Workspace, cx: &App) -> Option<impl IntoElement> {
-    let state = ws.state.read(cx);
+fn stale_note(workspace: &Workspace, cx: &App) -> Option<impl IntoElement> {
+    let state = workspace.state.read(cx);
     // The Server view's Settings row is the app's own, not something a
     // connection declared.
     let is_declared = state
@@ -100,10 +100,10 @@ fn stale_note(ws: &Workspace, cx: &App) -> Option<impl IntoElement> {
 }
 
 /// Draws the rows in view of the shown list.
-fn rows(ws: &Workspace, cx: &Context<Workspace>) -> AnyElement {
+fn rows(workspace: &Workspace, cx: &Context<Workspace>) -> AnyElement {
     uniform_list(
         "item-rows",
-        ws.state.read(cx).items().len(),
+        workspace.state.read(cx).items().len(),
         cx.processor(|this, range: Range<usize>, _window, cx| {
             let state = this.state.read(cx);
             let items = state.items();
@@ -117,11 +117,11 @@ fn rows(ws: &Workspace, cx: &Context<Workspace>) -> AnyElement {
                 "Connect the server to open it"
             };
             range
-                .filter_map(|ix| {
-                    let item = items.get(ix)?;
+                .filter_map(|index| {
+                    let item = items.get(index)?;
                     let settings = server_view && item.name == SETTINGS_SECTION;
                     let row = Row {
-                        ix,
+                        index,
                         item,
                         selected,
                         opens,
@@ -133,7 +133,7 @@ fn rows(ws: &Workspace, cx: &Context<Workspace>) -> AnyElement {
                 .collect::<Vec<_>>()
         }),
     )
-    .track_scroll(&ws.scrolls.items)
+    .track_scroll(&workspace.scrolls.items)
     .w_full()
     .flex_1()
     .min_h_0()
@@ -173,8 +173,11 @@ fn note_row(cx: &App, id: &'static str, text: impl Into<gpui_kit::SharedString>)
 
 /// Scroll the selected row into view when a key or a selection by name moved
 /// it off screen; a row already in view stays where it is.
-pub(crate) fn reveal_selection(ws: &Workspace, cx: &App) {
-    if let Some(ix) = ws.state.read(cx).listing.selected {
-        ws.scrolls.items.scroll_to_item(ix, ScrollStrategy::Nearest);
+pub(crate) fn reveal_selection(workspace: &Workspace, cx: &App) {
+    if let Some(index) = workspace.state.read(cx).listing.selected {
+        workspace
+            .scrolls
+            .items
+            .scroll_to_item(index, ScrollStrategy::Nearest);
     }
 }

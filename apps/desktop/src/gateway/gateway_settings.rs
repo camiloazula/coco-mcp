@@ -53,7 +53,7 @@ impl Default for GatewaySettings {
 impl GatewaySettings {
     /// Read the settings, taking the default for what is missing or unreadable.
     pub fn load(store: &Store) -> Result<Self, String> {
-        let read = |e: mcp_store::Error| e.to_string();
+        let read = |error: mcp_store::Error| error.to_string();
         Ok(Self {
             on: store
                 .get_setting(ON_SETTING)
@@ -62,7 +62,7 @@ impl GatewaySettings {
             port: store
                 .get_setting(PORT_SETTING)
                 .map_err(read)?
-                .filter(|p| *p >= MIN_PORT)
+                .filter(|port| *port >= MIN_PORT)
                 .unwrap_or(DEFAULT_PORT),
             servers: store
                 .get_setting(SERVERS_SETTING)
@@ -73,7 +73,7 @@ impl GatewaySettings {
 
     /// Write the settings.
     pub(super) fn save(&self, store: &Store) -> Result<(), String> {
-        let wrote = |e: mcp_store::Error| e.to_string();
+        let wrote = |error: mcp_store::Error| error.to_string();
         store.set_setting(ON_SETTING, &self.on).map_err(wrote)?;
         store.set_setting(PORT_SETTING, &self.port).map_err(wrote)?;
         store
@@ -91,15 +91,15 @@ impl GatewaySettings {
         for server in servers {
             let chosen = self.servers.get(&server.id);
             let wanted = chosen
-                .map(|c| c.namespace.clone())
+                .map(|included| included.namespace.clone())
                 .filter(|n| valid_namespace(n))
                 .unwrap_or_else(|| default_namespace(&server.name));
-            let namespace = unique_namespace(&wanted, |n| taken.iter().any(|t| t == n));
+            let namespace = unique_namespace(&wanted, |n| taken.iter().any(|other| other == n));
             taken.push(namespace.clone());
             plan.push((
                 server.id.clone(),
                 Included {
-                    on: chosen.is_none_or(|c| c.on),
+                    on: chosen.is_none_or(|included| included.on),
                     namespace,
                 },
             ));
@@ -179,9 +179,13 @@ impl AppState {
         namespace: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        let records: Vec<ServerRecord> = self.servers.iter().map(|s| s.record.clone()).collect();
+        let records: Vec<ServerRecord> = self
+            .servers
+            .iter()
+            .map(|server| server.record.clone())
+            .collect();
         let plan = self.gateway.settings.plan(&records);
-        let Some((_, current)) = plan.iter().find(|(sid, _)| sid == id) else {
+        let Some((_, current)) = plan.iter().find(|(server_id, _)| server_id == id) else {
             return Err("no such server".into());
         };
         let mut next = current.clone();
@@ -194,7 +198,7 @@ impl AppState {
             }
             if plan
                 .iter()
-                .any(|(sid, p)| sid != id && p.namespace == namespace)
+                .any(|(server_id, included)| server_id != id && included.namespace == namespace)
             {
                 return Err("another server has this path".into());
             }

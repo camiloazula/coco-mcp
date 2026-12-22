@@ -199,10 +199,10 @@ pub fn check(asked: Asked, cx: &mut App) {
         return;
     };
     let run = update.bridge.run(async move {
-        let client = coco_update::client(VERSION).map_err(|e| e.to_string())?;
+        let client = coco_update::client(VERSION).map_err(|error| error.to_string())?;
         coco_update::check(&client, coco_update::RELEASES_API, &path)
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|error| error.to_string())
     });
     with(cx, |update| update.checking = Checking::For(asked));
     if by_hand {
@@ -269,7 +269,7 @@ pub fn dismiss(cx: &mut App) {
 pub fn skip(cx: &mut App) {
     let Some(version) = cx
         .try_global::<Update>()
-        .and_then(|u| u.state.latest.as_ref())
+        .and_then(|update| update.state.latest.as_ref())
         .map(|latest| latest.version.clone())
     else {
         return;
@@ -282,7 +282,7 @@ pub fn skip(cx: &mut App) {
 /// (which the window cannot change). Without a model, off by the environment.
 pub fn checks(cx: &App) -> (bool, bool) {
     cx.try_global::<Update>()
-        .map_or((false, true), |u| (u.on(), u.env_off))
+        .map_or((false, true), |update| (update.on(), update.env_off))
 }
 
 /// Turn checks on or off from the window, for the command line too.
@@ -311,7 +311,7 @@ pub fn toggle_checks(cx: &mut App) {
     if !on
         && cx
             .try_global::<Update>()
-            .is_some_and(|u| u.state.due(coco_update::now()))
+            .is_some_and(|update| update.state.due(coco_update::now()))
     {
         check(Asked::WhenDue, cx);
     }
@@ -329,8 +329,8 @@ fn change(edit: impl Fn(&mut State) + Send + 'static, cx: &mut App) {
     };
     let write = bridge.run_blocking(move || State::update(&path, edit));
     cx.spawn(async move |_| {
-        if let Some(Err(e)) = write.await {
-            tracing::warn!("cannot write the update state: {e}");
+        if let Some(Err(error)) = write.await {
+            tracing::warn!("cannot write the update state: {error}");
         }
     })
     .detach();
@@ -351,7 +351,7 @@ fn with(cx: &mut App, change: impl FnOnce(&mut Update)) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use coco_update::{Manager, Release, Scope};
+    use coco_update::{PackageManager, Release, Scope};
 
     const PUBLISHED: i64 = 1_760_097_600;
     const HOUR: i64 = 60 * 60;
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn a_check_by_hand_says_when_the_package_has_not_caught_up() {
-        let npm = Channel::Js(Manager::Npm, Scope::Global);
+        let npm = Channel::Js(PackageManager::Npm, Scope::Global);
         let report = found(npm, Said::Nothing).report(PUBLISHED + HOUR);
         assert!(report.contains("within two hours"), "{report}");
         let report = found(Channel::Archive, Said::Nothing).report(PUBLISHED + HOUR);

@@ -100,7 +100,7 @@ pub(super) async fn prompt(
 
 /// Reads the value of `--args`.
 fn parse_arguments(text: &str) -> Result<Value, String> {
-    let value: Value = serde_json::from_str(text).map_err(|e| format!("--args: {e}"))?;
+    let value: Value = serde_json::from_str(text).map_err(|error| format!("--args: {error}"))?;
     if !value.is_object() {
         return Err("--args must be a JSON object".into());
     }

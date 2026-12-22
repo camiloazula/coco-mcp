@@ -139,7 +139,7 @@ pub(crate) fn refused_edit_keeps_its_token_flow() {
     let remote_ix = model
         .servers
         .iter()
-        .position(|s| s.record.id == record.id)
+        .position(|server| server.record.id == record.id)
         .unwrap();
     model.selected_server = Some(remote_ix);
     let mut live = open(model, store);
@@ -168,7 +168,7 @@ fn edit_form_has_the_stored_token(live: &mut Live) {
 
 /// Types a taken name and a new token, which the database refuses.
 fn taken_name_is_refused(live: &mut Live, id: &str, secrets: &MemoryStore) {
-    let ix = live.index_of(id);
+    let index = live.index_of(id);
     live.cx
         .update_window(live.handle.into(), |_, window, cx| {
             window.click("name", cx);
@@ -189,10 +189,10 @@ fn taken_name_is_refused(live: &mut Live, id: &str, secrets: &MemoryStore) {
         window.try_find("form-error").is_some()
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert_eq!(s.form.screen, Screen::AddServer, "the form stays open");
-        assert_eq!(s.servers[ix].record.name, "remote");
-        assert_eq!(s.persistence, Persistence::Saved);
+        let state = live.state.read(cx);
+        assert_eq!(state.form.screen, Screen::AddServer, "the form stays open");
+        assert_eq!(state.servers[index].record.name, "remote");
+        assert_eq!(state.persistence, Persistence::Saved);
     });
     assert_eq!(
         secrets.get("remote-token").unwrap().as_deref(),
@@ -206,7 +206,7 @@ fn taken_name_is_refused(live: &mut Live, id: &str, secrets: &MemoryStore) {
 
 /// Saves under a free name, with the typed token.
 fn free_name_is_saved(live: &mut Live, id: &str, secrets: &MemoryStore) {
-    let ix = live.index_of(id);
+    let index = live.index_of(id);
     // The refusal left the form free to save again.
     live.cx
         .update_window(live.handle.into(), |_, window, cx| {
@@ -221,21 +221,21 @@ fn free_name_is_saved(live: &mut Live, id: &str, secrets: &MemoryStore) {
     // cannot be reached, so the form stays with the failure under the
     // fields rather than closing.
     live.wait("the connect fails", |state| {
-        matches!(state.servers[ix].status, Status::Error(_))
+        matches!(state.servers[index].status, Status::Error(_))
     });
     live.cx
         .update_window(live.handle.into(), |_, window, cx| {
             window.render_frame(cx);
-            let s = live.state.read(cx);
-            assert!(matches!(s.servers[ix].status, Status::Error(_)));
+            let state = live.state.read(cx);
+            assert!(matches!(state.servers[index].status, Status::Error(_)));
             assert_eq!(
-                s.form.screen,
+                state.form.screen,
                 Screen::AddServer,
                 "the form stays until connected"
             );
-            assert_eq!(s.form.editing, Some(ix));
-            assert_eq!(s.servers[ix].record.name, "remote-api");
-            assert_eq!(s.persistence, Persistence::Saved);
+            assert_eq!(state.form.editing, Some(index));
+            assert_eq!(state.servers[index].record.name, "remote-api");
+            assert_eq!(state.persistence, Persistence::Saved);
             assert!(
                 window.try_find("connect-error").is_some(),
                 "the failure is under the fields"
@@ -293,7 +293,7 @@ pub(crate) fn pane_form_follows_its_server_flow() {
         })
         .unwrap();
     cx.update_window(handle.into(), |_, window, cx| {
-        state.update(cx, |s, cx| s.select_server(0, cx));
+        state.update(cx, |state, cx| state.select_server(0, cx));
         window.render_frame(cx);
         assert_eq!(window.find("name").value(), Some("alpha"));
     })
@@ -302,7 +302,7 @@ pub(crate) fn pane_form_follows_its_server_flow() {
     // Never connected, the Server view lists only its own Settings row:
     // no "last connection" note, and the row goes to the settings.
     cx.update_window(handle.into(), |_, window, cx| {
-        state.update(cx, |s, cx| s.set_mode(Mode::Server, cx));
+        state.update(cx, |state, cx| state.set_mode(Mode::Server, cx));
         window.render_frame(cx);
         assert!(
             window.try_find("list-stale").is_none(),
@@ -316,7 +316,7 @@ pub(crate) fn pane_form_follows_its_server_flow() {
         window.render_frame(cx);
         assert_eq!(window.find("name").focused(), Some(true), "the settings");
         assert_eq!(state.read(cx).form.screen, Screen::Detail);
-        state.update(cx, |s, cx| s.set_mode(Mode::Tools, cx));
+        state.update(cx, |state, cx| state.set_mode(Mode::Tools, cx));
     })
     .unwrap();
 
@@ -329,8 +329,8 @@ pub(crate) fn pane_form_follows_its_server_flow() {
     saved.spec = http("http://127.0.0.1:9/a", oauth.clone());
     store.update_server(&saved).unwrap();
     cx.update(|cx| {
-        state.update(cx, |s, cx| {
-            s.servers[0].record = saved.clone();
+        state.update(cx, |state, cx| {
+            state.servers[0].record = saved.clone();
             cx.notify();
         });
     });
@@ -352,7 +352,7 @@ pub(crate) fn pane_form_follows_its_server_flow() {
     // Delete alpha: beta moves into its place in the list and is shown
     // as its own settings, which Connect saves unchanged.
     cx.update_window(handle.into(), |_, window, cx| {
-        state.update(cx, |s, cx| s.select_server(0, cx));
+        state.update(cx, |state, cx| state.select_server(0, cx));
         window.render_frame(cx);
         window.click("delete-server", cx);
         window.render_frame(cx);
@@ -396,7 +396,7 @@ pub(crate) fn edit_form_round_trip_flow() {
         ),
         ("PADDED", "  spaced  "),
     ]
-    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .map(|(key, value)| (key.to_owned(), value.to_owned()))
     .into();
     let spec = ServerSpec::Stdio {
         command: "srv".into(),
@@ -489,9 +489,9 @@ pub(crate) fn edit_form_round_trip_flow() {
     })
     .unwrap();
     cx.update(|cx| {
-        let s = state.read(cx);
-        assert_eq!(s.servers.len(), 1, "nothing was added");
-        assert_eq!(s.form.screen, Screen::AddServer, "the form stays open");
+        let state = state.read(cx);
+        assert_eq!(state.servers.len(), 1, "nothing was added");
+        assert_eq!(state.form.screen, Screen::AddServer, "the form stays open");
     });
     assert_eq!(store.list_servers().unwrap().len(), 1);
 }
@@ -571,8 +571,11 @@ pub(crate) fn form_follows_its_target_flow() {
     // The pencil is hidden while the form is open, so the switch from
     // adding to editing comes from the model.
     let files = cx.update(|cx| {
-        let s = state.read(cx);
-        s.servers.iter().position(|e| e.record.id == record.id)
+        let state = state.read(cx);
+        state
+            .servers
+            .iter()
+            .position(|server| server.record.id == record.id)
     });
     let files = files.unwrap();
     cx.update_window(handle.into(), |_, window, cx| {
@@ -611,10 +614,10 @@ pub(crate) fn form_follows_its_target_flow() {
         cx.run_until_parked();
     }
     cx.update(|cx| {
-        let s = state.read(cx);
-        assert_eq!(s.form.editing, None, "saved in place");
-        assert_eq!(s.form.screen, Screen::Detail);
-        assert_eq!(s.servers.len(), 2);
+        let state = state.read(cx);
+        assert_eq!(state.form.editing, None, "saved in place");
+        assert_eq!(state.form.screen, Screen::Detail);
+        assert_eq!(state.servers.len(), 2);
     });
     assert_eq!(store.list_servers().unwrap().len(), 2);
     assert_eq!(store.get_server(&record.id).unwrap().unwrap().spec, spec);

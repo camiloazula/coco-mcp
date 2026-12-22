@@ -140,7 +140,7 @@ fn a_position_names_the_log_row_it_draws() {
     assert_eq!(list.row_at(0), None, "nothing synced yet");
     // Rows 0, 2 and 4 pass the filter.
     list.sync(log("a", 0, 5, &[0, 2, 4]), 0);
-    let rows = |list: &LogList| [0, 1, 2, 3].map(|p| list.row_at(p));
+    let rows = |list: &LogList| [0, 1, 2, 3].map(|position| list.row_at(position));
     assert_eq!(rows(&list), [Some(0), Some(2), Some(4), None]);
     // Rows 0 and 1 dropped and 5 and 6 appended: rows 2, 4 and 6 pass,
     // now at indices 0, 2 and 4.

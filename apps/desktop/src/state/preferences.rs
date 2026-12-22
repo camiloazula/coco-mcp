@@ -88,7 +88,7 @@ impl AppState {
             move || {
                 store
                     .set_setting(flag.key(), &value)
-                    .map_err(|e| e.to_string())
+                    .map_err(|error| error.to_string())
             },
             move |state, saved, cx| {
                 let saved = saved.unwrap_or_else(|| Err(format!("{} task failed", flag.what())));

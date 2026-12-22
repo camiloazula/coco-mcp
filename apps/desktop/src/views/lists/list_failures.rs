@@ -17,27 +17,27 @@ pub(super) fn list_notice(failures: &[ListFailure], cx: &App) -> Option<AnyEleme
     if failures.is_empty() {
         return None;
     }
-    let t = tokens(cx);
+    let theme = tokens(cx);
     Some(
         v_flex()
             .id("list-failure")
             .px(px(12.))
             .py(px(6.))
             .gap(px(2.))
-            .children(failures.iter().map(|f| {
+            .children(failures.iter().map(|failure| {
                 v_flex()
                     .child(
                         div()
                             .text_size(px(12.))
-                            .text_color(t.err)
-                            .child(format!("{} failed", f.method)),
+                            .text_color(theme.err)
+                            .child(format!("{} failed", failure.method)),
                     )
                     .child(
                         div()
                             .text_size(px(11.))
-                            .text_color(t.err)
+                            .text_color(theme.err)
                             .whitespace_normal()
-                            .child(f.error.clone()),
+                            .child(failure.error.clone()),
                     )
             }))
             .test_support()
@@ -49,27 +49,27 @@ pub(super) fn list_notice(failures: &[ListFailure], cx: &App) -> Option<AnyEleme
 /// nothing to select. Same layout as the pane of a server that is not
 /// connected.
 pub(crate) fn detail_note(noun: &str, failures: &[ListFailure], cx: &App) -> AnyElement {
-    let t = tokens(cx);
+    let theme = tokens(cx);
     v_flex()
         .id("list-failure-detail")
         .flex_1()
         .items_center()
         .justify_center()
         .gap(px(8.))
-        .text_color(t.muted)
+        .text_color(theme.muted)
         .child(
             div()
                 .text_size(px(15.))
-                .text_color(t.fg)
+                .text_color(theme.fg)
                 .child(format!("Could not list {noun}")),
         )
-        .children(failures.iter().map(|f| {
+        .children(failures.iter().map(|failure| {
             div()
                 .text_size(px(13.))
                 .text_center()
                 .max_w(px(480.))
-                .text_color(t.err)
-                .child(format!("{}: {}", f.method, f.error))
+                .text_color(theme.err)
+                .child(format!("{}: {}", failure.method, failure.error))
         }))
         .test_support()
         .into_any_element()

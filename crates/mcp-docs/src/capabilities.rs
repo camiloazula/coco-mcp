@@ -11,10 +11,11 @@ pub(crate) struct Capability {
 }
 
 pub(crate) fn capabilities(snapshot: &Snapshot) -> Vec<Capability> {
-    let Some(caps) = snapshot.capabilities.as_object() else {
+    let Some(capabilities) = snapshot.capabilities.as_object() else {
         return Vec::new();
     };
-    caps.iter()
+    capabilities
+        .iter()
         .filter(|(_, value)| !value.is_null())
         .map(|(key, value)| Capability {
             name: match key.as_str() {
@@ -29,9 +30,10 @@ pub(crate) fn capabilities(snapshot: &Snapshot) -> Vec<Capability> {
             .to_owned(),
             flags: value
                 .as_object()
-                .map(|o| {
-                    o.iter()
-                        .filter(|(_, v)| !matches!(v, Value::Bool(false) | Value::Null))
+                .map(|object| {
+                    object
+                        .iter()
+                        .filter(|(_, value)| !matches!(value, Value::Bool(false) | Value::Null))
                         .map(|(flag, _)| match flag.as_str() {
                             "listChanged" => "list changes".to_owned(),
                             "subscribe" => "subscriptions".to_owned(),
@@ -81,19 +83,21 @@ pub(crate) fn hints(annotations: &Value) -> Vec<(&'static str, bool, &'static st
         ),
     ]
     .into_iter()
-    .filter_map(|(key, value, yes, no)| value.map(|v| (key, v, if v { yes } else { no })))
+    .filter_map(|(key, value, yes, no)| {
+        value.map(|value| (key, value, if value { yes } else { no }))
+    })
     .collect()
 }
 
 /// A resource size for a reader.
 pub(crate) fn size_label(bytes: u64) -> String {
     const KB: f64 = 1024.0;
-    let b = bytes as f64;
-    if b < KB {
+    let size = bytes as f64;
+    if size < KB {
         format!("{bytes} B")
-    } else if b < KB * KB {
-        format!("{:.1} KB", b / KB)
+    } else if size < KB * KB {
+        format!("{:.1} KB", size / KB)
     } else {
-        format!("{:.1} MB", b / KB / KB)
+        format!("{:.1} MB", size / KB / KB)
     }
 }

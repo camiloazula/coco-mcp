@@ -32,7 +32,7 @@ pub(crate) fn import(
     for server in config.servers {
         let existing = store
             .find_server_by_name(&server.name)
-            .map_err(|e| e.to_string())?;
+            .map_err(|error| error.to_string())?;
         if existing.is_some() {
             style::warn(format!("`{}` is already saved", server.name));
             continue;
@@ -45,16 +45,18 @@ pub(crate) fn import(
             for record in &records {
                 style::status("Imported", &record.name);
             }
-            Ok(records.into_iter().map(|r| r.name).collect())
+            Ok(records.into_iter().map(|record| record.name).collect())
         }
-        Err(e) => {
+        Err(error) => {
             // No row was saved, so the entries written for them go too.
             for key in &written {
-                if let Err(e) = secrets.delete(key) {
-                    style::warn(format!("keyring entry `{key}` could not be removed: {e}"));
+                if let Err(error) = secrets.delete(key) {
+                    style::warn(format!(
+                        "keyring entry `{key}` could not be removed: {error}"
+                    ));
                 }
             }
-            Err(e)
+            Err(error)
         }
     }
 }
@@ -78,7 +80,7 @@ fn save(
                 Some(token) => {
                     secrets
                         .set(keyring_id, token)
-                        .map_err(|e| format!("keyring: {e}"))?;
+                        .map_err(|error| format!("keyring: {error}"))?;
                     written.push(keyring_id.clone());
                 }
                 // A placeholder leaves the entry empty, to be filled in the app.
@@ -98,7 +100,7 @@ fn save(
             protocol: ProtocolMode::Legacy,
         })
         .collect();
-    store.add_servers(&batch).map_err(|e| e.to_string())
+    store.add_servers(&batch).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ use crate::views::{Workspace, accent_button, labelled, muted};
 /// connected legacy server they changed; a 2026-07-28 server has no such
 /// notice and gets them when it asks during a request.
 pub(super) fn roots_section(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     server_id: &str,
     roots: Option<Vec<Root>>,
     features: &Features,
@@ -31,15 +31,16 @@ pub(super) fn roots_section(
         "Offered when the server asks for roots, one file:// URI per line. \
          Saving tells a connected server they changed."
     };
-    let editor = roots_editor(ws, server_id, roots.as_deref(), window, cx);
+    let editor = roots_editor(workspace, server_id, roots.as_deref(), window, cx);
     let target = server_id.to_owned();
     let source = editor.clone();
     let save = accent_button(cx, "Save roots", 24.)
         .id("save-roots")
-        .on_click(cx.listener(move |ws, _, _, cx| {
+        .on_click(cx.listener(move |workspace, _, _, cx| {
             let roots = parse_roots(&source.read(cx).value());
-            ws.state
-                .update(cx, |s, cx| s.keep_roots(&target, roots, true, cx));
+            workspace
+                .state
+                .update(cx, |state, cx| state.keep_roots(&target, roots, true, cx));
         }))
         .test_support();
     let body = v_flex()
@@ -70,14 +71,14 @@ pub(super) fn roots_section(
 /// The roots field for `server_id`, filled from its roots. Built again when
 /// the server changes, or when its stored roots arrive after it was built.
 fn roots_editor(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     server_id: &str,
     roots: Option<&[Root]>,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Entity<TextareaState> {
     let read = roots.is_some();
-    if let Some((id, was_read, editor)) = &ws.roots_editor
+    if let Some((id, was_read, editor)) = &workspace.roots_editor
         && id == server_id
         && *was_read == read
     {
@@ -94,7 +95,7 @@ fn roots_editor(
             .placeholder("file:///path/to/project")
             .default_value(text)
     });
-    ws.roots_editor = Some((server_id.to_owned(), read, editor.clone()));
+    workspace.roots_editor = Some((server_id.to_owned(), read, editor.clone()));
     editor
 }
 
@@ -117,7 +118,7 @@ mod tests {
     #[test]
     fn roots_are_read_one_per_line() {
         let roots = parse_roots("file:///a\n\n  file:///b  \n");
-        let uris: Vec<&str> = roots.iter().map(|r| r.uri.as_str()).collect();
+        let uris: Vec<&str> = roots.iter().map(|root| root.uri.as_str()).collect();
         assert_eq!(uris, ["file:///a", "file:///b"]);
         assert!(parse_roots("  \n").is_empty());
     }

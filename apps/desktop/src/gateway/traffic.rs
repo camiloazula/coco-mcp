@@ -255,7 +255,7 @@ impl AppState {
         row.agent = Some(agent.name.clone());
         let id = agent.server_id.clone();
         let at = row.at;
-        let Some(pos) = self.server_index(&id) else {
+        let Some(position) = self.server_index(&id) else {
             return;
         };
         if first {
@@ -267,8 +267,8 @@ impl AppState {
                 false,
             );
             note.agent.clone_from(&row.agent);
-            self.append_log(pos, note);
+            self.append_log(position, note);
         }
-        self.append_log(pos, row);
+        self.append_log(position, row);
     }
 }

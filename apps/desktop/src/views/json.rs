@@ -1,5 +1,5 @@
 //! Collapsible JSON tree in the design's colours: keys `fg`, strings
-//! `str`, numbers `num`, punctuation `muted`, chevrons 10px muted in a 14px
+//! `str`, numbers `number`, punctuation `muted`, chevrons 10px muted in a 14px
 //! box, 16px indent per level; collapsed containers show `… N items`.
 //!
 //! Every tree in the app is interactive. A node's key is its `prefix` plus
@@ -89,7 +89,7 @@ pub enum Fit {
 /// element. The plan and the chevrons both spell keys through this.
 pub fn child_key(parent: &str, segment: &Segment) -> String {
     match segment {
-        Segment::Key(k) => format!("{parent}.{k}"),
+        Segment::Key(key) => format!("{parent}.{key}"),
         Segment::Index(i) => format!("{parent}[{i}]"),
     }
 }
@@ -99,9 +99,9 @@ struct Run(SharedString, Hsla);
 fn styled(runs: Vec<Run>) -> StyledText {
     let mut text = String::new();
     let mut highlights = Vec::new();
-    for Run(s, color) in runs {
+    for Run(piece, color) in runs {
         let start = text.len();
-        text.push_str(&s);
+        text.push_str(&piece);
         highlights.push((start..text.len(), gpui_kit::HighlightStyle::color(color)));
     }
     StyledText::new(text).with_highlights(highlights)
@@ -182,7 +182,7 @@ pub fn json_tree_rc(
         let root = root;
         move |range, _window, cx| {
             range
-                .map(|ix| line_element(&plan, ix, &root, &toggle, cx))
+                .map(|index| line_element(&plan, index, &root, &toggle, cx))
                 .collect()
         }
     })

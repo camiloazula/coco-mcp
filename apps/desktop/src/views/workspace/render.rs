@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use super::Workspace;
-use super::handlers::with_actions;
+use super::answered_actions::with_actions;
 use super::title_bar::title_bar;
 use crate::actions::WORKSPACE;
 use crate::theme::tokens;
@@ -16,7 +16,7 @@ use crate::views::{status_bar, update_notice};
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         let state = self.state.read(cx);
         let (mode, min_level) = (state.listing.mode, state.log_view.min_level);
         self.filter.show_mode(mode, window, cx);
@@ -43,8 +43,8 @@ impl Render for Workspace {
         with_actions(root, cx)
             .relative()
             .size_full()
-            .bg(t.bg)
-            .text_color(t.fg)
+            .bg(theme.bg)
+            .text_color(theme.fg)
             .text_size(px(13.))
             .line_height(px(crate::views::BODY_LINE_HEIGHT))
             .child(title_bar(cx))

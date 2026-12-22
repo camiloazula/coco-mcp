@@ -7,7 +7,7 @@ use super::*;
 fn stdio(args: &[&str]) -> ServerSpec {
     ServerSpec::Stdio {
         command: "srv".into(),
-        args: args.iter().map(|a| (*a).to_owned()).collect(),
+        args: args.iter().map(|word| (*word).to_owned()).collect(),
         env: BTreeMap::default(),
         cwd: None,
     }

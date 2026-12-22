@@ -15,13 +15,13 @@ use crate::views::json::{Fit, json_tree};
 use crate::views::{Workspace, mono, muted};
 
 pub(super) fn kind_body(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     kind: &ServerRequestKind,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let t = *tokens(cx);
-    let Some(ui) = &ws.request_ui else {
+    let theme = *tokens(cx);
+    let Some(ui) = &workspace.request_ui else {
         return div().into_any_element();
     };
     match kind {
@@ -29,7 +29,7 @@ pub(super) fn kind_body(
             let mut parts: Vec<AnyElement> = vec![
                 div()
                     .text_size(px(13.))
-                    .text_color(t.fg)
+                    .text_color(theme.fg)
                     .child(message.clone())
                     .into_any_element(),
             ];
@@ -37,14 +37,14 @@ pub(super) fn kind_body(
                 ElicitationMode::Form { .. } => {
                     if let Some(form) = ui.form.clone() {
                         let errs = form.read(cx).errors.clone();
-                        let fields = form.update(cx, |f, cx| f.render_fields(window, cx));
+                        let fields = form.update(cx, |form, cx| form.render_fields(window, cx));
                         parts.push(fields);
                         if !errs.is_empty() {
                             parts.push(
                                 v_flex()
                                     .gap(px(2.))
                                     .text_size(px(12.))
-                                    .text_color(t.err)
+                                    .text_color(theme.err)
                                     .children(errs)
                                     .into_any_element(),
                             );
@@ -54,7 +54,7 @@ pub(super) fn kind_body(
                 ElicitationMode::Url { url, .. } => {
                     parts.push(
                         mono(cx, 12., url.clone())
-                            .text_color(t.fg)
+                            .text_color(theme.fg)
                             .into_any_element(),
                     );
                     parts.push(
@@ -72,10 +72,11 @@ pub(super) fn kind_body(
         ServerRequestKind::Sampling(params) => {
             let messages: Vec<AnyElement> = params["messages"]
                 .as_array()
-                .map(|m| {
-                    m.iter()
+                .map(|messages| {
+                    messages
+                        .iter()
                         .enumerate()
-                        .map(|(i, msg)| message_row(ws, msg, i, cx))
+                        .map(|(i, message)| message_row(workspace, message, i, cx))
                         .collect()
                 })
                 .unwrap_or_default();
@@ -86,15 +87,15 @@ pub(super) fn kind_body(
             let max_tokens = params.get("maxTokens").and_then(Value::as_u64);
             v_flex()
                 .gap(px(10.))
-                .children(system.map(|s| {
+                .children(system.map(|text| {
                     v_flex()
                         .gap(px(2.))
                         .child(muted(cx, 11., "System"))
-                        .child(div().text_size(px(12.)).child(s))
+                        .child(div().text_size(px(12.)).child(text))
                 }))
                 .children(messages)
-                .when_some(max_tokens, |el, n| {
-                    el.child(muted(cx, 11., format!("maxTokens {n}")))
+                .when_some(max_tokens, |element, n| {
+                    element.child(muted(cx, 11., format!("maxTokens {n}")))
                 })
                 .child(field(
                     cx,
@@ -127,18 +128,18 @@ pub(super) fn kind_body(
 }
 
 pub(super) fn message_row(
-    ws: &Workspace,
-    msg: &Value,
+    workspace: &Workspace,
+    message: &Value,
     index: usize,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let t = *tokens(cx);
-    let role = msg["role"].as_str().unwrap_or("user").to_owned();
-    let content = &msg["content"];
+    let theme = *tokens(cx);
+    let role = message["role"].as_str().unwrap_or("user").to_owned();
+    let content = &message["content"];
     let text = match content {
         Value::Array(parts) => parts
             .iter()
-            .filter_map(|p| p["text"].as_str())
+            .filter_map(|block| block["text"].as_str())
             .collect::<Vec<_>>()
             .join("\n"),
         other => other["text"].as_str().unwrap_or_default().to_owned(),
@@ -146,10 +147,10 @@ pub(super) fn message_row(
     // Anything that is not plain text (images, audio, resource links) keeps
     // its structure instead of being stringified into one line.
     let body = if text.is_empty() {
-        let toggle = ws.collapse_toggle(cx);
+        let toggle = workspace.collapse_toggle(cx);
         json_tree(
             content,
-            &ws.folds(&toggle),
+            &workspace.folds(&toggle),
             &format!("req:msg{index}"),
             Fit::Rows,
             cx,
@@ -157,7 +158,7 @@ pub(super) fn message_row(
     } else {
         div()
             .text_size(px(12.))
-            .text_color(t.fg)
+            .text_color(theme.fg)
             .child(text)
             .into_any_element()
     };
@@ -173,14 +174,14 @@ pub(super) fn field(
     label: &'static str,
     control: impl IntoElement,
 ) -> AnyElement {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     h_flex()
         .gap(px(16.))
         .child(
             mono(cx, 12., label)
                 .w(px(80.))
                 .flex_none()
-                .text_color(t.muted),
+                .text_color(theme.muted),
         )
         .child(div().flex_1().min_w_0().child(control))
         .into_any_element()

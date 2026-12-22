@@ -270,8 +270,8 @@ fn limits(schema: &Value) -> Vec<(&'static str, Value)> {
     .filter_map(|(key, label)| {
         schema
             .get(key)
-            .filter(|v| v.is_number() || v.is_string())
-            .map(|v| (label, v.clone()))
+            .filter(|value| value.is_number() || value.is_string())
+            .map(|value| (label, value.clone()))
     })
     .collect()
 }
@@ -288,7 +288,7 @@ fn text(schema: &Value, key: &str) -> Option<String> {
         .get(key)
         .and_then(Value::as_str)
         .map(str::trim)
-        .filter(|s| !s.is_empty())
+        .filter(|text| !text.is_empty())
         .map(str::to_owned)
 }
 
@@ -309,7 +309,7 @@ fn choices(schema: &Value) -> Vec<Value> {
         .and_then(|variants| {
             variants
                 .iter()
-                .map(|v| v.get("const").cloned())
+                .map(|value| value.get("const").cloned())
                 .collect::<Option<Vec<Value>>>()
         })
         .unwrap_or_default()
@@ -341,7 +341,7 @@ fn type_label(root: &Value, schema: &Value, depth: usize) -> String {
                 let mut names: Vec<String> = variants
                     .iter()
                     .take(MAX_VARIANTS)
-                    .map(|v| type_label(root, v, depth + 1))
+                    .map(|value| type_label(root, value, depth + 1))
                     .collect();
                 names.dedup();
                 if variants.len() > MAX_VARIANTS {
@@ -353,7 +353,7 @@ fn type_label(root: &Value, schema: &Value, depth: usize) -> String {
             } else if let Some(first) = resolved
                 .get("enum")
                 .and_then(Value::as_array)
-                .and_then(|e| e.first())
+                .and_then(|examples| examples.first())
             {
                 json_type(first).into()
             } else if resolved.get("properties").is_some() {
@@ -390,7 +390,7 @@ fn example(root: &Value, schema: &Value, depth: usize, seen: &mut Vec<*const Val
     if let Some(first) = schema
         .get("examples")
         .and_then(Value::as_array)
-        .and_then(|e| e.first())
+        .and_then(|examples| examples.first())
     {
         return first.clone();
     }
@@ -402,7 +402,7 @@ fn example(root: &Value, schema: &Value, depth: usize, seen: &mut Vec<*const Val
     if let Some(first) = schema
         .get("enum")
         .and_then(Value::as_array)
-        .and_then(|e| e.first())
+        .and_then(|examples| examples.first())
     {
         return first.clone();
     }
@@ -418,7 +418,7 @@ fn by_type(root: &Value, schema: &Value, depth: usize, seen: &mut Vec<*const Val
         Some(Value::Array(types)) => types
             .iter()
             .filter_map(Value::as_str)
-            .find(|t| *t != "null"),
+            .find(|name| *name != "null"),
         _ => None,
     };
     match ty {
@@ -450,7 +450,7 @@ fn by_type(root: &Value, schema: &Value, depth: usize, seen: &mut Vec<*const Val
                     if let Some(first) = schema
                         .get(key)
                         .and_then(Value::as_array)
-                        .and_then(|v| v.first())
+                        .and_then(|values| values.first())
                     {
                         return example(root, first, depth + 1, seen);
                     }
@@ -465,7 +465,7 @@ fn by_type(root: &Value, schema: &Value, depth: usize, seen: &mut Vec<*const Val
                 let required: Vec<&str> = part
                     .get("required")
                     .and_then(Value::as_array)
-                    .map(|r| r.iter().filter_map(Value::as_str).collect())
+                    .map(|required| required.iter().filter_map(Value::as_str).collect())
                     .unwrap_or_default();
                 for (name, prop) in props {
                     let value = example(root, prop, depth + 1, seen);

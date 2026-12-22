@@ -47,7 +47,7 @@ pub(super) async fn open_session(opening: Opening) -> Result<Opened, mcp_core::E
         ServerSpec::Http { url, auth, .. } => {
             mcp_auth::resolve(auth, url, opening.secrets, &opening.oauth)
                 .await
-                .map_err(|e| mcp_core::Error::Credentials(e.to_string()))?
+                .map_err(|error| mcp_core::Error::Credentials(error.to_string()))?
         }
         ServerSpec::Stdio { .. } => TransportOptions::default(),
     };
@@ -84,12 +84,12 @@ async fn store_connection(store: Store, server_id: String, snapshot: Snapshot) -
             snapshot_error,
             roots: store
                 .get_setting::<Vec<Root>>(&roots_setting(&server_id))
-                .map_err(|e| e.to_string()),
+                .map_err(|error| error.to_string()),
         }
     })
     .await;
-    stored.unwrap_or_else(|e| {
-        let failure = format!("connect task: {e}");
+    stored.unwrap_or_else(|error| {
+        let failure = format!("connect task: {error}");
         Stored {
             diff: None,
             snapshot_error: Some(failure.clone()),

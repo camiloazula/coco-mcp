@@ -26,7 +26,7 @@ async fn call_every_tool_with_generated_defaults() {
         let outcome = session
             .call_tool(&tool.name, args.clone())
             .await
-            .unwrap_or_else(|e| panic!("{}({args}): {e}", tool.name));
+            .unwrap_or_else(|error| panic!("{}({args}): {error}", tool.name));
         // `exit` refuses to end a server sharing the test's process.
         assert_eq!(
             outcome.is_error,
@@ -247,7 +247,7 @@ async fn progress_names_the_call_it_belongs_to() {
     assert!(
         progress
             .iter()
-            .all(|(t, _, total, _)| *t == token && *total == Some(3.0))
+            .all(|(seen, _, total, _)| *seen == token && *total == Some(3.0))
     );
     assert_eq!(progress[2].3.as_deref(), Some("step 3 of 3"));
 }

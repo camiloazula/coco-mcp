@@ -106,7 +106,7 @@ impl AppState {
         };
         snap.list_failures
             .iter()
-            .filter(|f| mode.list_methods().contains(&f.method.as_str()))
+            .filter(|failure| mode.list_methods().contains(&failure.method.as_str()))
             .cloned()
             .collect()
     }
@@ -123,8 +123,8 @@ impl AppState {
             Mode::History => {
                 return self
                     .server()
-                    .filter(|s| s.history.load == HistoryLoad::Read)
-                    .map(|s| s.history.calls().len());
+                    .filter(|server| server.history.load == HistoryLoad::Read)
+                    .map(|server| server.history.calls().len());
             }
             Mode::Server => return None,
         })
@@ -137,7 +137,9 @@ impl AppState {
     /// opened.
     pub fn list_opens(&self) -> bool {
         self.listing.mode == Mode::History
-            || self.server().is_some_and(|s| s.status == Status::Connected)
+            || self
+                .server()
+                .is_some_and(|server| server.status == Status::Connected)
     }
 
     /// Filtered rows of the middle list. Built again only when the selected
@@ -146,7 +148,7 @@ impl AppState {
     pub fn items(&self) -> Rc<[Item]> {
         let server = self.server();
         let fresh = self.listing.rows.borrow().key.as_ref().is_some_and(|key| {
-            key.server.as_deref() == server.map(|s| s.record.id.as_str())
+            key.server.as_deref() == server.map(|server| server.record.id.as_str())
                 && key.rev == server.map_or(0, ServerEntry::revision)
                 && key.mode == self.listing.mode
                 && key.filter == self.listing.filter
@@ -162,12 +164,12 @@ impl AppState {
                     needle.is_empty()
                         || crate::find::lower(&i.label).contains(&needle)
                         || crate::find::lower(&i.name).contains(&needle)
-                        || i.text.as_deref().is_some_and(|t| t.contains(&needle))
+                        || i.text.as_deref().is_some_and(|text| text.contains(&needle))
                 })
                 .collect();
             *self.listing.rows.borrow_mut() = ItemsCache {
                 key: Some(ItemsKey {
-                    server: server.map(|s| s.record.id.clone()),
+                    server: server.map(|server| server.record.id.clone()),
                     rev: server.map_or(0, ServerEntry::revision),
                     mode: self.listing.mode,
                     filter: self.listing.filter.clone(),
@@ -249,24 +251,36 @@ impl AppState {
             Mode::Tools => snap
                 .tools
                 .iter()
-                .map(|t| named(&t.name, t.display_name(), &[Some(t.display_name())]))
+                .map(|tool| {
+                    named(
+                        &tool.name,
+                        tool.display_name(),
+                        &[Some(tool.display_name())],
+                    )
+                })
                 .collect(),
             Mode::Resources => snap
                 .resources
                 .iter()
-                .map(|r| {
-                    let names = [r.title.as_deref(), Some(r.name.as_str())];
-                    named(&r.uri, r.display_name(), &names)
+                .map(|resource| {
+                    let names = [resource.title.as_deref(), Some(resource.name.as_str())];
+                    named(&resource.uri, resource.display_name(), &names)
                 })
-                .chain(snap.resource_templates.iter().map(|t| {
-                    let names = [t.title.as_deref(), Some(t.name.as_str())];
-                    named(&t.uri_template, t.display_name(), &names)
+                .chain(snap.resource_templates.iter().map(|template| {
+                    let names = [template.title.as_deref(), Some(template.name.as_str())];
+                    named(&template.uri_template, template.display_name(), &names)
                 }))
                 .collect(),
             Mode::Prompts => snap
                 .prompts
                 .iter()
-                .map(|p| named(&p.name, p.display_name(), &[Some(p.display_name())]))
+                .map(|prompt| {
+                    named(
+                        &prompt.name,
+                        prompt.display_name(),
+                        &[Some(prompt.display_name())],
+                    )
+                })
                 .collect(),
             Mode::Server | Mode::History => Vec::new(),
         };
@@ -300,7 +314,7 @@ impl AppState {
         self.snapshot()?
             .resource_templates
             .iter()
-            .find(|t| t.uri_template == name)
+            .find(|template| template.uri_template == name)
     }
 
     /// Selected prompt.
@@ -323,9 +337,9 @@ impl AppState {
     }
 
     /// Select a row of the filtered list.
-    pub fn select_item(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if ix < self.items().len() {
-            self.listing.selected = Some(ix);
+    pub fn select_item(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index < self.items().len() {
+            self.listing.selected = Some(index);
             self.form.screen = Screen::Detail;
             if let (Some(server), Some(name)) = (self.selected_server, self.selected_name()) {
                 let mode = self.listing.mode;
@@ -335,14 +349,14 @@ impl AppState {
         }
     }
 
-    /// Select row `ix` as a click does. The Server view's Settings row opens
+    /// Select row `index` as a click does. The Server view's Settings row opens
     /// the form that edits the server rather than a section; moving onto it
     /// with the keyboard ([`Self::select_item`]) only shows it.
-    pub fn open_item(&mut self, ix: usize, cx: &mut Context<Self>) {
+    pub fn open_item(&mut self, index: usize, cx: &mut Context<Self>) {
         if !self.list_opens() {
             return;
         }
-        self.select_item(ix, cx);
+        self.select_item(index, cx);
         if self.listing.mode == Mode::Server
             && self.selected_name().as_deref() == Some(SETTINGS_SECTION)
         {
@@ -353,10 +367,10 @@ impl AppState {
     /// Switch to `mode` and select the row named `name`. Returns whether it exists.
     pub fn select_named(&mut self, mode: Mode, name: &str, cx: &mut Context<Self>) -> bool {
         self.set_mode(mode, cx);
-        let ix = self.items().iter().position(|i| i.name == name);
-        match ix {
-            Some(ix) => {
-                self.select_item(ix, cx);
+        let index = self.items().iter().position(|i| i.name == name);
+        match index {
+            Some(index) => {
+                self.select_item(index, cx);
                 true
             }
             None => false,

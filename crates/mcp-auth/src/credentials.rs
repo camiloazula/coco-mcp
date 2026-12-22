@@ -36,13 +36,13 @@ impl KeyringCredentialStore {
 
     async fn blocking<R: Send + 'static>(
         &self,
-        f: impl FnOnce(&dyn SecretStore, &str) -> Result<R, String> + Send + 'static,
+        action: impl FnOnce(&dyn SecretStore, &str) -> Result<R, String> + Send + 'static,
     ) -> Result<R, AuthError> {
         let secrets = self.secrets.clone();
         let key = self.key.clone();
-        tokio::task::spawn_blocking(move || f(secrets.as_ref(), &key))
+        tokio::task::spawn_blocking(move || action(secrets.as_ref(), &key))
             .await
-            .map_err(|e| AuthError::CredentialStoreError(e.to_string()))?
+            .map_err(|error| AuthError::CredentialStoreError(error.to_string()))?
             .map_err(AuthError::CredentialStoreError)
     }
 }
@@ -50,21 +50,22 @@ impl KeyringCredentialStore {
 #[async_trait]
 impl CredentialStore for KeyringCredentialStore {
     async fn load(&self) -> Result<Option<StoredCredentials>, AuthError> {
-        let raw = self.blocking(|s, k| s.get(k)).await?;
+        let raw = self.blocking(|store, key| store.get(key)).await?;
         raw.map(|json| {
-            serde_json::from_str(&json).map_err(|e| AuthError::CredentialStoreError(e.to_string()))
+            serde_json::from_str(&json)
+                .map_err(|error| AuthError::CredentialStoreError(error.to_string()))
         })
         .transpose()
     }
 
     async fn save(&self, credentials: StoredCredentials) -> Result<(), AuthError> {
         let json = serde_json::to_string(&credentials)
-            .map_err(|e| AuthError::CredentialStoreError(e.to_string()))?;
-        self.blocking(move |s, k| s.set(k, &json)).await
+            .map_err(|error| AuthError::CredentialStoreError(error.to_string()))?;
+        self.blocking(move |store, key| store.set(key, &json)).await
     }
 
     async fn clear(&self) -> Result<(), AuthError> {
-        self.blocking(|s, k| s.delete(k)).await
+        self.blocking(|store, key| store.delete(key)).await
     }
 }
 

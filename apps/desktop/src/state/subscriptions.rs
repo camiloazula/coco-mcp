@@ -86,7 +86,7 @@ impl AppState {
                 let Some(entry) = state
                     .servers
                     .iter_mut()
-                    .find(|s| s.record.id == id && s.generation == generation)
+                    .find(|server| server.record.id == id && server.generation == generation)
                 else {
                     return;
                 };
@@ -95,9 +95,9 @@ impl AppState {
                         entry.subscriptions.error = None;
                         entry.subscriptions.set(uri, on);
                     }
-                    Some(Err(e)) => {
+                    Some(Err(error)) => {
                         entry.subscriptions.error =
-                            Some((uri, explain(&e, Some(&entry.record.spec))));
+                            Some((uri, explain(&error, Some(&entry.record.spec))));
                     }
                     None => {
                         entry.subscriptions.error = Some((uri, "subscribe task failed".into()));

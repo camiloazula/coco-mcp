@@ -123,7 +123,7 @@ impl MockServer {
                 Ok(service) => {
                     let _ = service.waiting().await;
                 }
-                Err(e) => tracing::warn!("mock server failed to start: {e}"),
+                Err(error) => tracing::warn!("mock server failed to start: {error}"),
             }
         });
         client_side
@@ -324,7 +324,7 @@ impl MockServer {
         let subscribed = self
             .subscriptions
             .lock()
-            .is_ok_and(|s| s.contains(COUNTER_URI));
+            .is_ok_and(|subscriptions| subscriptions.contains(COUNTER_URI));
         if subscribed && !is_modern(&context) {
             let _ = context
                 .peer
@@ -513,7 +513,10 @@ impl MockServer {
         Parameters(args): Parameters<SampleArgs>,
     ) -> CallToolResponse {
         if is_modern(&context) {
-            return match responses.as_ref().and_then(|r| r.get(SAMPLE_KEY)) {
+            return match responses
+                .as_ref()
+                .and_then(|responses| responses.get(SAMPLE_KEY))
+            {
                 Some(answer) => text_result(answer.to_string()),
                 None => asking(
                     SAMPLE_KEY,
@@ -534,8 +537,8 @@ impl MockServer {
         let params =
             CreateMessageRequestParams::new(vec![SamplingMessage::user_text(args.prompt)], 64);
         text_result(match context.peer.create_message(params).await {
-            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|e| e.to_string()),
-            Err(e) => format!("sampling error: {e}"),
+            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|error| error.to_string()),
+            Err(error) => format!("sampling error: {error}"),
         })
     }
 
@@ -549,14 +552,17 @@ impl MockServer {
         InputResponses(responses): InputResponses,
     ) -> CallToolResponse {
         if is_modern(&context) {
-            return match responses.as_ref().and_then(|r| r.get(ROOTS_KEY)) {
+            return match responses
+                .as_ref()
+                .and_then(|responses| responses.get(ROOTS_KEY))
+            {
                 Some(answer) => text_result(answer.to_string()),
                 None => asking(ROOTS_KEY, serde_json::json!({"method": "roots/list"}), None),
             };
         }
         text_result(match context.peer.list_roots().await {
-            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|e| e.to_string()),
-            Err(e) => format!("roots error: {e}"),
+            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|error| error.to_string()),
+            Err(error) => format!("roots error: {error}"),
         })
     }
 }
@@ -573,7 +579,7 @@ impl MockServer {
     #[tool]
     fn add(&self, Parameters(args): Parameters<AddArgs>) -> Json<ArithmeticResult> {
         Json(ArithmeticResult {
-            value: args.a + args.b,
+            value: args.left + args.right,
         })
     }
 
@@ -592,7 +598,7 @@ impl MockServer {
     fn add_v2(&self, Parameters(args): Parameters<AddArgsV2>) -> Json<ArithmeticResult> {
         let factor = 10f64.powi(i32::try_from(args.precision).unwrap_or(i32::MAX));
         Json(ArithmeticResult {
-            value: ((args.a + args.b) * factor).round() / factor,
+            value: ((args.left + args.right) * factor).round() / factor,
         })
     }
 
@@ -600,7 +606,7 @@ impl MockServer {
     #[tool]
     fn multiply(&self, Parameters(args): Parameters<MultiplyArgs>) -> Json<ArithmeticResult> {
         Json(ArithmeticResult {
-            value: args.a * args.b,
+            value: args.left * args.right,
         })
     }
 
@@ -667,7 +673,7 @@ impl MockServer {
 fn is_modern(context: &RequestContext<RoleServer>) -> bool {
     context
         .protocol_version()
-        .is_some_and(|v| v.as_str() >= ProtocolVersion::V_2026_07_28.as_str())
+        .is_some_and(|version| version.as_str() >= ProtocolVersion::V_2026_07_28.as_str())
 }
 
 /// Position of `level` in the protocol's order, `debug` first.
@@ -684,7 +690,11 @@ pub(crate) fn level_rank(level: LoggingLevel) -> usize {
     ];
     serde_json::to_value(level)
         .ok()
-        .and_then(|v| v.as_str().and_then(|s| ORDER.iter().position(|o| *o == s)))
+        .and_then(|value| {
+            value
+                .as_str()
+                .and_then(|level| ORDER.iter().position(|known| *known == level))
+        })
         .unwrap_or(0)
 }
 

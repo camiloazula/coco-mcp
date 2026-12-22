@@ -118,13 +118,15 @@ impl Features {
     }
 
     fn declares(&self, name: &str) -> bool {
-        self.capabilities.get(name).is_some_and(|v| !v.is_null())
+        self.capabilities
+            .get(name)
+            .is_some_and(|value| !value.is_null())
     }
 
     fn flag(&self, name: &str, key: &str) -> bool {
         self.capabilities
             .get(name)
-            .and_then(|c| c.get(key))
+            .and_then(|capability| capability.get(key))
             .and_then(Value::as_bool)
             == Some(true)
     }

@@ -148,7 +148,7 @@ async fn oauth_flow_registers_authorizes_reuses_and_refreshes() {
         secrets
             .get("srv-oauth")
             .unwrap()
-            .map(|s| s.contains("access_token")),
+            .map(|scope| scope.contains("access_token")),
         Some(true)
     );
 
@@ -237,8 +237,8 @@ async fn scope_refusing_server(challenge: &'static str) -> String {
                     };
                     let length = text[..end]
                         .lines()
-                        .find_map(|l| {
-                            let (name, value) = l.split_once(':')?;
+                        .find_map(|line| {
+                            let (name, value) = line.split_once(':')?;
                             name.eq_ignore_ascii_case("content-length")
                                 .then(|| value.trim().parse::<usize>().ok())?
                         })
@@ -265,7 +265,9 @@ async fn a_token_without_the_scope_is_refused_with_the_challenge() {
         .await
         .unwrap_err();
     match err {
-        mcp_core::Error::AuthRequired { challenge: Some(c) } => assert_eq!(c, challenge),
+        mcp_core::Error::AuthRequired {
+            challenge: Some(found),
+        } => assert_eq!(found, challenge),
         other => panic!("not a refusal with its challenge: {other}"),
     }
 }

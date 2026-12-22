@@ -159,7 +159,9 @@ impl Responses {
 
     /// Whether `stamp` is the request `key` is waiting for.
     pub(crate) fn is_current(&self, key: &ResponseKey, stamp: u64) -> bool {
-        self.waiting.get(key).is_some_and(|w| w.stamp == stamp)
+        self.waiting
+            .get(key)
+            .is_some_and(|waiting| waiting.stamp == stamp)
     }
 
     /// Stop the request under `key`. Its answer arrives as
@@ -180,7 +182,7 @@ impl Responses {
         let found = self
             .waiting
             .values_mut()
-            .find(|w| w.control.progress_token().as_ref() == Some(&update.token));
+            .find(|waiting| waiting.control.progress_token().as_ref() == Some(&update.token));
         match found {
             Some(waiting) => {
                 waiting.progress = Some(update);
@@ -206,9 +208,9 @@ impl Responses {
     /// once cleared), and stop the requests they wait for.
     pub(crate) fn forget_mode(&mut self, id: &str, mode: Mode) {
         self.map
-            .retain(|(server, m, _), _| !(server == id && *m == mode));
-        self.waiting.retain(|(server, m, _), waiting| {
-            let kept = !(server == id && *m == mode);
+            .retain(|(server, other, _), _| !(server == id && *other == mode));
+        self.waiting.retain(|(server, other, _), waiting| {
+            let kept = !(server == id && *other == mode);
             if !kept {
                 waiting.control.cancel();
             }
@@ -251,7 +253,7 @@ type Answer = Result<(Value, Duration, bool), mcp_core::Error>;
 /// Result of a bridge-executed request.
 type CallResult = Option<Result<(Value, Duration, bool), mcp_core::Error>>;
 
-/// `fut`, a `method` request, settled where it runs, on the runtime: the
+/// `future`, a `method` request, settled where it runs, on the runtime: the
 /// response it shows, checked against `output_schema` when the tool declared
 /// one, and, when `record` and there is anything to record, the copy of its
 /// result the history row keeps. A large result is never cloned or validated
@@ -261,9 +263,9 @@ async fn settled(
     record: bool,
     output_schema: Option<Value>,
     spec: Option<ServerSpec>,
-    fut: impl Future<Output = Answer>,
+    future: impl Future<Output = Answer>,
 ) -> (Response, Option<Value>) {
-    let mut response = outcome(method, Some(fut.await), spec.as_ref());
+    let mut response = outcome(method, Some(future.await), spec.as_ref());
     if let Some(schema) = &output_schema
         && response.status == ResponseStatus::Ok
     {
@@ -271,7 +273,7 @@ async fn settled(
     }
     // Recorded whenever there is anything to record, so a failure's error
     // data survives into History too.
-    let result = (record && !matches!(&response.raw, Value::Object(o) if o.is_empty()))
+    let result = (record && !matches!(&response.raw, Value::Object(object) if object.is_empty()))
         .then(|| response.raw.clone());
     (response, result)
 }
@@ -312,10 +314,10 @@ fn outcome(method: &'static str, result: CallResult, spec: Option<&ServerSpec>) 
         ),
         // Keep a server error's structured `data`: the response view shows
         // it as a tree under the message.
-        Some(Err(e)) => {
+        Some(Err(error)) => {
             // Only when the server sent structured `data`: the code and
             // message are already on the red line above.
-            let raw = match &e {
+            let raw = match &error {
                 mcp_core::Error::Server {
                     code,
                     message,
@@ -329,7 +331,7 @@ fn outcome(method: &'static str, result: CallResult, spec: Option<&ServerSpec>) 
             };
             (
                 raw,
-                ResponseStatus::Failed(crate::explain::explain(&e, spec)),
+                ResponseStatus::Failed(crate::explain::explain(&error, spec)),
                 Duration::ZERO,
             )
         }
@@ -415,7 +417,7 @@ impl AppState {
     }
 
     fn session(&self) -> Option<Session> {
-        self.server().and_then(|s| s.session.clone())
+        self.server().and_then(|server| server.session.clone())
     }
 
     /// Key under which a request for `name` in the current mode is shown.
@@ -445,8 +447,8 @@ impl AppState {
         let sent = args.clone();
         let output_schema = self
             .snapshot()
-            .and_then(|s| s.tool(&name))
-            .and_then(|t| t.output_schema.clone());
+            .and_then(|snapshot| snapshot.tool(&name))
+            .and_then(|tool| tool.output_schema.clone());
         self.start(
             Request {
                 method: "tools/call",
@@ -461,7 +463,7 @@ impl AppState {
                 session
                     .call_tool_with(&tool, args, &control)
                     .await
-                    .map(|o| (o.raw, o.elapsed, o.is_error))
+                    .map(|outcome| (outcome.raw, outcome.elapsed, outcome.is_error))
             },
             cx,
         );
@@ -496,7 +498,10 @@ impl AppState {
         if self.responses.get(&key).is_none() || self.responses.is_pending(&key) {
             return;
         }
-        let Some(session) = self.server_by_id(server_id).and_then(|s| s.session.clone()) else {
+        let Some(session) = self
+            .server_by_id(server_id)
+            .and_then(|server| server.session.clone())
+        else {
             return;
         };
         let read = Request {
@@ -521,7 +526,7 @@ impl AppState {
                 session
                     .read_resource_with(&target, &control)
                     .await
-                    .map(|o| (o.raw, o.elapsed, false))
+                    .map(|outcome| (outcome.raw, outcome.elapsed, false))
             },
             cx,
         );
@@ -560,7 +565,7 @@ impl AppState {
                 session
                     .get_prompt_with(&prompt, args, &control)
                     .await
-                    .map(|o| (o.raw, o.elapsed, false))
+                    .map(|outcome| (outcome.raw, outcome.elapsed, false))
             },
             cx,
         );
@@ -590,6 +595,26 @@ impl AppState {
                 self.get_prompt_as(key, record.name.clone(), args, cx);
             }
         }
+    }
+
+    /// Redraws the clock of a pending request, and stops once it is answered.
+    fn tick_while_pending(key: ResponseKey, stamp: u64, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(CLOCK_TICK).await;
+                let pending = this.update(cx, |state, cx| {
+                    let pending = state.responses.is_current(&key, stamp);
+                    if pending {
+                        cx.notify();
+                    }
+                    pending
+                });
+                if !matches!(pending, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     /// Send the request `send` builds with the control that stops it, show it
@@ -624,27 +649,10 @@ impl AppState {
         let record = record && self.store.is_some();
         self.changed(cx);
 
-        // The clock of a pending request moves, so it is redrawn while the
-        // request waits, and not once it is answered.
-        let ticking = key.clone();
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(CLOCK_TICK).await;
-                let pending = this.update(cx, |state, cx| {
-                    let pending = state.responses.is_current(&ticking, stamp);
-                    if pending {
-                        cx.notify();
-                    }
-                    pending
-                });
-                if !matches!(pending, Ok(true)) {
-                    break;
-                }
-            }
-        })
-        .detach();
-
-        let spec = self.server_by_id(&server_id).map(|s| s.record.spec.clone());
+        Self::tick_while_pending(key.clone(), stamp, cx);
+        let spec = self
+            .server_by_id(&server_id)
+            .map(|server| server.record.spec.clone());
         let unanswered = spec.clone();
         let run = bridge.run(settled(method, record, output_schema, spec, send(control)));
         cx.spawn(async move |this, cx| {
@@ -676,7 +684,7 @@ impl AppState {
                                 _ => CallStatus::Failed,
                             },
                             error: match &response.status {
-                                ResponseStatus::Failed(e) => Some(e.clone()),
+                                ResponseStatus::Failed(error) => Some(error.clone()),
                                 _ => None,
                             },
                             elapsed_ms,
@@ -694,7 +702,9 @@ impl AppState {
             let recorded = match call {
                 Some((store, call)) => Some(
                     bridge
-                        .run_blocking(move || store.record_call(call).map_err(|e| e.to_string()))
+                        .run_blocking(move || {
+                            store.record_call(call).map_err(|error| error.to_string())
+                        })
                         .await
                         .unwrap_or_else(|| Err("call recording task failed".into())),
                 ),
@@ -717,7 +727,7 @@ impl AppState {
                 let known = state.server_by_id(&server_id).is_some();
                 match recorded {
                     Some(Ok(record)) => state.push_history(record),
-                    Some(Err(e)) if known => state.note_failure(&not_recorded, e),
+                    Some(Err(error)) if known => state.note_failure(&not_recorded, error),
                     _ => {}
                 }
                 if let Some(entry) = state.server_by_id_mut(&server_id)

@@ -85,7 +85,8 @@ impl ToolForm {
         if raw {
             if let Ok(value) = self.collect_form(cx) {
                 let text = serde_json::to_string_pretty(&value).unwrap_or_default();
-                self.raw.update(cx, |e, cx| e.set_value(text, window, cx));
+                self.raw
+                    .update(cx, |editor, cx| editor.set_value(text, window, cx));
             }
         } else {
             let text = self.raw.read(cx).value().to_string();
@@ -106,7 +107,8 @@ impl ToolForm {
     /// value of another type, and an argument the schema does not name.
     pub fn load_value(&mut self, value: &Value, window: &mut Window, cx: &mut Context<Self>) {
         let text = serde_json::to_string_pretty(value).unwrap_or_default();
-        self.raw.update(cx, |e, cx| e.set_value(text, window, cx));
+        self.raw
+            .update(cx, |editor, cx| editor.set_value(text, window, cx));
         let state = FormState::from_value(&self.model, value).filter(|state| {
             let shown = state.to_json(&self.model);
             shown.is_ok_and(|shown| holds_all_of(&shown, value))
@@ -128,7 +130,7 @@ impl ToolForm {
     /// red, and an incomplete request is still worth copying.
     pub fn current_json(&self, cx: &Context<Self>) -> Value {
         let value = if self.raw_mode {
-            serde_json::from_str(&self.raw.read(cx).value()).map_err(|e| e.to_string())
+            serde_json::from_str(&self.raw.read(cx).value()).map_err(|error| error.to_string())
         } else {
             self.collect_form(cx)
         };
@@ -139,7 +141,8 @@ impl ToolForm {
     /// Errors are stored in `errors` and returned as `None`.
     pub fn validated_json(&mut self, cx: &mut Context<Self>) -> Option<Value> {
         let value = if self.raw_mode {
-            serde_json::from_str::<Value>(&self.raw.read(cx).value()).map_err(|e| format!("$: {e}"))
+            serde_json::from_str::<Value>(&self.raw.read(cx).value())
+                .map_err(|error| format!("$: {error}"))
         } else {
             self.collect_form(cx)
         };
@@ -150,8 +153,8 @@ impl ToolForm {
                 cx.notify();
                 self.errors.is_empty().then_some(value)
             }
-            Err(e) => {
-                self.errors = vec![e];
+            Err(error) => {
+                self.errors = vec![error];
                 cx.notify();
                 None
             }
@@ -163,7 +166,9 @@ impl ToolForm {
         let state = self
             .fields
             .read_into(&self.model, &self.state, &FieldPath::root(), cx);
-        state.to_json(&self.model).map_err(|e| e.to_string())
+        state
+            .to_json(&self.model)
+            .map_err(|error| error.to_string())
     }
 
     /// Changes the form's structure with `change`, keeping what was typed.
@@ -182,16 +187,16 @@ impl ToolForm {
 
     /// The raw editor (for the `Raw` tab), filling the height it is given.
     pub fn render_raw(&self, cx: &Context<Self>) -> AnyElement {
-        let t = *tokens(cx);
+        let theme = *tokens(cx);
         div()
             .id("raw-editor")
             .key_context(crate::actions::CODE_EDITOR)
             .flex_1()
             .min_h_0()
             .rounded(px(3.))
-            .bg(t.field)
+            .bg(theme.field)
             .border_1()
-            .border_color(t.hair)
+            .border_color(theme.hair)
             .px(px(4.))
             .py(px(6.))
             .child(

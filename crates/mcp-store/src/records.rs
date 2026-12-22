@@ -71,8 +71,8 @@ impl CallKind {
     }
 
     /// Parse a column value.
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
             "tool" => Some(Self::Tool),
             "resource" => Some(Self::Resource),
             "prompt" => Some(Self::Prompt),
@@ -104,8 +104,8 @@ impl CallStatus {
     }
 
     /// Parse a column value.
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
             "ok" => Some(Self::Ok),
             "tool_error" => Some(Self::ToolError),
             "failed" => Some(Self::Failed),

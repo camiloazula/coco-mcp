@@ -32,11 +32,11 @@ impl std::fmt::Debug for RequestUi {
 impl Workspace {
     /// Rebuild the dialog entities when the request at the head changes.
     pub fn sync_request_ui(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let head = self.state.read(cx).current_request().map(|p| {
+        let head = self.state.read(cx).current_request().map(|request| {
             (
-                p.server_id.clone(),
-                p.request.id.clone(),
-                p.request.kind.clone(),
+                request.server_id.clone(),
+                request.request.id.clone(),
+                request.request.kind.clone(),
             )
         });
         let Some((server_id, id, kind)) = head else {
@@ -62,7 +62,7 @@ impl Workspace {
             .state
             .read(cx)
             .server_by_id(&server_id)
-            .and_then(|s| s.roots.as_ref())
+            .and_then(|server| server.roots.as_ref())
             .map(|roots| {
                 roots
                     .iter()
@@ -114,7 +114,7 @@ impl Workspace {
             .state
             .read(cx)
             .current_request()
-            .map(|p| p.request.kind.clone());
+            .map(|request| request.request.kind.clone());
         let response = match kind {
             Some(ServerRequestKind::Elicitation { mode, .. }) => match mode {
                 ElicitationMode::Form { .. } => {
@@ -159,7 +159,7 @@ impl Workspace {
             None => return,
         };
         self.state
-            .update(cx, |s, cx| s.answer_request(response, cx));
+            .update(cx, |state, cx| state.answer_request(response, cx));
     }
 
     /// Answer the current request negatively (`Decline` / `Reject`).
@@ -168,7 +168,7 @@ impl Workspace {
             .state
             .read(cx)
             .current_request()
-            .map(|p| p.request.kind.clone());
+            .map(|request| request.request.kind.clone());
         let response = match kind {
             Some(ServerRequestKind::Elicitation { .. }) => ServerResponse::Elicitation {
                 action: ElicitationAction::Decline,
@@ -181,7 +181,7 @@ impl Workspace {
             None => return,
         };
         self.state
-            .update(cx, |s, cx| s.answer_request(response, cx));
+            .update(cx, |state, cx| state.answer_request(response, cx));
     }
 
     /// Dismiss the current request (`Cancel` for elicitations, reject otherwise).
@@ -190,7 +190,7 @@ impl Workspace {
             .state
             .read(cx)
             .current_request()
-            .map(|p| p.request.kind.clone());
+            .map(|request| request.request.kind.clone());
         let response = match kind {
             Some(ServerRequestKind::Elicitation { .. }) => ServerResponse::Elicitation {
                 action: ElicitationAction::Cancel,
@@ -202,6 +202,6 @@ impl Workspace {
             None => return,
         };
         self.state
-            .update(cx, |s, cx| s.answer_request(response, cx));
+            .update(cx, |state, cx| state.answer_request(response, cx));
     }
 }

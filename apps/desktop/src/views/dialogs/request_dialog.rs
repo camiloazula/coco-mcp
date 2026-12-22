@@ -88,13 +88,13 @@ fn wording(kind: &ServerRequestKind) -> Wording {
 
 /// Draws the overlay, when a request is waiting.
 pub fn render(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Option<AnyElement> {
-    ws.sync_request_ui(window, cx);
+    workspace.sync_request_ui(window, cx);
     let theme = *tokens(cx);
-    let question = question(ws.state.read(cx))?;
+    let question = question(workspace.state.read(cx))?;
     let wording = wording(&question.kind);
     let deprecated = question.is_deprecated.then(|| {
         muted(cx, 11., DEPRECATED)
@@ -110,11 +110,11 @@ pub fn render(
         .py(px(12.))
         .gap(px(10.))
         .children(deprecated)
-        .child(body(ws, &question.kind, window, cx));
+        .child(body(workspace, &question.kind, window, cx));
     let card = v_flex()
         .id("request-dialog")
         .key_context(DIALOG)
-        .track_focus(&ws.keyboard.dialog)
+        .track_focus(&workspace.keyboard.dialog)
         .on_action(cx.listener(|this, _: &DialogAccept, _, cx| this.accept_request(cx)))
         .w(px(520.))
         .max_h(px(600.))
@@ -206,17 +206,17 @@ fn answers(wording: &Wording, cx: &Context<Workspace>) -> impl IntoElement {
 /// The kind-specific body, followed by the whole request as a folded tree so
 /// nothing the server sent is hidden from the person answering it.
 fn body(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     kind: &ServerRequestKind,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let detail = kind_body(ws, kind, window, cx);
+    let detail = kind_body(workspace, kind, window, cx);
     let payload = Rc::new(crate::state::server_request_payload(kind));
-    let toggle = ws.collapse_toggle(cx);
+    let toggle = workspace.collapse_toggle(cx);
     let tree = json_tree_rc(
         payload.clone(),
-        &ws.folds(&toggle),
+        &workspace.folds(&toggle),
         REQUEST_TREE,
         Fit::Rows,
         cx,

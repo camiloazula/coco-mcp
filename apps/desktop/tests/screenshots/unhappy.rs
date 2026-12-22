@@ -20,10 +20,11 @@ fn finished(live: &mut Live, name: &str) -> (ResponseStatus, Value) {
         .update(|cx| live.state.read(cx).servers[0].record.id.clone());
     let key = (id, Mode::Tools, name.to_owned());
     let done = key.clone();
-    live.wait(&format!("{name} answers"), move |s: &AppState| {
-        s.responses
+    live.wait(&format!("{name} answers"), move |state: &AppState| {
+        state
+            .responses
             .get(&done)
-            .is_some_and(|r| r.status != ResponseStatus::Pending)
+            .is_some_and(|response| response.status != ResponseStatus::Pending)
     });
     live.cx.update(|cx| {
         let response = live.state.read(cx).responses.get(&key).unwrap();
@@ -47,8 +48,8 @@ pub(crate) fn failed_call_flow() {
     let read = |live: &mut Live, uri: &str| {
         let uri = uri.to_owned();
         live.cx.update(|cx| {
-            live.state.update(cx, |s, cx| {
-                s.read_resource("mock://text/hello".into(), uri, cx);
+            live.state.update(cx, |state, cx| {
+                state.read_resource("mock://text/hello".into(), uri, cx);
             });
         });
     };
@@ -74,8 +75,8 @@ pub(crate) fn crash_mid_session_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("stderr", json!({"lines": ["about to exit"]}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
-    let said = |s: &AppState| {
-        s.servers[0]
+    let said = |state: &AppState| {
+        state.servers[0]
             .log
             .rows()
             .iter()
@@ -84,20 +85,20 @@ pub(crate) fn crash_mid_session_flow() {
     live.wait("the stderr line is logged", said);
     live.call("exit", json!({"code": 3}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
-    live.wait("the session ends", |s| {
-        s.servers[0].status != Status::Connected
+    live.wait("the session ends", |state| {
+        state.servers[0].status != Status::Connected
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert!(said(s), "the log outlives the process");
-        assert!(!s.response_pending());
+        let state = live.state.read(cx);
+        assert!(said(state), "the log outlives the process");
+        assert!(!state.response_pending());
         assert_eq!(
-            s.servers[0].status,
+            state.servers[0].status,
             Status::Error("The server ended the session.".into()),
             "a crash is not a disconnect"
         );
         assert!(
-            s.servers[0]
+            state.servers[0]
                 .log
                 .rows()
                 .iter()
@@ -125,7 +126,7 @@ pub(crate) fn crash_mid_session_flow() {
         );
     });
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| s.move_item(1, cx));
+        live.state.update(cx, |state, cx| state.move_item(1, cx));
         assert_eq!(
             live.state.read(cx).listing.selected,
             before,
@@ -150,23 +151,28 @@ pub(crate) fn crash_mid_session_flow() {
             "no second form"
         );
     });
+    reconnect_after_the_crash(&mut live);
+}
+
+/// Connects again after the crash: first with a command that fails, then as saved.
+fn reconnect_after_the_crash(live: &mut Live) {
     // A reconnect that fails keeps the last connection's lists.
     let spec = live
         .cx
         .update(|cx| live.state.read(cx).servers[0].record.spec.clone());
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.servers[0].record.spec = mcp_core::ServerSpec::Stdio {
+        live.state.update(cx, |state, cx| {
+            state.servers[0].record.spec = mcp_core::ServerSpec::Stdio {
                 command: "/nonexistent/coco-mock".into(),
                 args: Vec::new(),
                 env: BTreeMap::default(),
                 cwd: None,
             };
-            s.connect(0, cx);
+            state.connect(0, cx);
         });
     });
-    live.wait("the reconnect fails", |s| {
-        matches!(s.servers[0].status, Status::Error(_))
+    live.wait("the reconnect fails", |state| {
+        matches!(state.servers[0].status, Status::Error(_))
     });
     live.ui(|window, _| {
         assert!(
@@ -177,19 +183,23 @@ pub(crate) fn crash_mid_session_flow() {
     live.cx.update(|cx| {
         assert!(live.state.read(cx).items_total() > 0);
         live.state
-            .update(cx, |s, _| s.servers[0].record.spec = spec);
+            .update(cx, |state, _| state.servers[0].record.spec = spec);
     });
     // The pane's Connect, with the settings as saved, just connects: the
     // tool selected before the crash is selected again, nothing is saved.
     let tool = live.cx.update(|cx| live.state.read(cx).selected_name());
     live.ui(|window, cx| window.click("connect", cx));
-    live.wait("it connects again", |s| {
-        s.servers[0].status == Status::Connected
+    live.wait("it connects again", |state| {
+        state.servers[0].status == Status::Connected
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert_eq!(s.selected_name(), tool, "the selection outlives the crash");
-        assert_eq!(s.form.screen, Screen::Detail, "no edit form was opened");
+        let state = live.state.read(cx);
+        assert_eq!(
+            state.selected_name(),
+            tool,
+            "the selection outlives the crash"
+        );
+        assert_eq!(state.form.screen, Screen::Detail, "no edit form was opened");
     });
     live.ui(|window, _| {
         assert!(
@@ -212,8 +222,10 @@ pub(crate) fn edit_form_follows_the_session_flow() {
     live.ui(|window, _| {
         assert_eq!(window.find("connect").label(), Some("Save & reconnect"));
     });
-    live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.toggle_connection(0, cx)));
+    live.cx.update(|cx| {
+        live.state
+            .update(cx, |state, cx| state.toggle_connection(0, cx));
+    });
     live.ui(|window, _| {
         assert_eq!(
             window.find("connect").label(),
@@ -221,10 +233,12 @@ pub(crate) fn edit_form_follows_the_session_flow() {
             "no session to end"
         );
     });
-    live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.toggle_connection(0, cx)));
-    live.wait("connected again", |s| {
-        s.servers[0].status == Status::Connected
+    live.cx.update(|cx| {
+        live.state
+            .update(cx, |state, cx| state.toggle_connection(0, cx));
+    });
+    live.wait("connected again", |state| {
+        state.servers[0].status == Status::Connected
     });
     live.ui(|window, _| {
         assert_eq!(window.find("connect").label(), Some("Save & reconnect"));
@@ -246,24 +260,26 @@ pub(crate) fn request_outcomes_flow() {
     // once the first has arrived, so they are always shown in this order.
     live.show(Mode::Tools);
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.call_tool("elicit".into(), json!({"question": "first?"}), cx);
+        live.state.update(cx, |state, cx| {
+            state.call_tool("elicit".into(), json!({"question": "first?"}), cx);
         });
     });
-    live.wait("the first request arrives", |s| s.pending.len() == 1);
+    live.wait("the first request arrives", |state| {
+        state.pending.len() == 1
+    });
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.call_tool("sample".into(), json!({"prompt": "second"}), cx);
+        live.state.update(cx, |state, cx| {
+            state.call_tool("sample".into(), json!({"prompt": "second"}), cx);
         });
     });
-    live.wait("both requests arrive", |s| s.pending.len() == 2);
+    live.wait("both requests arrive", |state| state.pending.len() == 2);
     let sampling_shown = |live: &mut Live| {
         live.cx.update(|cx| {
             matches!(
                 live.state
                     .read(cx)
                     .current_request()
-                    .map(|p| &p.request.kind),
+                    .map(|request| &request.request.kind),
                 Some(mcp_core::ServerRequestKind::Sampling(_))
             )
         })
@@ -274,7 +290,7 @@ pub(crate) fn request_outcomes_flow() {
     );
     snap(&mut live.cx, live.handle, "51-queued-requests");
     live.ui(|window, cx| window.click("req-decline", cx));
-    live.wait("the first is answered", |s| s.pending.len() == 1);
+    live.wait("the first is answered", |state| state.pending.len() == 1);
     assert!(sampling_shown(&mut live), "the sampling request is next");
     live.ui(|window, cx| window.click("req-cancel", cx));
     assert_eq!(text(&finished(&mut live, "elicit").1), "declined");
@@ -300,9 +316,9 @@ pub(crate) fn request_outcomes_flow() {
     );
     wait_for_request(&mut live.cx, live.handle, &live.state);
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
+        let state = live.state.read(cx);
         assert!(matches!(
-            s.current_request().map(|p| &p.request.kind),
+            state.current_request().map(|request| &request.request.kind),
             Some(mcp_core::ServerRequestKind::Elicitation {
                 mode: mcp_core::ElicitationMode::Url { .. },
                 ..
@@ -319,8 +335,8 @@ pub(crate) fn replay_reads_and_prompts_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Resources, "mock://text/hello");
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.read_resource("mock://text/hello".into(), "mock://text/hello".into(), cx);
+        live.state.update(cx, |state, cx| {
+            state.read_resource("mock://text/hello".into(), "mock://text/hello".into(), cx);
         });
     });
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -329,18 +345,20 @@ pub(crate) fn replay_reads_and_prompts_flow() {
     args.insert("name".into(), json!("Ada"));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.get_prompt("greet".into(), args, cx));
+            .update(cx, |state, cx| state.get_prompt("greet".into(), args, cx));
     });
     assert_eq!(live.answered().0, ResponseStatus::Ok);
 
     live.show(Mode::History);
-    live.wait("both are recorded", |s| s.count(Mode::History) == Some(2));
+    live.wait("both are recorded", |state| {
+        state.count(Mode::History) == Some(2)
+    });
     for (name, recorded) in [("greet", 3), ("mock://text/hello", 4)] {
-        let ix = item_index(&mut live.cx, &live.state, name);
-        live.ui(|window, cx| window.click(("item", ix), cx));
+        let index = item_index(&mut live.cx, &live.state, name);
+        live.ui(|window, cx| window.click(("item", index), cx));
         live.ui(|window, cx| window.click("replay", cx));
-        live.wait(&format!("{name} is replayed"), move |s| {
-            s.count(Mode::History) == Some(recorded)
+        live.wait(&format!("{name} is replayed"), move |state| {
+            state.count(Mode::History) == Some(recorded)
         });
         assert_eq!(live.answered().0, ResponseStatus::Ok, "{name}");
     }
@@ -348,7 +366,7 @@ pub(crate) fn replay_reads_and_prompts_flow() {
     assert!(
         raw["contents"][0]["text"]
             .as_str()
-            .is_some_and(|t| t.starts_with("Hello")),
+            .is_some_and(|text| text.starts_with("Hello")),
         "{raw}"
     );
 }
@@ -396,9 +414,9 @@ fn failure(live: &mut Live) -> String {
 pub(crate) fn refused_token_flow() {
     let (_server, mut live) = bearer_live(2, "s3cret", "expired");
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
-    live.wait("the token is refused", |s| {
-        matches!(s.servers[0].status, Status::Error(_))
+        .update(|cx| live.state.update(cx, |state, cx| state.connect(0, cx)));
+    live.wait("the token is refused", |state| {
+        matches!(state.servers[0].status, Status::Error(_))
     });
     let text = failure(&mut live);
     assert_eq!(
@@ -429,8 +447,10 @@ pub(crate) fn refused_token_flow() {
 pub(crate) fn expired_token_flow() {
     let (server, mut live) = bearer_live(3, "s3cret", "s3cret");
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
-    live.wait("connected", |s| s.servers[0].status == Status::Connected);
+        .update(|cx| live.state.update(cx, |state, cx| state.connect(0, cx)));
+    live.wait("connected", |state| {
+        state.servers[0].status == Status::Connected
+    });
     server.revoke_tokens();
     live.call("add", json!({"a": 1, "b": 2}));
     match live.answered().0 {
@@ -458,9 +478,9 @@ pub(crate) fn unreachable_server_flow() {
     );
     let mut live = crate::protocol::open(model, mcp_store::Store::open_in_memory().unwrap());
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
-    live.wait("the connect fails", |s| {
-        matches!(s.servers[0].status, Status::Error(_))
+        .update(|cx| live.state.update(cx, |state, cx| state.connect(0, cx)));
+    live.wait("the connect fails", |state| {
+        matches!(state.servers[0].status, Status::Error(_))
     });
     let text = failure(&mut live);
     assert!(
@@ -483,7 +503,7 @@ pub(crate) fn unreachable_server_flow() {
         window.input("still typing", cx);
     });
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
+        .update(|cx| live.state.update(cx, |state, cx| state.connect(0, cx)));
     live.ui(|window, _| {
         assert_eq!(
             window.find("name").value(),
@@ -491,8 +511,8 @@ pub(crate) fn unreachable_server_flow() {
             "kept while connecting"
         );
     });
-    live.wait("the connect fails again", |s| {
-        matches!(s.servers[0].status, Status::Error(_))
+    live.wait("the connect fails again", |state| {
+        matches!(state.servers[0].status, Status::Error(_))
     });
     live.ui(|window, _| {
         assert_eq!(
@@ -539,14 +559,14 @@ pub(crate) fn unreachable_server_flow() {
         window.input("http://127.0.0.1:9/mcp", cx);
         window.click("connect", cx);
     });
-    live.wait("the connect fails once more", |s| {
-        matches!(s.servers[0].status, Status::Error(_))
+    live.wait("the connect fails once more", |state| {
+        matches!(state.servers[0].status, Status::Error(_))
     });
     assert!(!status(&mut live).contains(reason));
     live.cx.update(|cx| {
-        live.state.update(cx, |s, cx| {
-            s.log_view.is_open = true;
-            s.log_view.is_zoomed = true;
+        live.state.update(cx, |state, cx| {
+            state.log_view.is_open = true;
+            state.log_view.is_zoomed = true;
             cx.notify();
         });
     });
@@ -575,13 +595,16 @@ pub(crate) fn form_stays_until_connected_flow() {
         window.input("nope-not-a-server", cx);
         window.click("connect", cx);
     });
-    live.wait("the connect fails", |s| {
-        matches!(s.servers.first().map(|e| &e.status), Some(Status::Error(_)))
+    live.wait("the connect fails", |state| {
+        matches!(
+            state.servers.first().map(|server| &server.status),
+            Some(Status::Error(_))
+        )
     });
     live.cx.update(|cx| {
-        let s = live.state.read(cx);
-        assert_eq!(s.form.screen, Screen::AddServer, "the form stays");
-        assert_eq!(s.form.editing, Some(0), "on the saved server");
+        let state = live.state.read(cx);
+        assert_eq!(state.form.screen, Screen::AddServer, "the form stays");
+        assert_eq!(state.form.editing, Some(0), "on the saved server");
     });
     live.ui(|window, _| {
         assert!(
@@ -599,11 +622,11 @@ pub(crate) fn form_stays_until_connected_flow() {
         window.input(&mock, cx);
         window.click("connect", cx);
     });
-    live.wait("the fixed command connects", |s| {
-        s.servers[0].status == Status::Connected
+    live.wait("the fixed command connects", |state| {
+        state.servers[0].status == Status::Connected
     });
-    live.wait("the form closes", |s| {
-        s.form.screen == Screen::Detail && s.form.editing.is_none()
+    live.wait("the form closes", |state| {
+        state.form.screen == Screen::Detail && state.form.editing.is_none()
     });
     assert_eq!(
         live.store.list_servers().unwrap().len(),

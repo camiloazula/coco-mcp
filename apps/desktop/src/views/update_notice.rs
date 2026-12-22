@@ -25,15 +25,15 @@ const WIDTH: f32 = 300.;
 /// The status bar's note, when there is a release to announce.
 pub(super) fn note(cx: &App) -> Option<AnyElement> {
     let notice = cx.try_global::<Update>()?.notice()?;
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let label = format!("{} available", notice.latest.version);
     Some(
         div()
             .id("update-note")
             .flex_none()
-            .text_color(t.accent)
+            .text_color(theme.accent)
             .cursor_pointer()
-            .hover(|s| s.text_color(t.fg))
+            .hover(|style| style.text_color(theme.fg))
             .aria_label(label.clone())
             .on_click(|_, _, cx| update::toggle(cx))
             .child(label)

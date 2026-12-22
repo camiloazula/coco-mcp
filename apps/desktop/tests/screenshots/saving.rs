@@ -54,9 +54,9 @@ pub(crate) fn persistence_unavailable_flow() {
     })
     .unwrap();
     cx.update(|cx| {
-        let s = state.read(cx);
-        assert!(s.servers.is_empty(), "nothing looks saved");
-        assert_eq!(s.form.screen, Screen::AddServer, "the form stays open");
+        let state = state.read(cx);
+        assert!(state.servers.is_empty(), "nothing looks saved");
+        assert_eq!(state.form.screen, Screen::AddServer, "the form stays open");
     });
     snap(&mut cx, handle, "32-persistence-unavailable");
 
@@ -77,9 +77,9 @@ pub(crate) fn persistence_unavailable_flow() {
     .unwrap();
     cx.update(|cx| import_small_config(&workspace, cx));
     cx.update(|cx| {
-        let s = state.read(cx);
-        assert!(s.servers.is_empty(), "an import is refused too");
-        assert!(matches!(s.persistence, Persistence::Unavailable(_)));
+        let state = state.read(cx);
+        assert!(state.servers.is_empty(), "an import is refused too");
+        assert!(matches!(state.persistence, Persistence::Unavailable(_)));
     });
     assert!(secrets.is_empty(), "no token was left in the keyring");
 }
@@ -120,7 +120,7 @@ pub(crate) fn failed_write_flow() {
 
     // The row disappears behind the app's back.
     assert!(store.delete_server(&record.id).unwrap());
-    cx.update(|cx| state.update(cx, |s, cx| s.connect(0, cx)));
+    cx.update(|cx| state.update(cx, |state, cx| state.connect(0, cx)));
     for _ in 0..200 {
         std::thread::sleep(std::time::Duration::from_millis(50));
         cx.run_until_parked();
@@ -128,15 +128,15 @@ pub(crate) fn failed_write_flow() {
         if status == Status::Connected {
             break;
         }
-        if let Status::Error(e) = status {
-            panic!("connect failed: {e}");
+        if let Status::Error(error) = status {
+            panic!("connect failed: {error}");
         }
     }
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        let s = state.read(cx);
-        assert_eq!(s.servers[0].status, Status::Connected);
-        match &s.persistence {
+        let state = state.read(cx);
+        assert_eq!(state.servers[0].status, Status::Connected);
+        match &state.persistence {
             Persistence::Failed(reason) => assert!(
                 reason.starts_with("snapshot of `mock` was not stored"),
                 "{reason}"
@@ -167,8 +167,8 @@ pub(crate) fn failed_write_flow() {
         coco_mcp::calls::ResponseStatus::Ok
     );
     cx.update(|cx| {
-        let s = state.read(cx);
-        match &s.persistence {
+        let state = state.read(cx);
+        match &state.persistence {
             Persistence::Failed(reason) => assert!(
                 reason.starts_with("call to `echo` was not recorded"),
                 "{reason}"
@@ -176,7 +176,7 @@ pub(crate) fn failed_write_flow() {
             other => panic!("expected a failed write, got {other:?}"),
         }
         assert!(
-            s.servers[0].history.calls().is_empty(),
+            state.servers[0].history.calls().is_empty(),
             "nothing was recorded"
         );
     });
@@ -274,7 +274,7 @@ pub(crate) fn stored_token_read_later_flow() {
 
     cx.update(|cx| {
         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("before".into()));
-        workspace.update(cx, |ws, cx| copy_bearer_token(ws, cx));
+        workspace.update(cx, |workspace, cx| copy_bearer_token(workspace, cx));
         assert_eq!(
             cx.read_from_clipboard()
                 .and_then(|item| item.text())

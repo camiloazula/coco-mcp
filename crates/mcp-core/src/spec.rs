@@ -100,10 +100,10 @@ impl ProtocolMode {
     }
 
     /// Parse [`Self::as_str`] (case-insensitive).
-    pub fn parse(s: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
-            .find(|mode| mode.as_str().eq_ignore_ascii_case(s.trim()))
+            .find(|mode| mode.as_str().eq_ignore_ascii_case(text.trim()))
     }
 }
 
@@ -172,7 +172,7 @@ mod tests {
     fn a_stdio_label_quotes_an_argument_with_a_space() {
         let stdio = |args: &[&str]| ServerSpec::Stdio {
             command: "srv".into(),
-            args: args.iter().map(|a| (*a).to_owned()).collect(),
+            args: args.iter().map(|word| (*word).to_owned()).collect(),
             env: BTreeMap::new(),
             cwd: None,
         };

@@ -9,32 +9,32 @@ use super::{
 use crate::views::Workspace;
 
 /// Copy the whole response, or say why there is nothing to copy.
-pub fn copy_response(ws: &Workspace, cx: &mut Context<Workspace>) {
-    match response_json(ws, cx) {
+pub fn copy_response(workspace: &Workspace, cx: &mut Context<Workspace>) {
+    match response_json(workspace, cx) {
         Some(text) => crate::clip::copy(text, "response", cx),
         None => crate::clip::announce_nothing("No response yet", cx),
     }
 }
 
 /// Copy the current request as a JSON-RPC message.
-pub fn copy_request(ws: &Workspace, cx: &mut Context<Workspace>) {
-    match request_message(ws, cx) {
+pub fn copy_request(workspace: &Workspace, cx: &mut Context<Workspace>) {
+    match request_message(workspace, cx) {
         Some(message) => crate::clip::copy(mcp_exchange::pretty(&message), "request", cx),
         None => crate::clip::announce_nothing("Nothing selected to send", cx),
     }
 }
 
 /// Copy the current request as a `curl` command.
-pub fn copy_request_curl(ws: &Workspace, cx: &mut Context<Workspace>) {
-    match request_curl(ws, cx) {
+pub fn copy_request_curl(workspace: &Workspace, cx: &mut Context<Workspace>) {
+    match request_curl(workspace, cx) {
         Some(text) => crate::clip::copy(text, "curl command", cx),
         None => crate::clip::announce_nothing("A curl command needs an HTTP server", cx),
     }
 }
 
 /// Copy the client configuration, naming any credential left out of it.
-pub fn copy_server_config(ws: &Workspace, cx: &mut Context<Workspace>) {
-    let config = client_config(ws, cx);
+pub fn copy_server_config(workspace: &Workspace, cx: &mut Context<Workspace>) {
+    let config = client_config(workspace, cx);
     let note = if config.notes.is_empty() {
         "config".to_owned()
     } else {
@@ -46,16 +46,16 @@ pub fn copy_server_config(ws: &Workspace, cx: &mut Context<Workspace>) {
 /// Copy the selected server's bearer token. A keyring can block (a locked
 /// keychain asks the user), so it is read on the blocking pool; a model
 /// without a bridge reads it in place.
-pub fn copy_bearer_token(ws: &Workspace, cx: &mut Context<Workspace>) {
+pub fn copy_bearer_token(workspace: &Workspace, cx: &mut Context<Workspace>) {
     let (key, secrets, bridge) = {
-        let state = ws.state.read(cx);
+        let state = workspace.state.read(cx);
         let key = state
             .server()
-            .and_then(|s| crate::state::keyring_id(&s.record.spec));
+            .and_then(|server| crate::state::keyring_id(&server.record.spec));
         (key, state.secrets.clone(), state.bridge.clone())
     };
     let (Some(key), Some(bridge)) = (key, bridge) else {
-        return copy_token(bearer_token(ws, cx), cx);
+        return copy_token(bearer_token(workspace, cx), cx);
     };
     let read = bridge.run_blocking(move || secrets.get(&key).ok().flatten());
     cx.spawn(async move |_, cx| {
@@ -67,8 +67,8 @@ pub fn copy_bearer_token(ws: &Workspace, cx: &mut Context<Workspace>) {
 
 /// Ask for a path and write one of the exports there once it is ready
 /// ([`export_ready`]).
-pub fn export_file(ws: &Workspace, kind: Export, cx: &mut Context<Workspace>) {
-    let mut export = export_ready(ws, kind, cx);
+pub fn export_file(workspace: &Workspace, kind: Export, cx: &mut Context<Workspace>) {
+    let mut export = export_ready(workspace, kind, cx);
     match export.try_recv() {
         Ok(Some(export)) => save_export(kind, export, cx),
         Ok(None) => cx

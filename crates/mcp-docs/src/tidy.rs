@@ -79,7 +79,9 @@ fn tags(html: &str, anchors: &Anchors) -> String {
             "a" => {
                 in_link = true;
                 let href = attribute(tag, "href").unwrap_or_default();
-                let inside = href.strip_prefix('#').map(|f| anchors.fragment(f));
+                let inside = href
+                    .strip_prefix('#')
+                    .map(|fragment| anchors.fragment(fragment));
                 if href.is_empty() || inside == Some(None) {
                     dropped = true;
                 } else if let Some(Some(id)) = inside {
@@ -145,7 +147,11 @@ fn tags(html: &str, anchors: &Anchors) -> String {
 fn tag_name(tag: &str) -> &str {
     let inner = &tag[1..tag.len() - 1];
     let end = inner
-        .find(|c: char| c.is_whitespace() || c == '>' || (c == '/' && !inner.starts_with('/')))
+        .find(|character: char| {
+            character.is_whitespace()
+                || character == '>'
+                || (character == '/' && !inner.starts_with('/'))
+        })
         .unwrap_or(inner.len());
     &inner[..end]
 }

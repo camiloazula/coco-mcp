@@ -12,9 +12,9 @@ use gpui_kit::{
 use crate::theme::tokens;
 use crate::views::{Workspace, accent_button, labelled, mono, muted};
 
-pub(super) fn settings(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
-    let t = *tokens(cx);
-    let Some((name, target, protocol)) = ws.state.read(cx).server().map(|server| {
+pub(super) fn settings(workspace: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
+    let theme = *tokens(cx);
+    let Some((name, target, protocol)) = workspace.state.read(cx).server().map(|server| {
         (
             server.record.name.clone(),
             server.record.spec.label(),
@@ -27,9 +27,9 @@ pub(super) fn settings(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElemen
         h_flex()
             .gap(px(16.))
             .child(muted(cx, 12., label).w(px(140.)).flex_none())
-            .child(mono(cx, 12., value).min_w_0().text_color(t.fg))
+            .child(mono(cx, 12., value).min_w_0().text_color(theme.fg))
     };
-    let state = ws.state.clone();
+    let state = workspace.state.clone();
     let edit = accent_button(cx, "Edit server", 24.)
         .id("edit-server-settings")
         .on_click(move |_, _, cx| state.update(cx, crate::state::AppState::show_edit_selected))

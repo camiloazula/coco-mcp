@@ -17,18 +17,18 @@ use crate::theme::tokens;
 /// The overlay, when a menu is open.
 pub(crate) fn render(cx: &App) -> Option<AnyElement> {
     let (entries, position) = clip::menu(cx)?;
-    let t = *tokens(cx);
-    let rows = entries.into_iter().enumerate().map(|(ix, entry)| {
+    let theme = *tokens(cx);
+    let rows = entries.into_iter().enumerate().map(|(index, entry)| {
         div()
-            .id(("copy-menu", ix))
+            .id(("copy-menu", index))
             .px(px(10.))
             .py(px(4.))
             .rounded(px(2.))
             .text_size(px(12.))
-            .text_color(t.fg)
+            .text_color(theme.fg)
             .whitespace_nowrap()
             .cursor_pointer()
-            .hover(|s| s.bg(t.hover))
+            .hover(|style| style.bg(theme.hover))
             .on_click(move |_, _, cx| {
                 clip::copy(entry.text.clone(), &entry.what, cx);
                 clip::close_menu(cx);
@@ -56,9 +56,9 @@ pub(crate) fn render(cx: &App) -> Option<AnyElement> {
                     .min_w(px(160.))
                     .p(px(4.))
                     .gap(px(1.))
-                    .bg(t.bg)
+                    .bg(theme.bg)
                     .border_1()
-                    .border_color(t.hair)
+                    .border_color(theme.hair)
                     .rounded(px(3.))
                     .children(rows),
             )

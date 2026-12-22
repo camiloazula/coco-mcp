@@ -39,17 +39,17 @@ impl FieldInputs {
         cx: &App,
     ) -> FormState {
         match (model, state) {
-            (FormModel::Text { .. }, FormState::Text(s)) => {
-                FormState::Text(self.text_at(path.text(), s, cx))
+            (FormModel::Text { .. }, FormState::Text(text)) => {
+                FormState::Text(self.text_at(path.text(), text, cx))
             }
-            (FormModel::Number { .. }, FormState::Number(s)) => {
-                FormState::Number(self.text_at(path.text(), s, cx))
+            (FormModel::Number { .. }, FormState::Number(text)) => {
+                FormState::Number(self.text_at(path.text(), text, cx))
             }
-            (FormModel::Integer { .. }, FormState::Integer(s)) => {
-                FormState::Integer(self.text_at(path.text(), s, cx))
+            (FormModel::Integer { .. }, FormState::Integer(text)) => {
+                FormState::Integer(self.text_at(path.text(), text, cx))
             }
-            (FormModel::Enum { .. }, FormState::Enum(ix)) => {
-                FormState::Enum(self.chosen_at(path.text(), cx).or(*ix))
+            (FormModel::Enum { .. }, FormState::Enum(index)) => {
+                FormState::Enum(self.chosen_at(path.text(), cx).or(*index))
             }
             (FormModel::Object { fields, .. }, FormState::Object(values)) => FormState::Object(
                 fields
@@ -67,7 +67,7 @@ impl FieldInputs {
                 values
                     .iter()
                     .enumerate()
-                    .map(|(i, v)| self.read_into(items, v, &path.item(i), cx))
+                    .map(|(i, state)| self.read_into(items, state, &path.item(i), cx))
                     .collect(),
             ),
             (FormModel::OneOf { variants, .. }, FormState::OneOf { selected, states }) => {
@@ -77,15 +77,18 @@ impl FieldInputs {
                         .iter()
                         .zip(states)
                         .enumerate()
-                        .map(|(i, (v, s))| self.read_into(&v.model, s, &path.variant(i), cx))
+                        .map(|(i, (variant, state))| {
+                            self.read_into(&variant.model, state, &path.variant(i), cx)
+                        })
                         .collect(),
                 }
             }
-            (FormModel::Unknown { .. }, FormState::Raw(text)) => FormState::Raw(
-                self.editors
-                    .get(path.text())
-                    .map_or_else(|| text.clone(), |e| e.read(cx).value().to_string()),
-            ),
+            (FormModel::Unknown { .. }, FormState::Raw(text)) => {
+                FormState::Raw(self.editors.get(path.text()).map_or_else(
+                    || text.clone(),
+                    |editor| editor.read(cx).value().to_string(),
+                ))
+            }
             (_, other) => other.clone(),
         }
     }

@@ -37,11 +37,11 @@ impl Workspace {
             state
         };
         self.palette.is_open = true;
-        state.update(cx, |s, cx| s.set_query("", window, cx));
+        state.update(cx, |command, cx| command.set_query("", window, cx));
         // The palette is created inside this render pass; focusing must wait
         // until it has laid out once.
         window.defer(cx, move |window, cx| {
-            state.update(cx, |s, cx| s.focus(window, cx));
+            state.update(cx, |command, cx| command.focus(window, cx));
         });
         cx.notify();
     }
@@ -58,16 +58,16 @@ impl Workspace {
 
 /// The palette overlay, when open.
 pub(crate) fn render(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     _window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Option<AnyElement> {
-    if !ws.palette.is_open {
+    if !workspace.palette.is_open {
         return None;
     }
-    let state = ws.palette.commands.clone()?;
-    let t = *tokens(cx);
-    let entries = entries::groups(ws.state.read(cx), cx);
+    let state = workspace.palette.commands.clone()?;
+    let theme = *tokens(cx);
+    let entries = entries::groups(workspace.state.read(cx), cx);
     let close_confirm = cx.entity();
     let close_cancel = cx.entity();
     let command = entries.into_iter().fold(
@@ -81,18 +81,18 @@ pub(crate) fn render(
         .id("command-palette")
         .on_click(|_, _, cx| cx.stop_propagation())
         .w(px(560.))
-        .bg(t.bg)
+        .bg(theme.bg)
         .border_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .rounded(px(3.))
         .overflow_hidden()
         .child(
             command
                 .on_confirm(move |_, window, cx| {
-                    close_confirm.update(cx, |ws, cx| ws.close_palette(window, cx));
+                    close_confirm.update(cx, |workspace, cx| workspace.close_palette(window, cx));
                 })
                 .on_cancel(move |window, cx| {
-                    close_cancel.update(cx, |ws, cx| ws.close_palette(window, cx));
+                    close_cancel.update(cx, |workspace, cx| workspace.close_palette(window, cx));
                 }),
         )
         .test_support();
@@ -109,7 +109,7 @@ pub(crate) fn render(
             .pt(px(96.))
             .bg(hsla(0., 0., 0., 0.4))
             .on_click(move |_, window, cx| {
-                backdrop.update(cx, |ws, cx| ws.close_palette(window, cx));
+                backdrop.update(cx, |workspace, cx| workspace.close_palette(window, cx));
             })
             .child(card)
             .into_any_element(),

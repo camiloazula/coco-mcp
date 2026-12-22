@@ -60,9 +60,9 @@ pub(super) fn parse_cwd(text: &str) -> Option<PathBuf> {
 /// surrounding spaces, so an untouched field keeps its map through [`KeptText`].
 pub(super) fn join_pairs(map: &BTreeMap<String, String>, sep: char) -> String {
     map.iter()
-        .map(|(k, v)| match sep {
-            ':' => format!("{k}: {v}"),
-            _ => format!("{k}{sep}{v}"),
+        .map(|(key, value)| match sep {
+            ':' => format!("{key}: {value}"),
+            _ => format!("{key}{sep}{value}"),
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -74,11 +74,11 @@ pub(super) fn join_pairs(map: &BTreeMap<String, String>, sep: char) -> String {
 /// survives only through [`KeptText`].
 pub(super) fn parse_pairs(text: &str, sep: char) -> Result<BTreeMap<String, String>, String> {
     let mut map = BTreeMap::new();
-    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        let (k, v) = line
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let (key, value) = line
             .split_once(sep)
             .ok_or_else(|| format!("`{line}` must be `KEY{sep}value`"))?;
-        map.insert(k.trim().to_owned(), v.trim().to_owned());
+        map.insert(key.trim().to_owned(), value.trim().to_owned());
     }
     Ok(map)
 }

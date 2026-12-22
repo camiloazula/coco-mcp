@@ -14,7 +14,7 @@ fn snapshot_prints_tools_resources_prompts() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|t| t["name"].as_str().unwrap())
+        .map(|tool| tool["name"].as_str().unwrap())
         .collect();
     assert!(tools.contains(&"echo"));
     assert_eq!(snap["resources"].as_array().unwrap().len(), 8);
@@ -40,7 +40,7 @@ fn snapshot_connects_in_each_protocol_mode() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|t| t["name"] == "echo")
+                .any(|tool| tool["name"] == "echo")
         );
     }
     let out = run_with(
@@ -80,7 +80,7 @@ fn snapshot_out_file_round_trips_as_a_source() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|t| t["name"] == "multiply")
+            .any(|tool| tool["name"] == "multiply")
     );
     let _ = std::fs::remove_file(file);
 }
@@ -96,7 +96,7 @@ fn snapshot_warns_about_a_list_that_failed() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|t| t["name"] == "echo")
+            .any(|tool| tool["name"] == "echo")
     );
     assert_eq!(snap["listFailures"].as_array().unwrap().len(), 1);
     assert_eq!(snap["listFailures"][0]["method"], "resources/list");

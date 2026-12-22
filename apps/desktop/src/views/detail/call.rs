@@ -64,7 +64,7 @@ impl Workspace {
                 .state
                 .read(cx)
                 .selected_tool()
-                .map(|t| t.input_schema.clone())
+                .map(|tool| tool.input_schema.clone())
         {
             self.selection.form = Some(cx.new(|cx| ToolForm::new(&schema, window, cx)));
         }
@@ -119,8 +119,8 @@ impl Workspace {
             return;
         }
         let (mode, name) = {
-            let s = self.state.read(cx);
-            (s.listing.mode, s.selected_name())
+            let state = self.state.read(cx);
+            (state.listing.mode, state.selected_name())
         };
         let Some(name) = name else {
             return;
@@ -132,20 +132,27 @@ impl Workspace {
                 };
                 let args = form.update(cx, ToolForm::validated_json);
                 if let Some(args) = args {
-                    self.state.update(cx, |s, cx| s.call_tool(name, args, cx));
+                    self.state
+                        .update(cx, |state, cx| state.call_tool(name, args, cx));
                 }
             }
             Mode::Resources => {
                 let uri = self.expand_template(&name, cx);
                 self.state
-                    .update(cx, |s, cx| s.read_resource(name, uri, cx));
+                    .update(cx, |state, cx| state.read_resource(name, uri, cx));
             }
             Mode::Prompts => {
                 let arg_names: Vec<String> = self
                     .state
                     .read(cx)
                     .selected_prompt()
-                    .map(|p| p.arguments.iter().map(|a| a.name.clone()).collect())
+                    .map(|prompt| {
+                        prompt
+                            .arguments
+                            .iter()
+                            .map(|argument| argument.name.clone())
+                            .collect()
+                    })
                     .unwrap_or_default();
                 let mut args = Map::new();
                 for arg in arg_names {
@@ -156,14 +163,15 @@ impl Workspace {
                         }
                     }
                 }
-                self.state.update(cx, |s, cx| s.get_prompt(name, args, cx));
+                self.state
+                    .update(cx, |state, cx| state.get_prompt(name, args, cx));
             }
             // The Server view has nothing to send.
             Mode::Server => {}
             Mode::History => {
                 let record = self.state.read(cx).selected_call().cloned();
                 if let Some(record) = record {
-                    self.state.update(cx, |s, cx| s.replay(&record, cx));
+                    self.state.update(cx, |state, cx| state.replay(&record, cx));
                 }
             }
         }
@@ -175,7 +183,7 @@ impl Workspace {
     pub fn focus_detail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sync_selection(window, cx);
         if let Some(form) = self.selection.form.clone() {
-            form.update(cx, |f, cx| f.focus_first(window, cx));
+            form.update(cx, |form, cx| form.focus_first(window, cx));
             return;
         }
         let first = {
@@ -183,8 +191,8 @@ impl Workspace {
             match state.listing.mode {
                 Mode::Prompts => state
                     .selected_prompt()
-                    .and_then(|p| p.arguments.first())
-                    .map(|a| a.name.clone()),
+                    .and_then(|prompt| prompt.arguments.first())
+                    .map(|argument| argument.name.clone()),
                 Mode::Resources => state
                     .selected_name()
                     .and_then(|name| template_variables(&name).into_iter().next())
@@ -206,7 +214,7 @@ impl Workspace {
         };
         // Without a session the pane shows the server's settings, and the
         // form would be filled out of sight.
-        if self.state.read(cx).server().map(|s| &s.status) != Some(&Status::Connected) {
+        if self.state.read(cx).server().map(|server| &server.status) != Some(&Status::Connected) {
             return;
         }
         let mode = match record.kind {
@@ -216,7 +224,7 @@ impl Workspace {
         };
         let found = self
             .state
-            .update(cx, |s, cx| s.select_named(mode, &record.name, cx));
+            .update(cx, |state, cx| state.select_named(mode, &record.name, cx));
         if !found {
             return;
         }
@@ -225,7 +233,7 @@ impl Workspace {
         match record.kind {
             CallKind::Tool => {
                 if let Some(form) = self.selection.form.clone() {
-                    form.update(cx, |f, cx| f.load_value(&record.args, window, cx));
+                    form.update(cx, |form, cx| form.load_value(&record.args, window, cx));
                 }
             }
             CallKind::Prompt => {

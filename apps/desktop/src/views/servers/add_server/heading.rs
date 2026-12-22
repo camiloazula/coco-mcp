@@ -93,7 +93,7 @@ pub(super) fn heading(server: Server, opened: bool) -> Heading {
 pub(super) fn standing(form: &AddServerForm, cx: &App) -> (Server, Option<String>) {
     let Some(entry) = form
         .edited(cx)
-        .and_then(|ix| form.state.read(cx).servers.get(ix))
+        .and_then(|index| form.state.read(cx).servers.get(index))
     else {
         // Adding, or the server was deleted while the form was open.
         let server = if form.is_editing() {
@@ -126,8 +126,8 @@ mod tests {
     use super::{Server, heading};
 
     fn read(server: Server, opened: bool) -> (&'static str, &'static str) {
-        let h = heading(server, opened);
-        (h.title, h.action)
+        let heading = heading(server, opened);
+        (heading.title, heading.action)
     }
 
     #[test]

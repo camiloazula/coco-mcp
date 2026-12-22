@@ -62,8 +62,8 @@ impl Default for OAuthOptions {
 /// Opener that launches the system browser.
 pub fn browser_opener() -> Opener {
     Arc::new(|url: String| {
-        if let Err(e) = open::that_detached(&url) {
-            tracing::error!("cannot open browser for {url}: {e}");
+        if let Err(error) = open::that_detached(&url) {
+            tracing::error!("cannot open browser for {url}: {error}");
         }
     })
 }
@@ -155,7 +155,7 @@ pub async fn authorized_client(
     }
     let session = AuthorizationSession::new(manager, request)
         .await
-        .map_err(|(_, e)| Error::OAuth(e))?;
+        .map_err(|(_, error)| Error::OAuth(error))?;
     let auth_url = browser_url(&session.auth_url)?;
     if let Some((_, state)) = auth_url.query_pairs().find(|(key, _)| key == "state") {
         listener.expect_state(state.into_owned());
@@ -179,7 +179,7 @@ fn browser_url(url: &str) -> Result<reqwest::Url> {
         ))
     };
     let parsed = reqwest::Url::parse(url)
-        .map_err(|e| failed(format!("authorization endpoint is not a URL: {e}")))?;
+        .map_err(|error| failed(format!("authorization endpoint is not a URL: {error}")))?;
     let local = matches!(
         parsed.host_str(),
         Some("127.0.0.1" | "localhost" | "[::1]" | "::1")

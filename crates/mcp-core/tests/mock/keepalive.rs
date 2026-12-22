@@ -29,7 +29,7 @@ async fn keepalive_fails_a_session_that_stopped_answering() {
     let mut state = session.state_watch();
     tokio::time::timeout(
         Duration::from_secs(3),
-        state.wait_for(|s| *s == mcp_core::ConnectionState::Failed),
+        state.wait_for(|state| *state == mcp_core::ConnectionState::Failed),
     )
     .await
     .expect("the session fails")

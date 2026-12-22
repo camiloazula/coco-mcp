@@ -196,7 +196,7 @@ fn import_config_adds_the_servers_a_client_file_names() {
     assert_eq!(no_db.status.code(), Some(2));
     assert!(stderr(&no_db).contains("--db"));
 
-    for f in [&db, &config] {
-        let _ = std::fs::remove_file(f);
+    for path in [&db, &config] {
+        let _ = std::fs::remove_file(path);
     }
 }

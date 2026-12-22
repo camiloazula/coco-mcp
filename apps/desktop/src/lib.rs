@@ -53,7 +53,7 @@ pub fn window_options(cx: &gpui_kit::App) -> WindowOptions {
 fn open_store() -> Result<mcp_store::Store, String> {
     match mcp_store::Store::default_path() {
         Some(path) => mcp_store::Store::open(&path)
-            .map_err(|e| format!("cannot open {}: {e}", path.display())),
+            .map_err(|error| format!("cannot open {}: {error}", path.display())),
         None => Err("no data directory for this user".to_owned()),
     }
 }
@@ -86,8 +86,8 @@ pub fn run() -> anyhow::Result<()> {
         .with_assets(assets::AppAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
-            if let Err(e) = theme::install(cx) {
-                tracing::error!("theme: {e}");
+            if let Err(error) = theme::install(cx) {
+                tracing::error!("theme: {error}");
             }
             actions::bind(cx);
             menus::install(cx);
@@ -98,9 +98,9 @@ pub fn run() -> anyhow::Result<()> {
                 state
             });
             // The gateway runs while the app is open, when it was left on.
-            state.update(cx, |s, cx| {
-                if s.gateway_wanted() {
-                    s.gateway_start(cx);
+            state.update(cx, |state, cx| {
+                if state.gateway_wanted() {
+                    state.gateway_start(cx);
                 }
             });
             let options = window_options(cx);
@@ -120,8 +120,8 @@ pub fn run() -> anyhow::Result<()> {
                     })
                     .detach();
                 }
-                Err(e) => {
-                    tracing::error!("open window: {e}");
+                Err(error) => {
+                    tracing::error!("open window: {error}");
                     cx.quit();
                     return;
                 }

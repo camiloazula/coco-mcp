@@ -15,7 +15,7 @@ use crate::views::mono;
 
 /// What one row is drawn from.
 pub(super) struct Row<'a> {
-    pub(super) ix: usize,
+    pub(super) index: usize,
     pub(super) item: &'a Item,
     pub(super) selected: Option<usize>,
     /// The row opens its detail (see `AppState::list_opens`).
@@ -32,47 +32,52 @@ pub(super) struct Row<'a> {
 /// session it goes to the settings the pane shows, as Edit Server does.
 pub(super) fn item_row(row: Row<'_>, entity: &Entity<AppState>, cx: &App) -> AnyElement {
     let Row {
-        ix,
+        index,
         item,
         selected,
         opens,
         settings,
         why,
     } = row;
-    let t = *tokens(cx);
-    let is_selected = selected == Some(ix);
+    let theme = *tokens(cx);
+    let is_selected = selected == Some(index);
     let entity = entity.clone();
     h_flex()
-        .id(("item", ix))
+        .id(("item", index))
         .relative()
         .w_full()
         .h(px(28.))
         .px(px(12.))
         .text_color(if item.failed {
-            t.err
+            theme.err
         } else if is_selected {
-            t.fg
+            theme.fg
         } else {
-            t.muted
+            theme.muted
         })
         .font_weight(if is_selected {
             FontWeight::MEDIUM
         } else {
             FontWeight::NORMAL
         })
-        .when(is_selected, |el| el.bg(t.sel))
-        .when(opens, |el| {
-            el.hover(|s| s.bg(t.hover)).on_click(move |_, _, cx| {
-                entity.update(cx, |state, cx| state.open_item(ix, cx));
-            })
+        .when(is_selected, |element| element.bg(theme.sel))
+        .when(opens, |element| {
+            element
+                .hover(|style| style.bg(theme.hover))
+                .on_click(move |_, _, cx| {
+                    entity.update(cx, |state, cx| state.open_item(index, cx));
+                })
         })
-        .when(!opens && settings, |el| {
-            el.hover(|s| s.bg(t.hover)).on_click(|_, window, cx| {
-                window.dispatch_action(Box::new(EditServer), cx);
-            })
+        .when(!opens && settings, |element| {
+            element
+                .hover(|style| style.bg(theme.hover))
+                .on_click(|_, window, cx| {
+                    window.dispatch_action(Box::new(EditServer), cx);
+                })
         })
-        .when(!opens && !settings, |el| {
-            el.opacity(0.5)
+        .when(!opens && !settings, |element| {
+            element
+                .opacity(0.5)
                 .cursor_default()
                 .tooltip(move |window, cx| Tooltip::new(why).build(window, cx))
                 .on_click(move |_, _, cx| crate::clip::announce_nothing(why, cx))
@@ -84,7 +89,7 @@ pub(super) fn item_row(row: Row<'_>, entity: &Entity<AppState>, cx: &App) -> Any
                 .top(px(6.))
                 .bottom(px(6.))
                 .w(px(2.))
-                .when(is_selected, |el| el.bg(t.accent)),
+                .when(is_selected, |element| element.bg(theme.accent)),
         )
         .gap(px(8.))
         .child(
@@ -96,35 +101,39 @@ pub(super) fn item_row(row: Row<'_>, entity: &Entity<AppState>, cx: &App) -> Any
                 .text_ellipsis(),
         )
         // A resource the session is subscribed to.
-        .when(item.watched, |el| {
-            el.child(mono(cx, 11., "Subscribed").flex_none().text_color(t.muted))
+        .when(item.watched, |element| {
+            element.child(
+                mono(cx, 11., "Subscribed")
+                    .flex_none()
+                    .text_color(theme.muted),
+            )
         })
         // An item the server added or altered since it was last selected.
-        .when(item.changed, |el| {
-            el.child(
+        .when(item.changed, |element| {
+            element.child(
                 div()
-                    .id(("changed", ix))
+                    .id(("changed", index))
                     .flex_none()
                     .size(px(7.))
                     .rounded_full()
-                    .bg(t.accent)
+                    .bg(theme.accent)
                     .test_support(),
             )
         })
         // The agent that made a call through the gateway.
-        .children(item.agent.clone().map(|a| {
-            mono(cx, 11., a)
+        .children(item.agent.clone().map(|agent| {
+            mono(cx, 11., agent)
                 .flex_none()
                 .max_w(px(96.))
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_color(t.accent)
+                .text_color(theme.accent)
         }))
         .children(
             item.meta
                 .clone()
-                .map(|m| mono(cx, 11., m).flex_none().text_color(t.muted)),
+                .map(|mime_type| mono(cx, 11., mime_type).flex_none().text_color(theme.muted)),
         )
         .test_support()
         .into_any_element()

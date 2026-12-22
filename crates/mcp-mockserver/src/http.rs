@@ -113,33 +113,38 @@ struct Shared {
 
 impl Shared {
     fn token_ok(&self, header: Option<&HeaderValue>) -> bool {
-        if self.state.lock().is_ok_and(|s| s.revoked) {
+        if self.state.lock().is_ok_and(|state| state.revoked) {
             return false;
         }
         let token = header
-            .and_then(|h| h.to_str().ok())
-            .and_then(|h| h.strip_prefix("Bearer "))
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "))
             .map(str::trim);
         match (&self.auth, token) {
             (HttpAuth::None, _) => true,
-            (HttpAuth::Bearer(expected), Some(t)) => t == expected,
-            (HttpAuth::OAuth { .. }, Some(t)) => self
+            (HttpAuth::Bearer(expected), Some(token)) => token == expected,
+            (HttpAuth::OAuth { .. }, Some(token)) => self
                 .state
                 .lock()
                 .ok()
-                .and_then(|s| s.access.get(t).map(|i| i.expires_at > Instant::now()))
+                .and_then(|state| {
+                    state
+                        .access
+                        .get(token)
+                        .map(|i| i.expires_at > Instant::now())
+                })
                 .unwrap_or(false),
             (_, None) => false,
         }
     }
 
     fn next_id(&self, prefix: &str) -> String {
-        let mut s = self
+        let mut state = self
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        s.counter += 1;
-        format!("{prefix}-{}", s.counter)
+        state.counter += 1;
+        format!("{prefix}-{}", state.counter)
     }
 
     fn issue_tokens(&self) -> Value {
@@ -150,17 +155,17 @@ impl Shared {
         let access = self.next_id("at");
         let refresh = self.next_id("rt");
         {
-            let mut s = self
+            let mut state = self
                 .state
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            s.access.insert(
+            state.access.insert(
                 access.clone(),
                 Issued {
                     expires_at: Instant::now() + Duration::from_secs(expires_in.max(1)),
                 },
             );
-            s.refresh.insert(refresh.clone());
+            state.refresh.insert(refresh.clone());
         }
         json!({
             "access_token": access,
@@ -172,9 +177,9 @@ impl Shared {
     }
 }
 
-async fn require_auth(State(shared): State<Shared>, req: Request, next: Next) -> Response {
-    if shared.token_ok(req.headers().get(header::AUTHORIZATION)) {
-        return next.run(req).await;
+async fn require_auth(State(shared): State<Shared>, request: Request, next: Next) -> Response {
+    if shared.token_ok(request.headers().get(header::AUTHORIZATION)) {
+        return next.run(request).await;
     }
     shared.stats.rejected.fetch_add(1, Ordering::Relaxed);
     let challenge = match shared.auth {
@@ -236,13 +241,13 @@ async fn register(
 
 async fn authorize(
     State(shared): State<Shared>,
-    Query(q): Query<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> Response {
     shared.stats.authorizations.fetch_add(1, Ordering::Relaxed);
     let (Some(redirect), Some(state), Some(challenge)) = (
-        q.get("redirect_uri"),
-        q.get("state"),
-        q.get("code_challenge"),
+        query.get("redirect_uri"),
+        query.get("state"),
+        query.get("code_challenge"),
     ) else {
         return (
             StatusCode::BAD_REQUEST,
@@ -250,12 +255,12 @@ async fn authorize(
         )
             .into_response();
     };
-    if q.get("code_challenge_method").map(String::as_str) != Some("S256") {
+    if query.get("code_challenge_method").map(String::as_str) != Some("S256") {
         return (StatusCode::BAD_REQUEST, "only S256 is supported").into_response();
     }
     let code = shared.next_id("code");
-    if let Ok(mut s) = shared.state.lock() {
-        s.codes.insert(code.clone(), challenge.clone());
+    if let Ok(mut state) = shared.state.lock() {
+        state.codes.insert(code.clone(), challenge.clone());
     }
     let sep = if redirect.contains('?') { '&' } else { '?' };
     Redirect::to(&format!(
@@ -269,10 +274,10 @@ async fn token(
     State(shared): State<Shared>,
     Form(form): Form<HashMap<String, String>>,
 ) -> Response {
-    let bad = |msg: &str| {
+    let bad = |message: &str| {
         (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error": "invalid_grant", "error_description": msg})),
+            Json(json!({"error": "invalid_grant", "error_description": message})),
         )
             .into_response()
     };
@@ -285,7 +290,7 @@ async fn token(
                 .state
                 .lock()
                 .ok()
-                .and_then(|mut s| s.codes.remove(code));
+                .and_then(|mut state| state.codes.remove(code));
             let Some(challenge) = challenge else {
                 return bad("unknown code");
             };
@@ -304,7 +309,7 @@ async fn token(
             let known = shared
                 .state
                 .lock()
-                .is_ok_and(|mut s| s.refresh.remove(refresh));
+                .is_ok_and(|mut state| state.refresh.remove(refresh));
             if !known {
                 return bad("unknown refresh_token");
             }

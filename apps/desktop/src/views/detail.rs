@@ -30,13 +30,13 @@ mod toolbar;
 
 /// Draws the detail pane for the current selection.
 pub(crate) fn render(
-    ws: &mut Workspace,
+    workspace: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    let state = ws.state.read(cx);
+    let state = workspace.state.read(cx);
     if state.servers.is_empty() {
-        return empty_state(ws, cx).into_any_element();
+        return empty_state(workspace, cx).into_any_element();
     }
     let Some(server) = state.server() else {
         return div().into_any_element();
@@ -45,7 +45,7 @@ pub(crate) fn render(
     let connected = server.status == Status::Connected;
     let mode = state.listing.mode;
     if mode == Mode::History {
-        return history(ws, window, cx);
+        return history(workspace, window, cx);
     }
     // Without a session the pane is the server's settings, which the
     // workspace builds before the pane is drawn (`AppState::settings_pane`):
@@ -53,25 +53,25 @@ pub(crate) fn render(
     // connects if they were on screen. A server connected from elsewhere
     // shows that it connects.
     if !connected {
-        return match ws.server_form() {
+        return match workspace.server_form() {
             Some(form) => form.into_any_element(),
             None => centered_note(cx, "Connecting…"),
         };
     }
-    ws.sync_selection(window, cx);
+    workspace.sync_selection(window, cx);
     if mode == Mode::Server {
-        return server_view::render(ws, window, cx);
+        return server_view::render(workspace, window, cx);
     }
-    let Some(selected) = selected_item(ws.state.read(cx)) else {
-        return nothing_selected(ws.state.read(cx), cx);
+    let Some(selected) = selected_item(workspace.state.read(cx)) else {
+        return nothing_selected(workspace.state.read(cx), cx);
     };
     let Parts { pinned, input } = match selected {
-        SelectedItem::Tool(tool) => tool_detail(ws, &tool, &meta, window, cx),
-        SelectedItem::Resource(facts) => resource_detail(ws, facts, &meta, window, cx),
-        SelectedItem::Prompt(prompt) => prompt_detail(ws, &prompt, &meta, window, cx),
+        SelectedItem::Tool(tool) => tool_detail(workspace, &tool, &meta, window, cx),
+        SelectedItem::Resource(facts) => resource_detail(workspace, facts, &meta, window, cx),
+        SelectedItem::Prompt(prompt) => prompt_detail(workspace, &prompt, &meta, window, cx),
     };
-    let response = live_response(ws, cx);
-    let key = ws.state.read(cx).response_key();
+    let response = live_response(workspace, cx);
+    let key = workspace.state.read(cx).response_key();
     // The header and toolbar stay put; the tab body and the response each
     // scroll on their own below them.
     v_flex()
@@ -79,21 +79,25 @@ pub(crate) fn render(
         .size_full()
         .min_h_0()
         .children(pinned)
-        .child(split::render(ws, key, input, response, window, cx))
+        .child(split::render(workspace, key, input, response, window, cx))
         .into_any_element()
 }
 
 /// Draws the selected call of the history, connected or not.
 ///
 /// History is read from the database, so only `Replay` needs a session.
-fn history(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
-    ws.sync_selection(window, cx);
+fn history(
+    workspace: &mut Workspace,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
+    workspace.sync_selection(window, cx);
     // The list column draws no rows until the stored calls are read, so
     // no call is shown beside it either, even one recorded meanwhile.
-    if ws.state.read(cx).history_reading() {
+    if workspace.state.read(cx).history_reading() {
         return centered_note(cx, "Reading history…");
     }
-    recorded_call::render(ws, window, cx)
+    recorded_call::render(workspace, window, cx)
         .unwrap_or_else(|| centered_note(cx, "Select a call to see it"))
 }
 
@@ -118,16 +122,16 @@ fn nothing_selected(state: &AppState, cx: &App) -> AnyElement {
 }
 
 /// Draws this session's response to the selected item, if there is one.
-fn live_response(ws: &mut Workspace, cx: &Context<Workspace>) -> Option<split::Panel> {
-    let toggle = ws.collapse_toggle(cx);
-    let prefix = ws.response_prefix(cx);
+fn live_response(workspace: &mut Workspace, cx: &Context<Workspace>) -> Option<split::Panel> {
+    let toggle = workspace.collapse_toggle(cx);
+    let prefix = workspace.response_prefix(cx);
     // Field by field, so the blob cache can be borrowed mutably beside them.
-    let folds = ws.tree_folds.with(&toggle);
+    let folds = workspace.tree_folds.with(&toggle);
     let mut draw = Draw {
         folds: &folds,
-        decoded: &mut ws.decoded,
+        decoded: &mut workspace.decoded,
     };
-    let state = ws.state.read(cx);
+    let state = workspace.state.read(cx);
     let open = state.response_open;
     let shown = Shown::live(state.response()?).waiting(state.response_waiting());
     let element = response::render(shown, &prefix, &mut draw, open, cx);

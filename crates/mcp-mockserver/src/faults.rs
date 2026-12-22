@@ -42,9 +42,9 @@ impl Faults {
     /// Parse a comma-separated list of the fault flags without their dashes,
     /// e.g. `no-templates,broken-resources`. `None` for a name it does not
     /// know.
-    pub fn parse(s: &str) -> Option<Self> {
+    pub fn parse(text: &str) -> Option<Self> {
         let mut faults = Self::default();
-        for name in s.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+        for name in text.split(',').map(str::trim).filter(|n| !n.is_empty()) {
             match name {
                 "no-templates" => faults.no_templates = true,
                 "broken-resources" => faults.broken_resources = true,
@@ -65,7 +65,7 @@ impl Faults {
     pub fn from_env() -> Self {
         std::env::var("MCP_MOCK_FAULTS")
             .ok()
-            .and_then(|v| Self::parse(&v))
+            .and_then(|value| Self::parse(&value))
             .unwrap_or_default()
     }
 }

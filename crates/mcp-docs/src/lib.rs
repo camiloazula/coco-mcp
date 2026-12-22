@@ -24,7 +24,7 @@
 #![forbid(unsafe_code)]
 
 mod anchors;
-mod caps;
+mod capabilities;
 mod doc_file;
 mod html;
 mod icons;

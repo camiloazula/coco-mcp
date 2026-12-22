@@ -24,13 +24,13 @@ fn model() -> FormModel {
 
 #[test]
 fn initial_state_respects_defaults_bounds_and_required() {
-    let m = model();
-    let v = m.default_json();
+    let model = model();
+    let value = model.default_json();
     assert_eq!(
-        v,
+        value,
         json!({"name": "", "n": 1.5, "i": 1, "b": true, "e": "x", "tags": ["", ""], "nul": "", "raw": {}, "u": ""})
     );
-    assert!(crate::validate(&m_schema(), &v).is_empty());
+    assert!(crate::validate(&m_schema(), &value).is_empty());
 }
 
 fn m_schema() -> Value {
@@ -54,66 +54,66 @@ fn m_schema() -> Value {
 
 #[test]
 fn errors_carry_paths() {
-    let m = model();
-    let mut state = FormState::initial(&m);
+    let model = model();
+    let mut state = FormState::initial(&model);
     if let FormState::Object(values) = &mut state {
         values[1] = Some(FormState::Number("abc".into()));
     }
-    let err = state.to_json(&m).unwrap_err();
+    let err = state.to_json(&model).unwrap_err();
     assert_eq!(err.path, "$.n");
     assert!(err.message.contains("not a number"));
 
-    let mut state = FormState::initial(&m);
+    let mut state = FormState::initial(&model);
     if let FormState::Object(values) = &mut state {
         values[0] = None;
     }
-    assert_eq!(state.to_json(&m).unwrap_err().path, "$.name");
+    assert_eq!(state.to_json(&model).unwrap_err().path, "$.name");
 
-    let mut state = FormState::initial(&m);
+    let mut state = FormState::initial(&model);
     if let FormState::Object(values) = &mut state {
         values[5] = Some(FormState::Array(vec![
             FormState::Text("a".into()),
             FormState::Bool(true),
         ]));
     }
-    assert_eq!(state.to_json(&m).unwrap_err().path, "$.tags[1]");
+    assert_eq!(state.to_json(&model).unwrap_err().path, "$.tags[1]");
 
-    let mut state = FormState::initial(&m);
+    let mut state = FormState::initial(&model);
     if let FormState::Object(values) = &mut state {
         values[8] = Some(FormState::Raw("{".into()));
     }
-    assert_eq!(state.to_json(&m).unwrap_err().path, "$.raw");
+    assert_eq!(state.to_json(&model).unwrap_err().path, "$.raw");
 }
 
 #[test]
 fn a_null_default_starts_null_and_blank_is_the_zero_value() {
-    let m = FormModel::from_schema(&json!({"type": ["string", "null"], "default": null}));
-    assert!(matches!(FormState::initial(&m), FormState::Null));
-    assert!(matches!(FormState::blank(&m), FormState::Text(s) if s.is_empty()));
+    let model = FormModel::from_schema(&json!({"type": ["string", "null"], "default": null}));
+    assert!(matches!(FormState::initial(&model), FormState::Null));
+    assert!(matches!(FormState::blank(&model), FormState::Text(text) if text.is_empty()));
 }
 
 #[test]
 fn null_only_where_nullable() {
-    let m = model();
-    let mut state = FormState::initial(&m);
+    let model = model();
+    let mut state = FormState::initial(&model);
     if let FormState::Object(values) = &mut state {
         values[7] = Some(FormState::Null);
     }
-    assert_eq!(state.to_json(&m).unwrap()["nul"], Value::Null);
+    assert_eq!(state.to_json(&model).unwrap()["nul"], Value::Null);
     if let FormState::Object(values) = &mut state {
         values[0] = Some(FormState::Null);
     }
-    assert_eq!(state.to_json(&m).unwrap_err().path, "$.name");
+    assert_eq!(state.to_json(&model).unwrap_err().path, "$.name");
 }
 
 #[test]
 fn state_from_value_round_trips() {
-    let m = model();
+    let model = model();
     let value = json!({"name": "a", "n": 2.5, "i": 3, "b": false, "e": "y", "tags": ["t"], "opt": "o", "nul": null, "raw": {"k": 1}, "u": 7});
-    let state = FormState::from_value(&m, &value).unwrap();
-    assert_eq!(state.to_json(&m).unwrap(), value);
+    let state = FormState::from_value(&model, &value).unwrap();
+    assert_eq!(state.to_json(&model).unwrap(), value);
     assert!(
-        FormState::from_value(&m, &json!({"name": 1})).is_some(),
+        FormState::from_value(&model, &json!({"name": 1})).is_some(),
         "wrong types are dropped, not fatal"
     );
     assert!(

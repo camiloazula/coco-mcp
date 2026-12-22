@@ -13,13 +13,13 @@ use crate::views::{Workspace, muted, text_tab};
 /// last changed and why a subscription was refused. Where subscriptions
 /// cannot run, the control stays, disabled, and says why.
 pub(super) fn subscription(
-    ws: &Workspace,
+    workspace: &Workspace,
     uri: &str,
     cx: &mut Context<Workspace>,
 ) -> Option<AnyElement> {
-    let t = *tokens(cx);
+    let theme = *tokens(cx);
     let (subscribed, updated, refused, cannot) = {
-        let state = ws.state.read(cx);
+        let state = workspace.state.read(cx);
         let server = state.server()?;
         (
             server.subscriptions.contains(uri),
@@ -29,7 +29,7 @@ pub(super) fn subscription(
                 .error
                 .clone()
                 .filter(|(failed, _)| failed == uri)
-                .map(|(_, e)| e),
+                .map(|(_, error)| error),
             server
                 .features()
                 .get(crate::features::Feature::Subscriptions)
@@ -51,10 +51,12 @@ pub(super) fn subscription(
             false,
         )
         .id("subscribe")
-        .text_color(t.accent)
-        .on_click(cx.listener(move |ws, _, _, cx| {
+        .text_color(theme.accent)
+        .on_click(cx.listener(move |workspace, _, _, cx| {
             let uri = target.clone();
-            ws.state.update(cx, |s, cx| s.toggle_subscription(uri, cx));
+            workspace
+                .state
+                .update(cx, |state, cx| state.toggle_subscription(uri, cx));
         }))
         .test_support()
         .into_any_element(),
@@ -69,7 +71,9 @@ pub(super) fn subscription(
                     .id("resource-updated")
                     .test_support()
             }))
-            .children(refused.map(|e| div().text_size(px(12.)).text_color(t.err).child(e)))
+            .children(
+                refused.map(|error| div().text_size(px(12.)).text_color(theme.err).child(error)),
+            )
             .into_any_element(),
     )
 }
