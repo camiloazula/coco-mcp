@@ -8,14 +8,20 @@ rules are all in [GUIDELINES.md](GUIDELINES.md).
 Coco MCP debugs MCP servers from the command line or a desktop window. Its
 Cargo workspace has three folders:
 
-- `crates/`: the core, with no UI in it. `mcp-core` is the rmcp client
-  (`ServerSpec`, `Session`, `Snapshot`, events), `mcp-store` the SQLite
-  store, `mcp-auth` the keyring and OAuth, `mcp-schema-form` JSON Schema to
-  a form model, `mcp-diff` the classified diff of two snapshots,
-  `mcp-exchange` every shared format, `mcp-docs` Export Docs,
-  `mcp-gateway` the local gateway between an agent and Coco's servers,
-  `coco-update` the update notice, and `mcp-mockserver` the hermetic test
-  server.
+- `crates/`: the core, with no UI in it.
+
+  - `mcp-core`: the rmcp client (`ServerSpec`, `Session`, `Snapshot`,
+    events).
+  - `mcp-store`: the SQLite store.
+  - `mcp-auth`: the keyring and OAuth.
+  - `mcp-schema-form`: JSON Schema to a form model.
+  - `mcp-diff`: the classified diff of two snapshots.
+  - `mcp-exchange`: every shared format.
+  - `mcp-docs`: Export Docs.
+  - `mcp-gateway`: the local gateway between an agent and Coco's servers.
+  - `coco-update`: the update notice.
+  - `mcp-mockserver`: the hermetic test server.
+
 - `apps/`: `cli` is the `coco-cli` library behind `coco-mcp --cli`, and
   `desktop` is the one binary (package `coco-mcp`) with the GPUI views.
 - `tools/`: `repo-check`, the tests that hold the repository to

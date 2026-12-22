@@ -13,8 +13,10 @@ pub(crate) const BLESS: &str = "UPDATE_CODE_STANDARD";
 
 /// The rules whose rows must equal the baseline, so that they only go down.
 ///
-/// The pull request that empties a rule's rows moves it to [`LIMITS`].
-pub(crate) const RATCHETS: &[&str] = &["long-page-sentence"];
+/// Every rule is a limit today. A new rule that the code does not meet yet
+/// starts here, and the pull request that empties its rows moves it to
+/// [`LIMITS`].
+pub(crate) const RATCHETS: &[&str] = &[];
 
 /// The rules held at zero, but for the rows [`KEPT`] names.
 pub(crate) const LIMITS: &[&str] = &[
@@ -36,6 +38,7 @@ pub(crate) const LIMITS: &[&str] = &[
     "inner-allow",
     "long-cell",
     "long-file",
+    "long-page-sentence",
     "long-sentence",
     "long-summary",
     "long-view",
@@ -55,6 +58,8 @@ pub(crate) const LIMITS: &[&str] = &[
 ///
 /// The comment beside a row says why it stays. It cannot grow.
 pub(crate) const KEPT: &[(&str, &str, usize)] = &[
+    // The contribution clause of the two licences, in its standard words.
+    ("long-page-sentence", "README.md", 1),
     // `PackageManager` is what npm, pnpm, Yarn and Bun are called.
     ("vague-name", "crates/coco-update/src/channel.rs", 1),
     // `ClientInfo` is the MCP protocol's name for that object, `clientInfo`.

@@ -39,16 +39,17 @@ child is `pub(super)`.
 ## Overlays
 
 - Overlays are hand-written: the request dialog, the confirm dialog, the
-  Settings sheet, the palette card and the copy menu. gpui-component's `ContextMenu` keeps its
-  popup entity in a shared cell that its own dismiss subscription captures,
-  so every open leaks one entity and the headless tests refuse to exit.
+  Settings sheet, the palette card and the copy menu. The `ContextMenu` of
+  gpui-component keeps its popup entity in a shared cell that its own
+  dismiss subscription captures. Every open leaks one entity, and the
+  headless tests refuse to exit.
 - The command palette dispatches each `CommandItem`'s boxed action from its
-  query input, so the root `on_action` handlers receive it; focus it in
-  `window.defer` because its state is created during the same render.
+  query input, so the root `on_action` handlers receive it. Focus it in
+  `window.defer`, because its state is created during the same render.
 
 ## Dialogs and focus
 
 - A dialog (the request dialog, the confirmation) takes focus while it is
-  open, under the `Dialog` key context: Enter and `⌘⏎` accept, Esc cancels,
-  and the window's shortcuts are bound to `NoAction` there, so they wait
-  until it closes. Closing it gives focus back to the list.
+  open, under the `Dialog` key context. Enter and `⌘⏎` accept, and Esc
+  cancels. The window's shortcuts are bound to `NoAction` there, so they
+  wait until it closes. Closing it gives focus back to the list.

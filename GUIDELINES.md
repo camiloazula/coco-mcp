@@ -35,7 +35,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **No code from the Zed repository.** Only the published `gpui-pre` crate
   and gpui-kit.
 - **Every shared format belongs to `mcp-exchange`**, in both directions, so
-  the app and the command line cannot disagree; a copy or export payload is
+  the app and the command line cannot disagree. A copy or export payload is
   a plain function of the model in `views/copy.rs`.
   [App](docs/design/app.md#ways-out)
 - **Whether a feature can run is decided in `features::Features`.** Views,
@@ -98,11 +98,11 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Every package is in a `just` recipe**, and `just check` runs every
   gate; a test enforces it (`tools/repo-check/tests/gates.rs`). Never build
   with `--workspace`.
-- **A test file mirrors the module it tests**: `x.rs` and `x/tests.rs`,
-  and past 800 lines `x/tests.rs` is the map and its tests are
-  `x/tests/<topic>.rs`; a scenario across modules is `tests/<topic>.rs`.
-  A file's own inline test module is 80 lines at most *(ratchet:
-  `long-file`; limit: `inline-tests`)*. [Contributing](CONTRIBUTING.md#where-a-test-goes)
+- **A test file mirrors the module it tests**: `x.rs` and `x/tests.rs`. Past
+  800 lines `x/tests.rs` is the map and its tests are `x/tests/<topic>.rs`.
+  A scenario across modules is `tests/<topic>.rs`. A file's own inline test
+  module is 80 lines at most *(limit: `long-file`, `inline-tests`)*.
+  [Contributing](CONTRIBUTING.md#where-a-test-goes)
 - **A test file is named by what it checks**, never by a ticket, an issue
   or a review.
 - **A long scenario is a fixture with a method for each part**, not one
@@ -135,10 +135,8 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **What clippy cannot check is a limit**: the `code_standard` test
   (`tools/repo-check/tests/code_standard/`) counts each rule marked
-  *(limit)* or *(ratchet)* per file, type or package. A limit fails on any
-  count but the rows `ratchet::KEPT` names, each with its reason. A ratchet
-  fails when its count differs from `baseline.tsv`, and its rows only go
-  down.
+  *(limit)* per file, type or package. It fails on any count but the rows
+  `ratchet::KEPT` names, each with its reason, and those only go down.
 - **Decompose by responsibility.** The smell is a giant function, a giant
   file, or one type that owns everything.
 - **A function is at most 120 lines** (`clippy::too_many_lines`), with no
@@ -173,9 +171,8 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   and the entry functions *(limit: `root-type`)*.
 - **A module has at most 20 child modules** *(limit: `wide-module`)*.
 - **A type's inherent `impl` lives in the file that declares it, or in the
-  file that declares one of its parts**: a part is a struct or enum the
-  type holds by value in a named field, to any depth
-  *(limit: `foreign-impl`)*.
+  file that declares one of its parts**. A part is a struct or enum the type
+  holds by value in a named field, to any depth *(limit: `foreign-impl`)*.
 - **`dbg!`, `todo!` and `unimplemented!` are `deny`**, and so is
   `mem::forget`.
 
@@ -185,7 +182,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   in production code. Callers match an error's variants, not its prose
   *(limit: `string-error`)*.
 - **An error is not made text on its way up**: a `map_err` that only turns
-  an error into words is counted; the error keeps its type until the code
+  an error into words is counted. The error keeps its type until the code
   that shows it *(limit: `stringified-error`)*.
 - **`anyhow` is for a program's edge**: only `apps/` and `mcp-mockserver`
   depend on it outside tests; a test enforces it
@@ -207,12 +204,13 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Keep every fact and every example.** Shortening a comment never drops a
   case it named, nor a link.
 - **Plain words.** Prefer the common word. A project term is defined once,
-  in the [glossary](docs/glossary.md).
+  in the [glossary](docs/glossary.md), and a test holds each entry to the
+  item it names (`tools/repo-check/tests/doc_links.rs`).
 - **A sentence names its subject.** It does not open with "That is" or
   "It is when" *(limit: `compressed-sentence`)*.
 - **Pages follow the same rules**: 30 words to a sentence and 60 to a table
   cell, on every page of the repository
-  *(ratchet: `long-page-sentence`; limit: `long-cell`)*.
+  *(limit: `long-page-sentence`, `long-cell`)*.
 
 ## Where to look
 

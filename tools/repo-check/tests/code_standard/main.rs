@@ -1,9 +1,9 @@
 //! Counts the rules of `GUIDELINES.md` that clippy cannot check.
 //!
-//! Every Rust file and every page is read, and each rule marked *(limit)* or
-//! *(ratchet)* there gives one `rule<TAB>key<TAB>count` row per key. The rows
-//! must equal `baseline.tsv`, beside this file, so a count only goes down.
-//! [`ratchet`] says which rules are held at zero.
+//! Every Rust file and every page is read, and each rule marked *(limit)*
+//! there gives one `rule<TAB>key<TAB>count` row per key. The rows must equal
+//! `baseline.tsv`, beside this file, so a count only goes down. [`ratchet`]
+//! says which rules are held at zero, and which rows are kept on purpose.
 //!
 //! Rewrite the baseline from the code with:
 //!
