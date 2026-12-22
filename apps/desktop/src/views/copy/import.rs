@@ -5,6 +5,17 @@ use gpui_kit::{AppContext as _, Context};
 
 use crate::views::Workspace;
 
+/// Why a picked file gave no snapshot to compare with.
+#[derive(Debug, thiserror::Error)]
+enum Unreadable {
+    /// The file did not open, or is not text.
+    #[error("Cannot read the file: {0}")]
+    File(#[from] std::io::Error),
+    /// The text is something else.
+    #[error("not a snapshot file: {0}")]
+    NotASnapshot(#[from] serde_json::Error),
+}
+
 /// Ask for a client configuration file and add the servers it names.
 pub fn import_config_file(cx: &mut Context<Workspace>) {
     let paths = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
@@ -57,10 +68,8 @@ pub fn compare_snapshot_file(cx: &mut Context<Workspace>) {
             .map_or_else(|| "a file".to_owned(), |n| n.to_string_lossy().into_owned());
         let read = cx
             .background_spawn(async move {
-                let text = std::fs::read_to_string(&path)
-                    .map_err(|error| format!("Cannot read the file: {error}"))?;
-                serde_json::from_str::<mcp_core::Snapshot>(&text)
-                    .map_err(|error| format!("not a snapshot file: {error}"))
+                let text = std::fs::read_to_string(&path)?;
+                Ok::<mcp_core::Snapshot, Unreadable>(serde_json::from_str(&text)?)
             })
             .await;
         match read {
@@ -71,7 +80,9 @@ pub fn compare_snapshot_file(cx: &mut Context<Workspace>) {
                     });
                 });
             }
-            Err(error) => cx.update(|cx| crate::clip::announce_nothing(error, cx)),
+            Err(error) => {
+                cx.update(|cx| crate::clip::announce_nothing(error.to_string(), cx));
+            }
         }
     })
     .detach();
@@ -105,6 +116,6 @@ pub fn import_config(workspace: &Workspace, text: &str, cx: &mut Context<Workspa
             })
             .detach();
         }
-        Err(error) => crate::clip::announce_nothing(error, cx),
+        Err(error) => crate::clip::announce_nothing(error.to_string(), cx),
     }
 }

@@ -268,12 +268,12 @@ fn history_is_not_read_at_startup() {
 
     // A read that fails is reported and not tried again.
     state.servers[0].history.load = HistoryLoad::Loading;
-    state.finish_history_load(&record.id, Err("disk I/O error".into()));
+    state.finish_history_load(&record.id, Err(mcp_store::Error::Poisoned.into()));
     assert_eq!(state.servers[0].history.load(), HistoryLoad::Read);
     assert_eq!(state.count(Mode::History), Some(4), "what was listed stays");
     assert_eq!(
         state.persistence,
-        Persistence::Failed("history of `weather` could not be read: disk I/O error".into())
+        Persistence::Failed("history of `weather` could not be read: store lock poisoned".into())
     );
 }
 

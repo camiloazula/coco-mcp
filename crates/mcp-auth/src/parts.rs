@@ -9,7 +9,7 @@
 //! A secret that fits is stored as it always was, so entries written before
 //! this existed read back unchanged.
 
-use crate::SecretStore;
+use crate::{SecretError, SecretStore};
 
 /// What the entry under a key starts with when it names parts. A secret that
 /// starts with it is stored in parts whatever its length, so an entry that
@@ -46,7 +46,7 @@ impl Parts {
 
     /// Remove the parts, written or not. Every one is tried; the first
     /// failure is returned.
-    fn remove(&self, entries: &dyn SecretStore, key: &str) -> Result<(), String> {
+    fn remove(&self, entries: &dyn SecretStore, key: &str) -> Result<(), SecretError> {
         let mut removed = Ok(());
         for index in 0..self.count {
             removed = removed.and(entries.delete(&self.entry(key, index)));
@@ -61,24 +61,26 @@ fn parts_of(entries: &dyn SecretStore, key: &str) -> Option<Parts> {
 }
 
 /// Read the secret under `key`, joining its parts.
-pub(crate) fn get(entries: &dyn SecretStore, key: &str) -> Result<Option<String>, String> {
+pub(crate) fn get(entries: &dyn SecretStore, key: &str) -> Result<Option<String>, SecretError> {
     let Some(entry) = entries.get(key)? else {
         return Ok(None);
     };
     if !entry.starts_with(HEADER) {
         return Ok(Some(entry));
     }
-    let parts =
-        Parts::parse(&entry).ok_or_else(|| format!("the keyring entry `{key}` is damaged"))?;
+    let parts = Parts::parse(&entry).ok_or_else(|| SecretError::Damaged {
+        key: key.to_owned(),
+    })?;
     let mut secret = String::new();
     for index in 0..parts.count {
-        let part = entries.get(&parts.entry(key, index))?.ok_or_else(|| {
-            format!(
-                "part {} of {} of the keyring entry `{key}` is missing",
-                index + 1,
-                parts.count
-            )
-        })?;
+        let part =
+            entries
+                .get(&parts.entry(key, index))?
+                .ok_or_else(|| SecretError::MissingPart {
+                    key: key.to_owned(),
+                    number: index + 1,
+                    count: parts.count,
+                })?;
         secret.push_str(&part);
     }
     Ok(Some(secret))
@@ -93,7 +95,7 @@ pub(crate) fn set(
     limit: usize,
     key: &str,
     value: &str,
-) -> Result<(), String> {
+) -> Result<(), SecretError> {
     let replaced = parts_of(entries, key);
     if value.encode_utf16().count() <= limit && !value.starts_with(HEADER) {
         entries.set(key, value)?;
@@ -125,7 +127,7 @@ pub(crate) fn set(
 
 /// Remove the secret under `key` and its parts. The parts go first, so a
 /// removal that fails midway can be tried again.
-pub(crate) fn delete(entries: &dyn SecretStore, key: &str) -> Result<(), String> {
+pub(crate) fn delete(entries: &dyn SecretStore, key: &str) -> Result<(), SecretError> {
     if let Some(parts) = parts_of(entries, key) {
         parts.remove(entries, key)?;
     }

@@ -11,7 +11,7 @@ offers. A crate's own copy of its licence, with its copyright line, is in its
 source on crates.io, linked from its row.
 
 Generated from `Cargo.lock` by `just notices` for the targets the release
-builds; do not edit by hand. Inputs digest `1b2799f4237b7273` (what
+builds; do not edit by hand. Inputs digest `66e74887b83470be` (what
 `just notices-check` compares).
 
 ## Crates

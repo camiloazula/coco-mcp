@@ -18,7 +18,7 @@ mod traffic;
 
 use std::net::SocketAddr;
 
-pub use gateway_settings::{DEFAULT_PORT, GatewaySettings, Included, MIN_PORT};
+pub use gateway_settings::{DEFAULT_PORT, GatewaySettings, Included, MIN_PORT, NotChanged};
 pub use namespace::{default_namespace, unique_namespace};
 pub use running::Running;
 pub use traffic::{Agent, AgentTraffic};

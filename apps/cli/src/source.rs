@@ -14,7 +14,9 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use mcp_core::{AuthRef, ServerSpec, Snapshot};
+use mcp_core::{AuthRef, ServerSpec, Snapshot, UnfinishedCommandLine};
+
+use crate::failure::Failure;
 
 /// Where a command reads its data from.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,16 +34,54 @@ pub(crate) enum Source {
     },
 }
 
+/// Why the text of a source names none.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum SourceError {
+    /// The command after `stdio:` does not end.
+    #[error("`{text}`: {reason}")]
+    CommandLine {
+        /// The whole source.
+        text: String,
+        /// What is wrong with the command line.
+        reason: UnfinishedCommandLine,
+    },
+    /// The number after `~` is too large.
+    #[error("`{text}`: bad offset: {reason}")]
+    Offset {
+        /// The whole source.
+        text: String,
+        /// What is wrong with the number.
+        reason: std::num::ParseIntError,
+    },
+    /// Nothing follows `saved:`.
+    #[error("`{0}`: saved source needs a server name")]
+    NoServerName(String),
+    /// A `--header` has no separator.
+    #[error("header `{0}` must be `Name: value`")]
+    Header(String),
+    /// No command follows `stdio`.
+    #[error("stdio source needs a command")]
+    NoCommand,
+    /// The text is no kind of source.
+    #[error(
+        "`{0}` is not a source: use `stdio:<command>`, `stdio -- <command> [args]`, an http(s) URL, a snapshot file, or `saved:<name>`"
+    )]
+    Unknown(String),
+}
+
 /// Parse `source`, appending `trailing` (the words after `--`) to a stdio
 /// command and `headers` (`Name: value` or `Name=value`) to an HTTP spec.
 pub(crate) fn parse(
     source: &str,
     trailing: &[String],
     headers: &[String],
-) -> Result<Source, String> {
+) -> Result<Source, SourceError> {
     if let Some(rest) = source.strip_prefix("stdio:") {
         let words =
-            mcp_core::split_command_line(rest).map_err(|error| format!("`{source}`: {error}"))?;
+            mcp_core::split_command_line(rest).map_err(|reason| SourceError::CommandLine {
+                text: source.to_owned(),
+                reason,
+            })?;
         return stdio(words, trailing);
     }
     if source == "stdio" {
@@ -54,14 +94,16 @@ pub(crate) fn parse(
             {
                 (
                     name,
-                    n.parse::<usize>()
-                        .map_err(|error| format!("`{source}`: bad offset: {error}"))?,
+                    n.parse::<usize>().map_err(|reason| SourceError::Offset {
+                        text: source.to_owned(),
+                        reason,
+                    })?,
                 )
             }
             _ => (rest, 0),
         };
         if name.is_empty() {
-            return Err(format!("`{source}`: saved source needs a server name"));
+            return Err(SourceError::NoServerName(source.to_owned()));
         }
         return Ok(Source::Saved {
             name: name.to_owned(),
@@ -74,7 +116,7 @@ pub(crate) fn parse(
             let (name, value) = header
                 .split_once(':')
                 .or_else(|| header.split_once('='))
-                .ok_or_else(|| format!("header `{header}` must be `Name: value`"))?;
+                .ok_or_else(|| SourceError::Header(header.clone()))?;
             map.insert(name.trim().to_owned(), value.trim().to_owned());
         }
         return Ok(Source::Server(ServerSpec::Http {
@@ -87,17 +129,13 @@ pub(crate) fn parse(
     if path.is_file() {
         return Ok(Source::File(path));
     }
-    Err(format!(
-        "`{source}` is not a source: use `stdio:<command>`, `stdio -- <command> [args]`, an http(s) URL, a snapshot file, or `saved:<name>`"
-    ))
+    Err(SourceError::Unknown(source.to_owned()))
 }
 
-fn stdio(mut words: Vec<String>, trailing: &[String]) -> Result<Source, String> {
+fn stdio(mut words: Vec<String>, trailing: &[String]) -> Result<Source, SourceError> {
     words.extend(trailing.iter().cloned());
     let mut iter = words.into_iter();
-    let command = iter
-        .next()
-        .ok_or_else(|| "stdio source needs a command".to_string())?;
+    let command = iter.next().ok_or(SourceError::NoCommand)?;
     Ok(Source::Server(ServerSpec::Stdio {
         command,
         args: iter.collect(),
@@ -107,11 +145,15 @@ fn stdio(mut words: Vec<String>, trailing: &[String]) -> Result<Source, String> 
 }
 
 /// Load a snapshot file.
-pub(crate) fn load_snapshot(path: &std::path::Path) -> Result<Snapshot, String> {
-    let text =
-        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    serde_json::from_str(&text)
-        .map_err(|error| format!("{}: not a snapshot: {error}", path.display()))
+pub(crate) fn load_snapshot(path: &std::path::Path) -> Result<Snapshot, Failure> {
+    let text = std::fs::read_to_string(path).map_err(|source| Failure::File {
+        path: path.to_owned(),
+        source,
+    })?;
+    serde_json::from_str(&text).map_err(|source| Failure::NotASnapshot {
+        path: path.to_owned(),
+        source,
+    })
 }
 
 #[cfg(test)]

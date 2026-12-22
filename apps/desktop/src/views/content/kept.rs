@@ -20,7 +20,12 @@ const EDGE_BYTES: usize = 64;
 
 /// What a blob decoded to: the image, when its type is one GPUI draws, and
 /// the bytes a save writes; or why the base64 would not decode.
-pub(super) type Contents = Result<(Option<Arc<Image>>, Arc<[u8]>), String>;
+pub(super) type Contents = Result<(Option<Arc<Image>>, Arc<[u8]>), InvalidBase64>;
+
+/// A blob whose text is not base64.
+#[derive(Debug, thiserror::Error)]
+#[error("invalid base64: {0}")]
+pub struct InvalidBase64(#[from] base64::DecodeError);
 
 /// Tells whether a text is still the one it was decoded from: the answer it
 /// arrived in, where the text lives, its length, its two ends, and the format

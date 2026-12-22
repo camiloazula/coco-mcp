@@ -1,5 +1,7 @@
 //! Servers added, edited, imported and deleted, and what a failed write says.
 
+use mcp_auth::SecretError;
+
 use super::*;
 use crate::persistence;
 use crate::state::Gone;
@@ -68,20 +70,27 @@ fn a_deleted_server_takes_its_responses_and_names_its_calls() {
     );
 }
 
+/// Returns the failure of a keyring entry that cannot be read.
+fn damaged() -> SecretError {
+    SecretError::Damaged {
+        key: "token".into(),
+    }
+}
+
 /// A keyring that holds nothing and refuses every change.
 struct Refusing;
 
 impl mcp_auth::SecretStore for Refusing {
-    fn get(&self, _: &str) -> Result<Option<String>, String> {
+    fn get(&self, _: &str) -> Result<Option<String>, SecretError> {
         Ok(None)
     }
 
-    fn set(&self, _: &str, _: &str) -> Result<(), String> {
-        Err("keychain locked".into())
+    fn set(&self, _: &str, _: &str) -> Result<(), SecretError> {
+        Err(damaged())
     }
 
-    fn delete(&self, _: &str) -> Result<(), String> {
-        Err("keychain locked".into())
+    fn delete(&self, _: &str) -> Result<(), SecretError> {
+        Err(damaged())
     }
 }
 
@@ -90,7 +99,7 @@ fn an_unavailable_database_refuses_to_add() {
     let reason = "cannot open /nowhere/coco.db: denied";
     let state = AppState::without_database(None, reason.into());
     let refused = state.writable_store().err().unwrap();
-    assert!(refused.contains("denied"), "{refused}");
+    assert!(refused.to_string().contains("denied"), "{refused}");
     assert!(state.servers.is_empty(), "nothing looks saved");
     assert_eq!(
         state.persistence.note().as_deref(),
@@ -180,7 +189,7 @@ fn a_token_the_keyring_would_not_remove_is_reported() {
     assert_eq!(
         state.persistence,
         Persistence::Failed(
-            "old token of `remote` was not removed from the keyring: keychain locked".into()
+            "old token of `remote` was not removed from the keyring: the keyring entry `token` is damaged".into()
         )
     );
 }
@@ -208,7 +217,8 @@ fn an_imported_token_the_keyring_refused_is_reported() {
     assert_eq!(
         state.persistence,
         Persistence::Failed(
-            "token of `paid` was not stored in the keyring: keychain locked".into()
+            "token of `paid` was not stored in the keyring: the keyring entry `token` is damaged"
+                .into()
         )
     );
 }
@@ -278,14 +288,14 @@ fn a_failed_delete_keeps_the_server() {
     let mut state = demo();
     let id = state.servers[0].record.id.clone();
     assert_eq!(
-        state.finish_delete(&id, Some(Err("disk I/O error".into())), None),
+        state.finish_delete(&id, Some(Err(mcp_store::Error::Poisoned.into())), None),
         Deletion::Kept
     );
     assert_eq!(state.servers.len(), 1, "the server stays in the sidebar");
     assert_eq!(state.selected_server, Some(0));
     assert_eq!(
         state.persistence,
-        Persistence::Failed("`weather` was not deleted: disk I/O error".into())
+        Persistence::Failed("`weather` was not deleted: store lock poisoned".into())
     );
 }
 
@@ -294,7 +304,7 @@ fn a_failed_keyring_delete_is_reported() {
     let mut state = demo();
     let id = state.servers[0].record.id.clone();
     assert!(matches!(
-        state.finish_delete(&id, Some(Ok(true)), Some(Err("locked".into()))),
+        state.finish_delete(&id, Some(Ok(true)), Some(Err(damaged()))),
         Deletion::Removed(_)
     ));
     assert!(
@@ -304,7 +314,7 @@ fn a_failed_keyring_delete_is_reported() {
     assert_eq!(state.selected_server, None);
     let note = state.persistence.note().unwrap();
     assert!(
-        note.contains("keyring") && note.contains("locked"),
+        note.contains("keyring") && note.contains("damaged"),
         "{note}"
     );
 }

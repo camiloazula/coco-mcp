@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use crate::args::SourceArgs;
 use crate::context::Ctx;
+use crate::failure::Failure;
 use crate::source::Source;
 use crate::{EXIT_FAILURE, EXIT_OK, source, style};
 
@@ -32,7 +33,7 @@ pub(super) async fn call(
     source: &SourceArgs,
     trailing: &[String],
     (tool, arguments): (String, &str),
-) -> Result<u8, String> {
+) -> Result<u8, Failure> {
     let arguments = parse_arguments(arguments)?;
     let request = Request {
         kind: CallKind::Tool,
@@ -56,7 +57,7 @@ pub(super) async fn read(
     source: &SourceArgs,
     trailing: &[String],
     uri: String,
-) -> Result<u8, String> {
+) -> Result<u8, Failure> {
     let request = Request {
         kind: CallKind::Resource,
         name: uri.clone(),
@@ -79,7 +80,7 @@ pub(super) async fn prompt(
     source: &SourceArgs,
     trailing: &[String],
     (prompt, arguments): (String, &str),
-) -> Result<u8, String> {
+) -> Result<u8, Failure> {
     let arguments = parse_arguments(arguments)?;
     let named = arguments.as_object().cloned().unwrap_or_default();
     let request = Request {
@@ -99,10 +100,10 @@ pub(super) async fn prompt(
 }
 
 /// Reads the value of `--args`.
-fn parse_arguments(text: &str) -> Result<Value, String> {
-    let value: Value = serde_json::from_str(text).map_err(|error| format!("--args: {error}"))?;
+fn parse_arguments(text: &str) -> Result<Value, Failure> {
+    let value: Value = serde_json::from_str(text).map_err(Failure::ArgumentsNotJson)?;
     if !value.is_object() {
-        return Err("--args must be a JSON object".into());
+        return Err(Failure::ArgumentsNotAnObject);
     }
     Ok(value)
 }
@@ -114,7 +115,7 @@ async fn send(
     trailing: &[String],
     request: Request,
     ask: impl AsyncFnOnce(&Session) -> Result<Answer, mcp_core::Error>,
-) -> Result<u8, String> {
+) -> Result<u8, Failure> {
     let spec = live_spec(source, trailing)?;
     let session = ctx.connect(spec.clone(), source).await?;
     let server_id = ctx.server_id(&spec, source)?;
@@ -147,12 +148,13 @@ async fn send(
             agent: None,
         })?;
     }
-    let answer = answer.map_err(|error| {
-        let asked = match kind {
+    let answer = answer.map_err(|source| Failure::Request {
+        asked: match kind {
             CallKind::Tool => "call",
             CallKind::Resource | CallKind::Prompt => kind.as_str(),
-        };
-        format!("{asked} `{name}`: {error}")
+        },
+        name: name.clone(),
+        source: Box::new(source),
     })?;
     ctx.print(&with_elapsed(answer.raw, answer.elapsed))?;
     if answer.is_tool_error {
@@ -163,12 +165,10 @@ async fn send(
 }
 
 /// Returns the server `source` names; a stored snapshot has none.
-fn live_spec(source: &SourceArgs, trailing: &[String]) -> Result<ServerSpec, String> {
+fn live_spec(source: &SourceArgs, trailing: &[String]) -> Result<ServerSpec, Failure> {
     match source::parse(&source.source, trailing, &source.headers)? {
         Source::Server(spec) => Ok(spec),
-        Source::File(_) | Source::Saved { .. } => {
-            Err("this command needs a live server, not a snapshot".into())
-        }
+        Source::File(_) | Source::Saved { .. } => Err(Failure::NotLive),
     }
 }
 

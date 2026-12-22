@@ -28,6 +28,17 @@ pub(super) struct Opened {
     pub(super) stored: Option<Stored>,
 }
 
+/// Why the roots offered last time were not read.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum RootsUnread {
+    /// The database failed.
+    #[error(transparent)]
+    Store(#[from] mcp_store::Error),
+    /// The work on the database stopped.
+    #[error("connect task: {0}")]
+    Stopped(tokio::task::JoinError),
+}
+
 /// What the database made of a connection.
 pub(super) struct Stored {
     /// What changed since the snapshot stored last.
@@ -35,7 +46,7 @@ pub(super) struct Stored {
     /// Why the new snapshot was not stored, when it was not.
     pub(super) snapshot_error: Option<String>,
     /// The roots offered to the server last time.
-    pub(super) roots: Result<Option<Vec<Root>>, String>,
+    pub(super) roots: Result<Option<Vec<Root>>, RootsUnread>,
 }
 
 /// Opens the session, reads what the server declares, and stores it.
@@ -84,15 +95,15 @@ async fn store_connection(store: Store, server_id: String, snapshot: Snapshot) -
             snapshot_error,
             roots: store
                 .get_setting::<Vec<Root>>(&roots_setting(&server_id))
-                .map_err(|error| error.to_string()),
+                .map_err(RootsUnread::from),
         }
     })
     .await;
     stored.unwrap_or_else(|error| {
-        let failure = format!("connect task: {error}");
+        let failure = RootsUnread::Stopped(error);
         Stored {
             diff: None,
-            snapshot_error: Some(failure.clone()),
+            snapshot_error: Some(failure.to_string()),
             roots: Err(failure),
         }
     })

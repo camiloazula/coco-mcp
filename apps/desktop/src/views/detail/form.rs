@@ -11,7 +11,7 @@ use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     Styled, TestSupportExt as _, Window, div, px, relative,
 };
-use mcp_schema_form::{FormModel, FormState, validate};
+use mcp_schema_form::{FormError, FormModel, FormState, validate};
 use serde_json::{Map, Value};
 
 use crate::theme::tokens;
@@ -130,19 +130,21 @@ impl ToolForm {
     /// red, and an incomplete request is still worth copying.
     pub fn current_json(&self, cx: &Context<Self>) -> Value {
         let value = if self.raw_mode {
-            serde_json::from_str(&self.raw.read(cx).value()).map_err(|error| error.to_string())
+            serde_json::from_str(&self.raw.read(cx).value()).ok()
         } else {
-            self.collect_form(cx)
+            self.collect_form(cx).ok()
         };
-        value.unwrap_or_else(|_| Value::Object(Map::new()))
+        value.unwrap_or_else(|| Value::Object(Map::new()))
     }
 
     /// Current JSON from whichever tab is active, validated against the schema.
     /// Errors are stored in `errors` and returned as `None`.
     pub fn validated_json(&mut self, cx: &mut Context<Self>) -> Option<Value> {
         let value = if self.raw_mode {
-            serde_json::from_str::<Value>(&self.raw.read(cx).value())
-                .map_err(|error| format!("$: {error}"))
+            serde_json::from_str::<Value>(&self.raw.read(cx).value()).map_err(|error| FormError {
+                path: "$".into(),
+                message: error.to_string(),
+            })
         } else {
             self.collect_form(cx)
         };
@@ -154,7 +156,7 @@ impl ToolForm {
                 self.errors.is_empty().then_some(value)
             }
             Err(error) => {
-                self.errors = vec![error];
+                self.errors = vec![error.to_string()];
                 cx.notify();
                 None
             }
@@ -162,13 +164,11 @@ impl ToolForm {
     }
 
     /// Reads every field into a fresh state and converts it.
-    fn collect_form(&self, cx: &Context<Self>) -> Result<Value, String> {
+    fn collect_form(&self, cx: &Context<Self>) -> Result<Value, FormError> {
         let state = self
             .fields
             .read_into(&self.model, &self.state, &FieldPath::root(), cx);
-        state
-            .to_json(&self.model)
-            .map_err(|error| error.to_string())
+        state.to_json(&self.model)
     }
 
     /// Changes the form's structure with `change`, keeping what was typed.

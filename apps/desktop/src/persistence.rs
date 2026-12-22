@@ -13,13 +13,14 @@ use mcp_auth::SecretStore;
 use mcp_core::{ServerRequestPolicy, ServerSpec, Snapshot};
 use mcp_store::{CallRecord, ServerRecord, Store};
 
+use crate::failure::Failure;
 use crate::state::{AppState, MAX_HISTORY, demo_record, keyring_id};
 
 /// Resolves once a server has been saved, or with the reason it was not.
-pub type Saving = oneshot::Receiver<Result<(), String>>;
+pub type Saving = oneshot::Receiver<Result<(), Failure>>;
 
 /// A [`Saving`] that is already refused.
-pub(crate) fn refused(reason: String) -> Saving {
+pub(crate) fn refused(reason: Failure) -> Saving {
     let (done, saving) = oneshot::channel();
     let _ = done.send(Err(reason));
     saving
@@ -80,9 +81,9 @@ impl AppState {
     /// The store a change must be written to before the model shows it.
     /// `Ok(None)` for a model kept in memory on purpose; an error when the
     /// database could not be opened, so nothing pretends to be saved.
-    pub(crate) fn writable_store(&self) -> Result<Option<Store>, String> {
+    pub(crate) fn writable_store(&self) -> Result<Option<Store>, Failure> {
         match &self.persistence {
-            Persistence::Unavailable(reason) => Err(format!("not saved: {reason}")),
+            Persistence::Unavailable(reason) => Err(Failure::NoDatabase(reason.clone())),
             Persistence::Memory => Ok(None),
             Persistence::Saved | Persistence::Failed(_) => Ok(self.store.clone()),
         }
@@ -159,21 +160,15 @@ pub fn merge_history(session: Vec<CallRecord>, stored: Vec<CallRecord>) -> Vec<C
 }
 
 /// Why a server was not saved.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Unsaved {
     /// The database turned the server down as described: its name is taken
     /// or its spec holds a secret. Nothing was lost.
+    #[error("{0}")]
     Refused(String),
     /// The write failed, or there is no database to write to.
+    #[error("{0}")]
     Failed(String),
-}
-
-impl Display for Unsaved {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Refused(reason) | Self::Failed(reason) => f.write_str(reason),
-        }
-    }
 }
 
 impl From<mcp_store::Error> for Unsaved {
@@ -234,11 +229,9 @@ pub fn replace_server(
     record: ServerRecord,
     previous: &ServerSpec,
     token: Option<&str>,
-) -> Result<SavedServer, String> {
+) -> Result<SavedServer, Failure> {
     if let Some(store) = store {
-        store
-            .update_server(&record)
-            .map_err(|error| error.to_string())?;
+        store.update_server(&record)?;
     }
     let mut lost: Vec<_> = store_token(secrets, &record, token).into_iter().collect();
     let current = keyring_id(&record.spec);
@@ -249,7 +242,7 @@ pub fn replace_server(
             "old token of `{}` was not removed from the keyring",
             record.name
         );
-        lost.push((what, error));
+        lost.push((what, error.to_string()));
     }
     Ok(SavedServer { record, lost })
 }
@@ -264,7 +257,7 @@ fn store_token(
     let key = keyring_id(&record.spec)?;
     let error = secrets.set(&key, token?).err()?;
     let what = format!("token of `{}` was not stored in the keyring", record.name);
-    Some((what, error))
+    Some((what, error.to_string()))
 }
 
 #[cfg(test)]

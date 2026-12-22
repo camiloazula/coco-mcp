@@ -52,7 +52,7 @@ fn an_edited_command_line_is_parsed_and_errors_surface() {
         ))
     );
     assert!(resolve(Some(&kept), r#"srv "a"#, parse_command).is_err());
-    assert_eq!(parse_command("   "), Err("Command is required".to_owned()));
+    assert_eq!(parse_command("   "), Err(FieldError::NoCommand));
 }
 
 fn pairs(entries: &[(&str, &str)]) -> BTreeMap<String, String> {

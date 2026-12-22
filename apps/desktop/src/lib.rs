@@ -13,6 +13,7 @@ pub mod calls;
 pub mod clip;
 pub mod clock;
 pub mod explain;
+pub mod failure;
 pub mod features;
 pub mod find;
 pub mod gateway;
@@ -27,6 +28,7 @@ use gpui_kit::component::{Root, TitleBar};
 use gpui_kit::{AppContext as _, Bounds, Entity, WindowBounds, WindowOptions, px, size};
 
 use crate::bridge::Bridge;
+use crate::failure::NoDatabase;
 use crate::state::AppState;
 use crate::views::Workspace;
 
@@ -49,24 +51,25 @@ pub fn window_options(cx: &gpui_kit::App) -> WindowOptions {
     }
 }
 
-/// The database at the default path, or why there is none.
-fn open_store() -> Result<mcp_store::Store, String> {
+/// Returns the database at the default path, or why there is none.
+fn open_store() -> Result<mcp_store::Store, NoDatabase> {
     match mcp_store::Store::default_path() {
-        Some(path) => mcp_store::Store::open(&path)
-            .map_err(|error| format!("cannot open {}: {error}", path.display())),
-        None => Err("no data directory for this user".to_owned()),
+        Some(path) => {
+            mcp_store::Store::open(&path).map_err(|source| NoDatabase::Unopened { path, source })
+        }
+        None => Err(NoDatabase::NoDirectory),
     }
 }
 
 /// The app's model over `store`. Without a database the app still runs,
 /// but says so from the first frame and refuses changes it could not keep;
 /// it never falls back to a model that keeps servers in memory.
-fn model(bridge: Option<Bridge>, store: Result<mcp_store::Store, String>) -> AppState {
+fn model(bridge: Option<Bridge>, store: Result<mcp_store::Store, NoDatabase>) -> AppState {
     match store {
         Ok(store) => AppState::new(bridge, Some(store)),
         Err(reason) => {
             tracing::warn!("{reason}; running without persistence");
-            AppState::without_database(bridge, reason)
+            AppState::without_database(bridge, reason.to_string())
         }
     }
 }
@@ -138,8 +141,8 @@ mod tests {
 
     #[test]
     fn a_database_that_cannot_be_opened_is_not_replaced_by_memory() {
-        let reason = "cannot open /nowhere/coco.db: permission denied";
-        let state = model(None, Err(reason.to_owned()));
+        let reason = "no data directory for this user";
+        let state = model(None, Err(NoDatabase::NoDirectory));
         assert_eq!(state.persistence, Persistence::Unavailable(reason.into()));
         assert!(state.writable_store().is_err(), "changes are refused");
 

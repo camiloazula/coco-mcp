@@ -1,9 +1,9 @@
 //! Secret storage: the OS keyring in the app, memory in tests.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::parts;
+use crate::{SecretError, parts};
 
 /// A fresh keyring entry name for one server's credential.
 ///
@@ -17,11 +17,11 @@ pub fn new_keyring_id() -> String {
 /// Where secrets live. Keys are the `keyring_id`s stored in `ServerSpec`.
 pub trait SecretStore: Send + Sync {
     /// Read a secret.
-    fn get(&self, key: &str) -> Result<Option<String>, String>;
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError>;
     /// Write a secret.
-    fn set(&self, key: &str, value: &str) -> Result<(), String>;
+    fn set(&self, key: &str, value: &str) -> Result<(), SecretError>;
     /// Remove a secret. Missing keys are not an error.
-    fn delete(&self, key: &str) -> Result<(), String>;
+    fn delete(&self, key: &str) -> Result<(), SecretError>;
 }
 
 /// How many UTF-16 code units one keyring entry holds. The Windows
@@ -65,17 +65,17 @@ impl Default for KeyringStore {
 }
 
 impl SecretStore for KeyringStore {
-    fn get(&self, key: &str) -> Result<Option<String>, String> {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         parts::get(&self.entries, key)
     }
 
-    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+    fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         parts::set(&self.entries, ENTRY_UNITS, key, value)
     }
 
-    fn delete(&self, key: &str) -> Result<(), String> {
+    fn delete(&self, key: &str) -> Result<(), SecretError> {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         parts::delete(&self.entries, key)
     }
@@ -89,30 +89,28 @@ struct Entries {
 }
 
 impl Entries {
-    fn entry(&self, key: &str) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(&self.service, key).map_err(|error| error.to_string())
+    fn entry(&self, key: &str) -> keyring::Result<keyring::Entry> {
+        keyring::Entry::new(&self.service, key)
     }
 }
 
 impl SecretStore for Entries {
-    fn get(&self, key: &str) -> Result<Option<String>, String> {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
         match self.entry(key)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(error) => Err(error.to_string()),
+            Err(error) => Err(error.into()),
         }
     }
 
-    fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        self.entry(key)?
-            .set_password(value)
-            .map_err(|error| error.to_string())
+    fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
+        Ok(self.entry(key)?.set_password(value)?)
     }
 
-    fn delete(&self, key: &str) -> Result<(), String> {
+    fn delete(&self, key: &str) -> Result<(), SecretError> {
         match self.entry(key)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(error) => Err(error.to_string()),
+            Err(error) => Err(error.into()),
         }
     }
 }
@@ -131,38 +129,32 @@ impl MemoryStore {
 
     /// Number of stored secrets (tests).
     pub fn len(&self) -> usize {
-        self.map.lock().map_or(0, |map| map.len())
+        self.entries().len()
     }
 
     /// Whether the store is empty.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+
+    /// Returns the secrets, also after another holder of the lock panicked.
+    fn entries(&self) -> MutexGuard<'_, HashMap<String, String>> {
+        self.map.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 impl SecretStore for MemoryStore {
-    fn get(&self, key: &str) -> Result<Option<String>, String> {
-        Ok(self
-            .map
-            .lock()
-            .map_err(|error| error.to_string())?
-            .get(key)
-            .cloned())
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
+        Ok(self.entries().get(key).cloned())
     }
 
-    fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        self.map
-            .lock()
-            .map_err(|error| error.to_string())?
-            .insert(key.to_owned(), value.to_owned());
+    fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
+        self.entries().insert(key.to_owned(), value.to_owned());
         Ok(())
     }
 
-    fn delete(&self, key: &str) -> Result<(), String> {
-        self.map
-            .lock()
-            .map_err(|error| error.to_string())?
-            .remove(key);
+    fn delete(&self, key: &str) -> Result<(), SecretError> {
+        self.entries().remove(key);
         Ok(())
     }
 }

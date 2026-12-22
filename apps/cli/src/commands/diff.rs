@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 
 use crate::args::SourceArgs;
 use crate::context::Ctx;
+use crate::failure::Failure;
 use crate::{EXIT_BREAKING, EXIT_FAILURE, EXIT_OK, style};
 
 /// Compares two sources, and prints every change with how severe it is.
@@ -11,7 +12,7 @@ pub(super) async fn diff(
     ctx: &Ctx,
     (before, after): (&SourceArgs, &SourceArgs),
     as_text: bool,
-) -> Result<u8, String> {
+) -> Result<u8, Failure> {
     let older = ctx.load_snapshot(before, &[]).await?;
     let newer = ctx.load_snapshot(after, &[]).await?;
     super::warn_list_failures(&older, Some(&before.source));
@@ -20,7 +21,7 @@ pub(super) async fn diff(
     if as_text {
         anstream::print!("{}", diff_text(&diff));
     } else {
-        ctx.print(&serde_json::to_value(&diff).map_err(|error| error.to_string())?)?;
+        ctx.print(&serde_json::to_value(&diff)?)?;
     }
     if diff.has_breaking() {
         return Ok(EXIT_BREAKING);

@@ -56,7 +56,7 @@ fn a_server_is_found_by_any_spelling_of_its_command_line() {
     }
     for name in ["srv --port=3001", "srv", "srv 'unclosed", ""] {
         let err = find(&store, name).unwrap_err();
-        assert_eq!(err, format!("no server named `{name}`"));
+        assert_eq!(err.to_string(), format!("no server named `{name}`"));
     }
 }
 
@@ -70,7 +70,7 @@ fn of_several_servers_for_one_command_line_only_the_label_is_chosen() {
 
     store.add_server("two", &spec, &policy).unwrap();
     let tie = find(&store, r"srv a\ b").unwrap_err();
-    assert!(tie.contains("`one`, `two`"), "{tie}");
+    assert!(tie.to_string().contains("`one`, `two`"), "{tie}");
 
     let recorded = server_for(&store, &spec, LEGACY).unwrap();
     assert_eq!(recorded.name, "srv 'a b'");

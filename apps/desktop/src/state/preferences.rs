@@ -3,6 +3,7 @@
 use gpui_kit::Context;
 
 use super::AppState;
+use crate::failure::Failure;
 
 /// Settings key of the persisted theme choice.
 pub(super) const THEME_SETTING: &str = "theme.dark";
@@ -85,13 +86,9 @@ impl AppState {
         };
         let value = flag.get(self);
         self.in_background(
-            move || {
-                store
-                    .set_setting(flag.key(), &value)
-                    .map_err(|error| error.to_string())
-            },
+            move || Ok(store.set_setting(flag.key(), &value)?),
             move |state, saved, cx| {
-                let saved = saved.unwrap_or_else(|| Err(format!("{} task failed", flag.what())));
+                let saved = saved.unwrap_or_else(|| Err(Failure::Task(flag.what())));
                 let note = format!("{} was not saved", flag.what());
                 if state.note_write(&note, saved).is_none() {
                     state.changed(cx);

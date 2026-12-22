@@ -1,11 +1,13 @@
 //! The destructive actions, and the question asked before each.
 
 use gpui_kit::Context;
+use mcp_auth::SecretError;
 
 use super::requests::roots_setting;
 use super::server_entry::keyring_id;
 use super::server_form::Screen;
 use super::{AppState, Gone};
+use crate::failure::Failure;
 
 /// What applying a delete did.
 #[derive(Debug, PartialEq, Eq)]
@@ -118,7 +120,7 @@ impl AppState {
                 let stored = store.map(|store| {
                     // The roots offered to it are a setting, not a row of its own.
                     let _ = store.delete_setting(&roots_setting(&row));
-                    store.delete_server(&row).map_err(|error| error.to_string())
+                    Ok(store.delete_server(&row)?)
                 });
                 let keyring = match (&stored, key) {
                     (None | Some(Ok(_)), Some(key)) => Some(secrets.delete(&key)),
@@ -128,7 +130,7 @@ impl AppState {
             },
             move |state, deleted, cx| {
                 let (stored, keyring) =
-                    deleted.unwrap_or_else(|| (Some(Err("delete task failed".into())), None));
+                    deleted.unwrap_or_else(|| (Some(Err(Failure::Task("delete"))), None));
                 match state.finish_delete(&id, stored, keyring) {
                     Deletion::Unknown => {}
                     Deletion::Kept => state.changed(cx),
@@ -149,8 +151,8 @@ impl AppState {
     pub(super) fn finish_delete(
         &mut self,
         id: &str,
-        stored: Option<Result<bool, String>>,
-        keyring: Option<Result<(), String>>,
+        stored: Option<Result<bool, Failure>>,
+        keyring: Option<Result<(), SecretError>>,
     ) -> Deletion {
         let Some(index) = self.server_index(id) else {
             return Deletion::Unknown;
@@ -217,12 +219,12 @@ impl AppState {
         let what = format!("credentials of `{}` were not removed", entry.record.name);
         let secrets = self.secrets.clone();
         self.in_background(
-            move || mcp_auth::forget(&*secrets, &key).map_err(|error| error.to_string()),
+            move || mcp_auth::forget(&*secrets, &key),
             move |state, forgot, cx| {
                 match forgot {
                     Some(Ok(())) => {}
                     Some(Err(error)) => state.note_failure(&what, error),
-                    None => state.note_failure(&what, "keyring task failed"),
+                    None => state.note_failure(&what, Failure::Task("keyring")),
                 }
                 state.changed(cx);
             },

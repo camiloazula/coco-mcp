@@ -9,6 +9,7 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Html;
 use axum::routing::get;
+use rmcp::transport::auth::AuthError;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
@@ -23,7 +24,7 @@ pub struct Callback {
     pub issuer: Option<String>,
 }
 
-type Slot = Arc<Mutex<Option<oneshot::Sender<Result<Callback, String>>>>>;
+type Slot = Arc<Mutex<Option<oneshot::Sender<Result<Callback, AuthError>>>>>;
 
 /// What the handler shares with the listener: the one-shot answer, and the
 /// `state` the redirect must carry once it is known.
@@ -38,7 +39,7 @@ struct Shared {
 pub struct Loopback {
     /// `http://127.0.0.1:<port>/callback`.
     pub redirect_uri: String,
-    rx: Option<oneshot::Receiver<Result<Callback, String>>>,
+    rx: Option<oneshot::Receiver<Result<Callback, AuthError>>>,
     expected: Arc<Mutex<Option<String>>>,
     shutdown: CancellationToken,
 }
@@ -74,11 +75,13 @@ async fn callback(
             state: state.clone(),
             issuer: query.get("iss").cloned(),
         }),
-        _ => Err(query
-            .get("error_description")
-            .or_else(|| query.get("error"))
-            .cloned()
-            .unwrap_or_else(|| "redirect without code and state".into())),
+        _ => Err(AuthError::AuthorizationFailed(
+            query
+                .get("error_description")
+                .or_else(|| query.get("error"))
+                .cloned()
+                .unwrap_or_else(|| "redirect without code and state".into()),
+        )),
     };
     let ok = result.is_ok();
     if let Ok(mut guard) = slot.lock()
@@ -134,22 +137,17 @@ impl Loopback {
     /// Wait for the redirect, at most `timeout`.
     pub async fn wait(mut self, timeout: std::time::Duration) -> crate::Result<Callback> {
         let Some(rx) = self.rx.take() else {
-            return Err(crate::Error::OAuth(
-                rmcp::transport::auth::AuthError::InternalError("listener already consumed".into()),
-            ));
+            return Err(AuthError::InternalError("listener already consumed".into()).into());
         };
         let result = tokio::time::timeout(timeout, rx).await;
         self.shutdown.cancel();
         match result {
             Ok(Ok(Ok(callback))) => Ok(callback),
-            Ok(Ok(Err(message))) => Err(crate::Error::OAuth(
-                rmcp::transport::auth::AuthError::AuthorizationFailed(message),
-            )),
-            Ok(Err(_)) => Err(crate::Error::OAuth(
-                rmcp::transport::auth::AuthError::AuthorizationFailed(
-                    "listener closed before the redirect".into(),
-                ),
-            )),
+            Ok(Ok(Err(refused))) => Err(refused.into()),
+            Ok(Err(_)) => Err(AuthError::AuthorizationFailed(
+                "listener closed before the redirect".into(),
+            )
+            .into()),
             Err(_) => Err(crate::Error::Timeout(timeout)),
         }
     }

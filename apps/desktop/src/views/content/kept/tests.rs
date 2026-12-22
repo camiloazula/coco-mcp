@@ -8,7 +8,7 @@ fn encoded(bytes: &[u8]) -> String {
 }
 
 fn parts(contents: &Contents) -> (Option<Arc<Image>>, Arc<[u8]>) {
-    contents.clone().unwrap()
+    contents.as_ref().unwrap().clone()
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn invalid_base64_is_reported() {
     assert!(
         contents
             .as_ref()
-            .is_err_and(|error| error.starts_with("invalid base64"))
+            .is_err_and(|error| error.to_string().starts_with("invalid base64"))
     );
 }
 

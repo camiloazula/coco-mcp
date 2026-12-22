@@ -4,6 +4,7 @@ use gpui_kit::Context;
 
 use super::AppState;
 use super::mode::Mode;
+use crate::failure::Failure;
 
 /// Stored snapshots the Server view lists, newest first.
 const MAX_SNAPSHOTS: usize = 50;
@@ -16,7 +17,7 @@ pub struct StoredSnapshots {
     /// The two compared.
     pub picked: Picked,
     /// Their diff, or why it could not be made.
-    pub diff: Option<Result<mcp_diff::SnapshotDiff, String>>,
+    pub diff: Option<Result<mcp_diff::SnapshotDiff, Failure>>,
 }
 
 /// The ids of the two stored snapshots picked for comparison.
@@ -74,16 +75,12 @@ impl AppState {
         let id = entry.record.id.clone();
         let row = id.clone();
         self.in_background(
-            move || {
-                store
-                    .list_snapshots(&row, MAX_SNAPSHOTS)
-                    .map_err(|error| error.to_string())
-            },
+            move || Ok(store.list_snapshots(&row, MAX_SNAPSHOTS)?),
             move |state, listed, cx| {
                 let Some(position) = state.server_index(&id) else {
                     return;
                 };
-                match listed.unwrap_or_else(|| Err("snapshot task failed".into())) {
+                match listed.unwrap_or_else(|| Err(Failure::Task("snapshot"))) {
                     Ok(listed) => {
                         let entry = &mut state.servers[position];
                         entry.stored_snapshots.picked = Picked {
@@ -139,12 +136,11 @@ impl AppState {
         };
         let id = entry.record.id.clone();
         self.in_background(
-            move || -> Result<mcp_diff::SnapshotDiff, String> {
-                let read = |id: &str| -> Result<mcp_store::SnapshotRecord, String> {
+            move || -> Result<mcp_diff::SnapshotDiff, Failure> {
+                let read = |id: &str| -> Result<mcp_store::SnapshotRecord, Failure> {
                     store
-                        .get_snapshot(id)
-                        .map_err(|error| error.to_string())?
-                        .ok_or_else(|| format!("snapshot {id} is no longer stored"))
+                        .get_snapshot(id)?
+                        .ok_or_else(|| Failure::SnapshotGone(id.to_owned()))
                 };
                 let (older, newer) = (read(&older)?, read(&newer)?);
                 Ok(mcp_diff::diff(Some(&older.snapshot), &newer.snapshot))
@@ -158,7 +154,7 @@ impl AppState {
                     return;
                 }
                 entry.stored_snapshots.diff =
-                    Some(diffed.unwrap_or_else(|| Err("diff task failed".into())));
+                    Some(diffed.unwrap_or_else(|| Err(Failure::Task("diff"))));
                 state.changed(cx);
             },
             cx,

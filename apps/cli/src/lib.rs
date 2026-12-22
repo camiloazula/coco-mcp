@@ -12,6 +12,7 @@
 mod args;
 mod commands;
 mod context;
+mod failure;
 mod import;
 mod saved;
 mod source;
@@ -68,8 +69,8 @@ where
     let update = update::start();
     let code = match runtime.block_on(commands::run(cli)) {
         Ok(code) => code,
-        Err(message) => {
-            style::error(message);
+        Err(failure) => {
+            style::error(failure);
             EXIT_FAILURE
         }
     };

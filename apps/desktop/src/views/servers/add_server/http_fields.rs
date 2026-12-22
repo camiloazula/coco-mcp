@@ -8,10 +8,9 @@ use mcp_core::{AuthRef, ServerSpec};
 
 use super::AddServerForm;
 use crate::state::AppState;
-use crate::views::servers::server_fields::{KeptText, join_pairs, parse_pairs, resolve};
-
-/// Why a save waits: the stored bearer token is still being read.
-const READING_TOKEN: &str = "Reading the stored token…";
+use crate::views::servers::server_fields::{
+    FieldError, KeptText, join_pairs, parse_pairs, resolve,
+};
 
 /// Auth choice for HTTP servers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,10 +90,10 @@ impl HttpFields {
         &self,
         keyring_id: impl FnOnce() -> String,
         cx: &App,
-    ) -> Result<(ServerSpec, Option<String>), String> {
+    ) -> Result<(ServerSpec, Option<String>), FieldError> {
         let url = self.url.read(cx).value().trim().to_owned();
         if url.is_empty() {
-            return Err("URL is required".into());
+            return Err(FieldError::NoUrl);
         }
         let headers = resolve(
             self.headers_kept.as_ref(),
@@ -129,13 +128,13 @@ impl TokenField {
     }
 
     /// Returns the token in the field, or why a save must wait for one.
-    fn typed(&self, cx: &App) -> Result<String, String> {
+    fn typed(&self, cx: &App) -> Result<String, FieldError> {
         let token = self.input.read(cx).value().trim().to_owned();
         if token.is_empty() && self.is_pending {
-            return Err(READING_TOKEN.into());
+            return Err(FieldError::ReadingToken);
         }
         if token.is_empty() {
-            return Err("Token is required for bearer auth".into());
+            return Err(FieldError::NoToken);
         }
         Ok(token)
     }
@@ -169,7 +168,7 @@ impl AddServerForm {
     /// Puts the stored token in its field, unless one was typed meanwhile.
     fn fill_token(&mut self, token: String, window: &mut Window, cx: &mut Context<Self>) {
         // A save refused while the read was out is not refused any more.
-        if self.save.error.as_deref() == Some(READING_TOKEN) {
+        if self.save.waits_for_token() {
             self.save.error = None;
         }
         let field = &mut self.http.token;

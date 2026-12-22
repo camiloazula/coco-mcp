@@ -25,7 +25,7 @@ use mcp_core::AuthRef;
 use mcp_core::transport::TransportOptions;
 
 pub use credentials::KeyringCredentialStore;
-pub use error::{Error, Result};
+pub use error::{Error, Result, SecretError};
 pub use loopback::{Callback, Loopback};
 pub use oauth::{
     OAuthOptions, Opener, StoredToken, authorized_client, browser_opener, forget, stored_client,
@@ -45,8 +45,7 @@ pub async fn resolve(
         AuthRef::None => Ok(TransportOptions::default()),
         AuthRef::Bearer { keyring_id } => {
             let token = secrets
-                .get(keyring_id)
-                .map_err(Error::Secrets)?
+                .get(keyring_id)?
                 .ok_or_else(|| Error::MissingSecret(keyring_id.clone()))?;
             Ok(TransportOptions {
                 bearer_token: Some(token),

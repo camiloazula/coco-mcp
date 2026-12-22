@@ -17,21 +17,21 @@ struct Capped {
 }
 
 impl SecretStore for Capped {
-    fn get(&self, key: &str) -> Result<Option<String>, String> {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
         self.entries.get(key)
     }
 
-    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+    fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
         if self.full.load(Ordering::Relaxed) {
-            return Err("full".into());
+            return Err(keyring::Error::NoStorageAccess("full".into()).into());
         }
         if value.encode_utf16().count() > LIMIT {
-            return Err("longer than the platform limit".into());
+            return Err(keyring::Error::TooLong("secret".into(), 64).into());
         }
         self.entries.set(key, value)
     }
 
-    fn delete(&self, key: &str) -> Result<(), String> {
+    fn delete(&self, key: &str) -> Result<(), SecretError> {
         self.entries.delete(key)
     }
 }
@@ -87,7 +87,8 @@ fn a_write_the_keyring_refuses_keeps_the_old_secret() {
     set(&keyring, LIMIT, "k", &long("old")).unwrap();
     let before = keyring.entries.len();
     keyring.full.store(true, Ordering::Relaxed);
-    assert_eq!(set(&keyring, LIMIT, "k", &long("new")), Err("full".into()));
+    let refused = set(&keyring, LIMIT, "k", &long("new")).unwrap_err();
+    assert!(refused.to_string().contains("full"), "{refused}");
     assert_eq!(get(&keyring, "k").unwrap(), Some(long("old")));
     assert_eq!(keyring.entries.len(), before, "nothing new is left behind");
 }
@@ -109,7 +110,10 @@ fn a_missing_part_is_an_error_not_a_shorter_secret() {
     let parts = parts_of(&keyring, "k").unwrap();
     keyring.entries.delete(&parts.entry("k", 1)).unwrap();
     let error = get(&keyring, "k").unwrap_err();
-    assert!(error.contains("part 2 of"), "{error}");
+    assert!(
+        matches!(error, SecretError::MissingPart { number: 2, .. }),
+        "{error}"
+    );
     // What is left can still be removed.
     delete(&keyring, "k").unwrap();
     assert!(keyring.entries.is_empty());

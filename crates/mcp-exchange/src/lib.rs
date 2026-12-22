@@ -20,13 +20,13 @@ mod uri_template;
 mod value;
 
 pub use config::{
-    ClientConfig, GATEWAY_TOKEN_PLACEHOLDER, ImportedConfig, ImportedServer, client_config,
-    gateway_config, read_client_config,
+    ClientConfig, ConfigError, EntryError, GATEWAY_TOKEN_PLACEHOLDER, ImportedConfig,
+    ImportedServer, client_config, gateway_config, read_client_config,
 };
 pub use files::{LogLine, diff_markdown, file_name, history_jsonl, log_jsonl, snapshot_json};
 /// A stdio server's command line. Implemented in `mcp-core`, whose
 /// [`mcp_core::ServerSpec::label`] prints the same quoting.
-pub use mcp_core::{command_line, split_command_line};
+pub use mcp_core::{UnfinishedCommandLine, command_line, split_command_line};
 pub use request::{CURL_TOKEN_VAR, Curl, Frame, curl, json_rpc, wire_message};
 pub use uri_template::{TemplateVariable, fill_template, template_variables};
 pub use value::{Segment, copy_text, json_head, json_size, path_string, pretty, resolve};

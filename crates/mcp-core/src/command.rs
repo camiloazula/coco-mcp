@@ -15,10 +15,14 @@ pub fn command_line<'a>(words: impl IntoIterator<Item = &'a str>) -> String {
     shlex::try_join(words.iter().copied()).unwrap_or_else(|_| words.join(" "))
 }
 
+/// A command line that ends inside a quote or right after a backslash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the command line has an unclosed quote or a trailing backslash")]
+pub struct UnfinishedCommandLine;
+
 /// Split a typed command line into the program and its arguments.
-pub fn split_command_line(text: &str) -> Result<Vec<String>, String> {
-    shlex::split(text)
-        .ok_or_else(|| "the command line has an unclosed quote or a trailing backslash".to_owned())
+pub fn split_command_line(text: &str) -> Result<Vec<String>, UnfinishedCommandLine> {
+    shlex::split(text).ok_or(UnfinishedCommandLine)
 }
 
 #[cfg(test)]

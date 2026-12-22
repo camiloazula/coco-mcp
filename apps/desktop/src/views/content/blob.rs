@@ -19,9 +19,7 @@ use crate::{clip, state};
 
 /// Decode a blob's base64, and draw it as an image when it has a `format`.
 pub(super) fn decode(text: &str, format: Option<ImageFormat>) -> Contents {
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(text.trim())
-        .map_err(|error| format!("invalid base64: {error}"))?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(text.trim())?;
     let image = format.map(|format| Arc::new(Image::from_bytes(format, bytes.clone())));
     Ok((image, Arc::from(bytes)))
 }
@@ -136,7 +134,7 @@ pub(super) fn render_blob(
         Err(error) => div()
             .text_size(px(12.))
             .text_color(tokens(cx).err)
-            .child(error.clone())
+            .child(error.to_string())
             .into_any_element(),
     }
 }

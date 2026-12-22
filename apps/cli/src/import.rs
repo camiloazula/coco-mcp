@@ -12,6 +12,7 @@ use mcp_core::{AuthRef, ProtocolMode, ServerRequestPolicy, ServerSpec};
 use mcp_exchange::{ImportedConfig, ImportedServer};
 use mcp_store::{NewServer, ServerRecord, Store};
 
+use crate::failure::Failure;
 use crate::style;
 
 /// Save the servers of `config` that are not saved yet, all of them or
@@ -21,7 +22,7 @@ pub(crate) fn import(
     store: &Store,
     secrets: &dyn SecretStore,
     config: ImportedConfig,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, Failure> {
     for (name, why) in &config.skipped {
         style::warn(format!("`{name}` skipped: {why}"));
     }
@@ -30,9 +31,7 @@ pub(crate) fn import(
     }
     let mut fresh = Vec::with_capacity(config.servers.len());
     for server in config.servers {
-        let existing = store
-            .find_server_by_name(&server.name)
-            .map_err(|error| error.to_string())?;
+        let existing = store.find_server_by_name(&server.name)?;
         if existing.is_some() {
             style::warn(format!("`{}` is already saved", server.name));
             continue;
@@ -68,7 +67,7 @@ fn save(
     secrets: &dyn SecretStore,
     servers: &[ImportedServer],
     written: &mut Vec<String>,
-) -> Result<Vec<ServerRecord>, String> {
+) -> Result<Vec<ServerRecord>, Failure> {
     let mut specs = Vec::with_capacity(servers.len());
     for server in servers {
         let mut spec = server.spec.clone();
@@ -78,9 +77,7 @@ fn save(
             *keyring_id = mcp_auth::new_keyring_id();
             match &server.token {
                 Some(token) => {
-                    secrets
-                        .set(keyring_id, token)
-                        .map_err(|error| format!("keyring: {error}"))?;
+                    secrets.set(keyring_id, token)?;
                     written.push(keyring_id.clone());
                 }
                 // A placeholder leaves the entry empty, to be filled in the app.
@@ -100,7 +97,7 @@ fn save(
             protocol: ProtocolMode::Legacy,
         })
         .collect();
-    store.add_servers(&batch).map_err(|error| error.to_string())
+    Ok(store.add_servers(&batch)?)
 }
 
 #[cfg(test)]

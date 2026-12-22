@@ -215,7 +215,7 @@ impl Requests {
         request: InputRequest,
         control: &RequestControl,
     ) -> Result<(String, Value)> {
-        let kind = input_request_kind(&serde_json::to_value(&request)?).map_err(Error::Refused)?;
+        let kind = input_request_kind(&serde_json::to_value(&request)?)?;
         let answer = self
             .handler
             .answer(Value::String(key.clone()), kind, control.cancellation())

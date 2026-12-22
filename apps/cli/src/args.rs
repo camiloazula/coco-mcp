@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::failure::Failure;
 use crate::style;
 
 #[derive(Debug, Parser)]
@@ -65,15 +66,14 @@ impl SourceArgs {
     pub(crate) async fn transport(
         &self,
         url: &str,
-    ) -> Result<mcp_core::transport::TransportOptions, String> {
+    ) -> Result<mcp_core::transport::TransportOptions, Failure> {
         if (self.bearer_env.is_some() || self.oauth) && plain_http(url) {
             style::warn(format!(
                 "{url} is plain http: the token is sent unencrypted"
             ));
         }
         if let Some(var) = &self.bearer_env {
-            let token =
-                std::env::var(var).map_err(|_| format!("--bearer-env: `{var}` is not set"))?;
+            let token = std::env::var(var).map_err(|_| Failure::NoToken(var.clone()))?;
             return Ok(mcp_core::transport::TransportOptions {
                 bearer_token: Some(token.trim().to_owned()),
                 oauth: None,
@@ -90,9 +90,7 @@ impl SourceArgs {
             let auth = mcp_core::AuthRef::OAuth {
                 keyring_id: format!("oauth:{url}"),
             };
-            return mcp_auth::resolve(&auth, url, secrets, &options)
-                .await
-                .map_err(|error| error.to_string());
+            return Ok(mcp_auth::resolve(&auth, url, secrets, &options).await?);
         }
         Ok(mcp_core::transport::TransportOptions::default())
     }

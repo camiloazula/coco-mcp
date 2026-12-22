@@ -183,10 +183,10 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **An error is never text**: no `Result<_, String>` or `Result<_, &str>`
   in production code. Callers match an error's variants, not its prose
-  *(ratchet: `string-error`)*.
+  *(limit: `string-error`)*.
 - **An error is not made text on its way up**: a `map_err` that only turns
   an error into words is counted; the error keeps its type until the code
-  that shows it *(ratchet: `stringified-error`)*.
+  that shows it *(limit: `stringified-error`)*.
 - **`anyhow` is for a program's edge**: only `apps/` and `mcp-mockserver`
   depend on it outside tests; a test enforces it
   (`tools/repo-check/tests/layering.rs`).

@@ -5,6 +5,7 @@ use mcp_core::{Direction, EventKind};
 use mcp_store::{CallKind, CallStatus, NewCall};
 use serde_json::Value;
 
+use crate::failure::Failure;
 use crate::state::AppState;
 
 /// A call an agent has made that no server has answered yet.
@@ -197,13 +198,13 @@ impl AppState {
         };
         self.in_background(
             move || {
-                let record = store.record_call(call).map_err(|error| error.to_string())?;
+                let record = store.record_call(call)?;
                 // Whatever an agent does, the database keeps the newest few.
                 let _ = store.prune_agent_calls(&record.server_id, MAX_AGENT_CALLS);
-                Ok::<_, String>(record)
+                Ok::<_, Failure>(record)
             },
             |state, recorded, cx| {
-                let recorded = recorded.unwrap_or_else(|| Err("call recording task failed".into()));
+                let recorded = recorded.unwrap_or_else(|| Err(Failure::Task("call recording")));
                 if let Some(record) = state.note_write("an agent's call was not recorded", recorded)
                 {
                     state.push_history(record);

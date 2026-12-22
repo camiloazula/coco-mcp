@@ -34,7 +34,7 @@ const CLOSE_AFTER: Duration = Duration::from_secs(5);
 #[async_trait]
 pub trait Authorizer: Send + Sync + 'static {
     /// The header value, or `None` for none.
-    async fn authorization(&self) -> Result<Option<String>, String>;
+    async fn authorization(&self) -> Result<Option<String>, UpstreamError>;
 }
 
 /// No credentials.
@@ -43,7 +43,7 @@ pub struct NoAuth;
 
 #[async_trait]
 impl Authorizer for NoAuth {
-    async fn authorization(&self) -> Result<Option<String>, String> {
+    async fn authorization(&self) -> Result<Option<String>, UpstreamError> {
         Ok(None)
     }
 }
@@ -60,7 +60,7 @@ impl std::fmt::Debug for Bearer {
 
 #[async_trait]
 impl Authorizer for Bearer {
-    async fn authorization(&self) -> Result<Option<String>, String> {
+    async fn authorization(&self) -> Result<Option<String>, UpstreamError> {
         Ok(Some(format!("Bearer {}", self.0)))
     }
 }
@@ -141,10 +141,6 @@ impl Upstream for Http {
     }
 }
 
-fn failed(error: impl std::fmt::Display) -> UpstreamError {
-    UpstreamError::Failed(error.to_string())
-}
-
 /// A failed request, without the URL reqwest names it by: the URL may carry
 /// the server's credential, and this goes back to the agent.
 fn unreached(error: reqwest::Error) -> UpstreamError {
@@ -165,7 +161,7 @@ impl HttpSession {
         if let Some(id) = self.id.lock().ok().and_then(|id| id.clone()) {
             request = request.header("mcp-session-id", id);
         }
-        if let Some(value) = self.authorizer.authorization().await.map_err(failed)? {
+        if let Some(value) = self.authorizer.authorization().await? {
             request = request.header(reqwest::header::AUTHORIZATION, value);
         }
         Ok(request)

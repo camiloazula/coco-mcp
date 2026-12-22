@@ -20,8 +20,6 @@ pub(crate) const RATCHETS: &[&str] = &[
     "long-sentence",
     "long-summary",
     "run-on-summary",
-    "string-error",
-    "stringified-error",
     "summary-verb",
 ];
 
@@ -47,6 +45,8 @@ pub(crate) const LIMITS: &[&str] = &[
     "long-view",
     "root-type",
     "short-name",
+    "string-error",
+    "stringified-error",
     "ticket-number",
     "vague-name",
     "wide-module",

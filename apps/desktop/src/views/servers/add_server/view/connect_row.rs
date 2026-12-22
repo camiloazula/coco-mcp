@@ -29,7 +29,7 @@ pub(super) fn connect_row(
     let theme = *tokens(cx);
     let reauthorizes = server == (Server::Refused { oauth: true });
     let as_saved = reauthorizes && form.unchanged(cx);
-    let error = form.save.error.clone();
+    let error = form.save.error.as_ref().map(ToString::to_string);
     let is_connecting = error.is_none() && server == Server::Connecting;
     let buttons = h_flex()
         .gap(px(10.))
