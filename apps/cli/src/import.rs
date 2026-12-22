@@ -103,6 +103,8 @@ fn save(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use mcp_auth::MemoryStore;
 
@@ -111,7 +113,7 @@ mod tests {
             name: name.into(),
             spec: ServerSpec::Http {
                 url: format!("https://{name}.test/mcp"),
-                headers: Default::default(),
+                headers: BTreeMap::default(),
                 auth: AuthRef::Bearer {
                     keyring_id: "from-the-file".into(),
                 },

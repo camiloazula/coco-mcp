@@ -25,17 +25,18 @@
 //! UI-free.
 
 #![forbid(unsafe_code)]
-// unwrap()/expect() are denied in shipped code but fine inside tests.
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
-// Sampling and roots are deprecated by SEP-2577; the client must still exercise them.
-#![allow(deprecated)]
+#![expect(
+    deprecated,
+    reason = "the client is tested with the sampling and roots SEP-2577 deprecated"
+)]
 
 pub mod http;
 pub mod legacy;
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::fmt::Write as _;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rmcp::handler::server::router::prompt::PromptRouter;
@@ -251,7 +252,8 @@ pub struct KindsArgs {
     /// A string.
     pub text: String,
     /// An integer or null, and required: the caller says which.
-    #[schemars(required, schema_with = "nullable_integer")]
+    // `Option` alone is optional, and `required` alone drops the null.
+    #[schemars(required, extend("type" = ["integer", "null"]))]
     pub score: Option<i32>,
     /// A string or null, and null unless set.
     #[serde(default)]
@@ -292,12 +294,6 @@ pub struct KindsArgs {
     pub address: Address,
     /// Anything: free JSON.
     pub extra: serde_json::Value,
-}
-
-/// The schema of [`KindsArgs::score`]: `Option<i32>` would be optional and
-/// nullable, and `required` alone would drop the null; this keeps both.
-fn nullable_integer(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-    schemars::json_schema!({"type": ["integer", "null"], "format": "int32"})
 }
 
 /// The `word` of [`KindsArgs`] when not given.
@@ -540,13 +536,13 @@ impl Faults {
 pub struct MockServer {
     schema: Schema,
     faults: Faults,
-    counter: Arc<AtomicU64>,
+    counter: Arc<AtomicUsize>,
     subscriptions: Arc<Mutex<BTreeSet<String>>>,
     /// Names `add_resource` added, in order.
     extra_resources: Arc<Mutex<Vec<String>>>,
     /// Rank (see [`level_rank`]) of the lowest level `log` sends to a legacy
     /// client.
-    log_floor: Arc<AtomicU64>,
+    log_floor: Arc<AtomicUsize>,
     /// The `subscriptions/listen` streams open on the server, by a number
     /// of their own.
     listeners: Arc<Mutex<Vec<(u64, SubscriptionSink)>>>,
@@ -572,10 +568,10 @@ impl MockServer {
         Self {
             schema,
             faults,
-            counter: Arc::new(AtomicU64::new(0)),
+            counter: Arc::new(AtomicUsize::new(0)),
             subscriptions: Arc::new(Mutex::new(BTreeSet::new())),
             extra_resources: Arc::new(Mutex::new(Vec::new())),
-            log_floor: Arc::new(AtomicU64::new(0)),
+            log_floor: Arc::new(AtomicUsize::new(0)),
             listeners: Arc::new(Mutex::new(Vec::new())),
             next_listener: Arc::new(AtomicU64::new(0)),
             standalone: false,
@@ -721,7 +717,7 @@ impl MockServer {
     }
 }
 
-#[tool_router(router = common_tools, vis = "pub")]
+#[tool_router(router = common_tools)]
 impl MockServer {
     /// Write each of `lines` to the process's stderr, as a server logging
     /// outside the protocol does.
@@ -822,8 +818,7 @@ impl MockServer {
         let subscribed = self
             .subscriptions
             .lock()
-            .map(|s| s.contains(COUNTER_URI))
-            .unwrap_or(false);
+            .is_ok_and(|s| s.contains(COUNTER_URI));
         if subscribed && !is_modern(&context) {
             let _ = context
                 .peer
@@ -849,11 +844,11 @@ impl MockServer {
         // Below the level the client asked for: not sent. A legacy client
         // sets it with `logging/setLevel`, a modern one in the request.
         let floor = if is_modern(&context) {
-            context.meta.log_level().map_or(0, |l| level_rank(&l)) as u64
+            context.meta.log_level().map_or(0, level_rank)
         } else {
             self.log_floor.load(Ordering::Relaxed)
         };
-        if (level_rank(&level) as u64) < floor {
+        if level_rank(level) < floor {
             return "logged=false".into();
         }
         let count = args.count.unwrap_or(1).clamp(1, MAX_LOG_BURST);
@@ -1060,7 +1055,7 @@ impl MockServer {
     }
 }
 
-#[tool_router(router = v1_tools, vis = "pub")]
+#[tool_router(router = v1_tools)]
 impl MockServer {
     /// Echo the text back.
     #[tool]
@@ -1084,7 +1079,7 @@ impl MockServer {
     }
 }
 
-#[tool_router(router = v2_tools, vis = "pub")]
+#[tool_router(router = v2_tools)]
 impl MockServer {
     /// Add two numbers, rounded to `precision` decimals.
     #[tool(name = "add")]
@@ -1111,6 +1106,10 @@ impl MockServer {
     }
 }
 
+#[expect(
+    missing_docs,
+    reason = "the macro writes a public item for each prompt"
+)]
 #[prompt_router]
 impl MockServer {
     /// Greet someone by name.
@@ -1338,7 +1337,7 @@ impl ServerHandler for MockServer {
         _context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
         self.log_floor
-            .store(level_rank(&request.level) as u64, Ordering::Relaxed);
+            .store(level_rank(request.level), Ordering::Relaxed);
         Ok(())
     }
 
@@ -1481,13 +1480,14 @@ fn big_json(bytes: usize) -> String {
         if id > 0 {
             text.push(',');
         }
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             "{{\"id\":{id},\"name\":\"record {id}\",\"tags\":[\"a\",\"b\"],\"score\":{}.5,\"ok\":true}}",
             id % 100
-        ));
+        );
         id += 1;
     }
-    text.push_str(&format!("],\"count\":{id}}}"));
+    let _ = write!(text, "],\"count\":{id}}}");
     text
 }
 
@@ -1539,10 +1539,11 @@ fn prose(bytes: usize) -> String {
     let mut text = String::with_capacity(bytes + 128);
     let mut line = 1;
     while text.len() < bytes {
-        text.push_str(&format!(
+        let _ = writeln!(
+            text,
             "Line {line}: the quick brown fox jumps over the lazy dog, \
-             then reads the log, checks the schema and calls the tool again.\n"
-        ));
+             then reads the log, checks the schema and calls the tool again."
+        );
         line += 1;
     }
     text
@@ -1555,7 +1556,8 @@ fn markdown(bytes: usize) -> String {
     text.push_str("# A long document\n\n");
     let mut section = 1;
     while text.len() < bytes {
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             "## Section {section}\n\n\
              This is paragraph {section}, with **bold**, _italic_ and `code` in it, \
              long enough to wrap in a column of ordinary width.\n\n\
@@ -1564,7 +1566,7 @@ fn markdown(bytes: usize) -> String {
              - third point, with a [link](https://example.com/{section})\n\n\
              ```json\n{{\"section\": {section}, \"ok\": true}}\n```\n\n\
              | key | value |\n|---|---|\n| section | {section} |\n| ok | true |\n\n"
-        ));
+        );
         section += 1;
     }
     text
@@ -1678,7 +1680,7 @@ fn elicitation_outcome(answer: &serde_json::Value, url: bool) -> String {
 }
 
 /// Position of `level` in the protocol's order, `debug` first.
-fn level_rank(level: &LoggingLevel) -> usize {
+fn level_rank(level: LoggingLevel) -> usize {
     const ORDER: [&str; 8] = [
         "debug",
         "info",
@@ -1805,7 +1807,9 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(
             parsed["records"].as_array().map(Vec::len),
-            parsed["count"].as_u64().map(|n| n as usize),
+            parsed["count"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok()),
             "counted and well formed"
         );
         let default = ProseArgs { kilobytes: None };
@@ -1818,9 +1822,9 @@ mod tests {
 
     #[test]
     fn levels_rank_in_protocol_order() {
-        assert_eq!(level_rank(&LoggingLevel::Debug), 0);
-        assert!(level_rank(&LoggingLevel::Info) < level_rank(&LoggingLevel::Warning));
-        assert_eq!(level_rank(&LoggingLevel::Emergency), 7);
+        assert_eq!(level_rank(LoggingLevel::Debug), 0);
+        assert!(level_rank(LoggingLevel::Info) < level_rank(LoggingLevel::Warning));
+        assert_eq!(level_rank(LoggingLevel::Emergency), 7);
     }
 
     #[test]

@@ -5,7 +5,7 @@
 
 /// One variable of a template.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Variable {
+pub(crate) struct Variable {
     /// Its name: `id`, `q`.
     pub name: String,
     /// How it is expanded, in words.
@@ -15,7 +15,7 @@ pub struct Variable {
 }
 
 /// The variables of `template`, in order, each once.
-pub fn variables(template: &str) -> Vec<Variable> {
+pub(crate) fn variables(template: &str) -> Vec<Variable> {
     let mut out: Vec<Variable> = Vec::new();
     for (operator, names) in expressions(template) {
         for spec in names.split(',') {
@@ -37,7 +37,7 @@ pub fn variables(template: &str) -> Vec<Variable> {
 
 /// `template` with each expression filled from `value`, as a client would
 /// send it once it has values.
-pub fn fill(template: &str, value: impl Fn(&str) -> String) -> String {
+pub(crate) fn fill(template: &str, value: impl Fn(&str) -> String) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
     while let Some(start) = rest.find('{') {
@@ -109,7 +109,7 @@ fn role(operator: Option<char>) -> &'static str {
         Some('.') => "A label, after `.`.",
         Some('/') => "A path segment, after `/`.",
         Some(';') => "A path parameter, `;name=value`.",
-        Some('?') | Some('&') => "A query parameter, `name=value`.",
+        Some('?' | '&') => "A query parameter, `name=value`.",
         _ => "Inserted with reserved characters encoded.",
     }
 }
@@ -132,6 +132,6 @@ mod tests {
     fn fills_a_template_as_a_client_would() {
         let uri = fill("mock://big/{kind}/{kilobytes}{?q,r}", |n| format!("<{n}>"));
         assert_eq!(uri, "mock://big/<kind>/<kilobytes>?q=<q>&r=<r>");
-        assert_eq!(fill("plain://x", |n| n.to_owned()), "plain://x");
+        assert_eq!(fill("plain://x", ToOwned::to_owned), "plain://x");
     }
 }

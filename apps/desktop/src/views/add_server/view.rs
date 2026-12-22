@@ -57,7 +57,7 @@ impl Render for AddServerForm {
                         .text_color(t.muted)
                         .cursor_pointer()
                         .on_click(move |_, _, cx| {
-                            state.update(cx, |s, cx| s.cancel_add_server(cx));
+                            state.update(cx, AppState::cancel_add_server);
                         })
                         .child("Cancel")
                         .child(kbd(cx, "Esc")),
@@ -204,7 +204,7 @@ impl Render for AddServerForm {
                                         Tooltip::new(UNSAVED_AUTHORIZE).build(window, cx)
                                     })
                                     .on_click(|_, _, cx| {
-                                        crate::clip::announce_nothing(UNSAVED_AUTHORIZE, cx)
+                                        crate::clip::announce_nothing(UNSAVED_AUTHORIZE, cx);
                                     })
                                     .test_support()
                             })

@@ -13,7 +13,9 @@ pub(super) fn resource_detail(
     let t = *tokens(cx);
     let mut info = vec![facts.mime.unwrap_or_else(|| "unknown type".into())];
     if let Some(size) = facts.size {
-        info.push(crate::state::size_label(size as usize));
+        info.push(crate::state::size_label(
+            usize::try_from(size).unwrap_or(usize::MAX),
+        ));
     }
     let vars = Workspace::template_vars(&facts.uri);
     let watch = facts

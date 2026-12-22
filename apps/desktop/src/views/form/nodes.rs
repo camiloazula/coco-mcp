@@ -47,63 +47,60 @@ impl ToolForm {
             let child_path = format!("{path}.{}", field.name);
             let mut trail: Vec<usize> = indices.to_vec();
             trail.push(i);
-            match value {
-                Some(v) => {
-                    let control = self.node(&field.model, v, &child_path, &field.name, window, cx);
-                    let clear = (!field.required).then(|| {
-                        let trail = trail.clone();
-                        div()
-                            .id(SharedString::from(format!("clear{child_path}")))
-                            .text_size(px(11.))
-                            .text_color(t.muted)
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.restructure(cx, |s, _| set_field(s, &trail, None));
-                            }))
-                            .child("×")
-                            .test_support()
-                            .into_any_element()
-                    });
-                    rows.push(row(
-                        cx,
-                        &field.name,
-                        field.required,
-                        &field.model,
-                        control,
-                        clear,
-                    ));
-                }
-                None => {
+            if let Some(v) = value {
+                let control = self.node(&field.model, v, &child_path, &field.name, window, cx);
+                let clear = (!field.required).then(|| {
                     let trail = trail.clone();
-                    let add = div()
-                        .id(SharedString::from(format!("set{child_path}")))
-                        .text_size(px(12.))
+                    div()
+                        .id(SharedString::from(format!("clear{child_path}")))
+                        .text_size(px(11.))
                         .text_color(t.muted)
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.restructure(cx, |s, m| {
-                                if let Some(f) = field_model(m, &trail) {
-                                    // A default of null is no value to set; the
-                                    // blank one is.
-                                    let state = match f.initial_state() {
-                                        FormState::Null => f.blank_state(),
-                                        state => state,
-                                    };
-                                    set_field(s, &trail, Some(state));
-                                }
-                            });
+                            this.restructure(cx, |s, _| set_field(s, &trail, None));
                         }))
-                        .child(format!("+ Set ({})", kind_label(&field.model)))
-                        .test_support();
-                    rows.push(row(
-                        cx,
-                        &field.name,
-                        field.required,
-                        &field.model,
-                        add.into_any_element(),
-                        None,
-                    ));
-                }
+                        .child("×")
+                        .test_support()
+                        .into_any_element()
+                });
+                rows.push(row(
+                    cx,
+                    &field.name,
+                    field.required,
+                    &field.model,
+                    control,
+                    clear,
+                ));
+            } else {
+                let trail = trail.clone();
+                let add = div()
+                    .id(SharedString::from(format!("set{child_path}")))
+                    .text_size(px(12.))
+                    .text_color(t.muted)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.restructure(cx, |s, m| {
+                            if let Some(f) = field_model(m, &trail) {
+                                // A default of null is no value to set; the
+                                // blank one is.
+                                let state = match f.initial_state() {
+                                    FormState::Null => f.blank_state(),
+                                    state => state,
+                                };
+                                set_field(s, &trail, Some(state));
+                            }
+                        });
+                    }))
+                    .child(format!("+ Set ({})", kind_label(&field.model)))
+                    .test_support();
+                rows.push(row(
+                    cx,
+                    &field.name,
+                    field.required,
+                    &field.model,
+                    add.into_any_element(),
+                    None,
+                ));
             }
         }
         rows
@@ -332,8 +329,7 @@ impl ToolForm {
                 let chosen = select
                     .read(cx)
                     .selected_index(cx)
-                    .map(|i| i.row)
-                    .unwrap_or(*selected);
+                    .map_or(*selected, |i| i.row);
                 let inner = variants.get(chosen).zip(states.get(chosen)).map(|(v, s)| {
                     self.node(&v.model, s, &format!("{path}|{chosen}"), label, window, cx)
                 });

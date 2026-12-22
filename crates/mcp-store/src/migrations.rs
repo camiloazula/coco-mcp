@@ -6,7 +6,7 @@ use rusqlite_migration::{M, Migrations};
 // V1's `collections` table was for named saved requests, which nothing ever
 // offered: History replays a call and loads it back into the form. The table
 // stays, empty, because a shipped migration is never edited.
-const V1: &str = r#"
+const V1: &str = r"
 CREATE TABLE servers (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL UNIQUE,
@@ -51,7 +51,7 @@ CREATE TABLE settings (
     key         TEXT PRIMARY KEY,
     value       TEXT NOT NULL           -- JSON
 );
-"#;
+";
 
 // The library default used to refuse every server request, and rows written
 // by the command-line import or by `coco --db` carry its exact JSON. No
@@ -65,27 +65,27 @@ WHERE policy = '{"sampling":{"mode":"reject"},"elicitation":"decline","roots":{"
 
 // When a server row was created or last changed was written on every insert
 // and update, and read by nothing.
-const V3: &str = r#"
+const V3: &str = r"
 ALTER TABLE servers DROP COLUMN created_at;
 ALTER TABLE servers DROP COLUMN updated_at;
-"#;
+";
 
 // The protocol era a server is connected in (`ProtocolMode`). Every server
 // saved before it connected with the handshake, which is `legacy`.
-const V4: &str = r#"
+const V4: &str = r"
 ALTER TABLE servers ADD COLUMN protocol TEXT NOT NULL DEFAULT 'legacy';
-"#;
+";
 
 // Who made a call: the name an agent gave when it made one through the
 // gateway. A call made in Coco or from the command line has none.
-const V5: &str = r#"
+const V5: &str = r"
 ALTER TABLE calls ADD COLUMN agent TEXT;
-"#;
+";
 
 const MIGRATIONS_SLICE: &[M<'static>] = &[M::up(V1), M::up(V2), M::up(V3), M::up(V4), M::up(V5)];
 
 /// All migrations, oldest first.
-pub const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATIONS_SLICE);
+pub(crate) const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATIONS_SLICE);
 
 #[cfg(test)]
 mod tests {

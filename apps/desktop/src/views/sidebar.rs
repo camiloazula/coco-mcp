@@ -16,7 +16,7 @@ use crate::theme::tokens;
 use crate::views::{Workspace, mono};
 
 /// Render the sidebar. `focus` is the server list's focus handle.
-pub fn render(
+pub(super) fn render(
     ws: &Workspace,
     focus: &FocusHandle,
     _window: &mut Window,
@@ -80,7 +80,8 @@ pub fn render(
                             theme.fg,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.state.update(cx, |s, cx| s.show_edit_selected(cx));
+                            this.state
+                                .update(cx, super::super::state::AppState::show_edit_selected);
                         }))
                         .test_support(),
                     )
@@ -94,7 +95,8 @@ pub fn render(
                             theme.err,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.state.update(cx, |s, cx| s.request_delete_selected(cx));
+                            this.state
+                                .update(cx, super::super::state::AppState::request_delete_selected);
                         }))
                         .test_support(),
                     )

@@ -21,8 +21,7 @@ use gpui_kit::component::resizable::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    Pixels, StatefulInteractiveElement, Styled, Subscription, TestSupportExt as _, Window, canvas,
-    div, px, relative,
+    Pixels, Styled, Subscription, TestSupportExt as _, Window, canvas, div, px, relative,
 };
 
 use crate::calls::ResponseKey;
@@ -65,7 +64,7 @@ struct Handles {
 
 /// Split state of every selection dragged or shown so far, by its key.
 #[derive(Default)]
-pub struct Splits(HashMap<ResponseKey, Split>);
+pub(crate) struct Splits(HashMap<ResponseKey, Split>);
 
 impl std::fmt::Debug for Splits {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -150,7 +149,7 @@ fn input_view(
             .child(
                 canvas(
                     move |bounds, _, _| measured.set(Some(bounds.size.height)),
-                    |_, _, _, _| {},
+                    |_, (), _, _| {},
                 )
                 .absolute()
                 .size_full(),
@@ -169,7 +168,10 @@ fn input_view(
         .id("detail-input")
         .size_full()
         .min_h_0()
-        .when(!fills, |view| view.overflow_y_scroll())
+        .when(
+            !fills,
+            gpui_kit::StatefulInteractiveElement::overflow_y_scroll,
+        )
         .when(fills, |view| view.flex().flex_col())
         .child(body)
         .test_support()

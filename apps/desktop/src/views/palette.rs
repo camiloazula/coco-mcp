@@ -25,13 +25,12 @@ impl Workspace {
     pub fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Asked for over the Settings sheet (from the menu), it takes its place.
         self.close_settings(window, cx);
-        let state = match &self.palette {
-            Some(state) => state.clone(),
-            None => {
-                let state = cx.new(|cx| CommandState::new(window, cx));
-                self.palette = Some(state.clone());
-                state
-            }
+        let state = if let Some(state) = &self.palette {
+            state.clone()
+        } else {
+            let state = cx.new(|cx| CommandState::new(window, cx));
+            self.palette = Some(state.clone());
+            state
         };
         self.palette_open = true;
         state.update(cx, |s, cx| s.set_query("", window, cx));
@@ -61,7 +60,7 @@ fn item(label: &'static str, action: impl Action, keywords: &[&'static str]) -> 
 }
 
 /// The palette overlay, when open.
-pub fn render(
+pub(super) fn render(
     ws: &mut Workspace,
     _window: &mut Window,
     cx: &mut Context<Workspace>,

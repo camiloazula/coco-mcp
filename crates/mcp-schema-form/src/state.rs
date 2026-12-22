@@ -266,6 +266,10 @@ fn state_kind(state: &FormState) -> &'static str {
 }
 
 /// `0` clamped into the schema's bounds, rendered as text.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a bound past `i64` saturates, which stays inside it"
+)]
 fn zero_within(bounds: &crate::model::NumberBounds, integer: bool) -> String {
     let mut n: f64 = 0.0;
     if let Some(min) = bounds.minimum {

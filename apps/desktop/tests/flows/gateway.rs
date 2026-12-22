@@ -68,7 +68,7 @@ fn agent_rows(live: &mut Live) -> Vec<(String, String)> {
 }
 
 /// A request an agent makes, and what the log says about it.
-pub fn gateway_flow() {
+pub(crate) fn gateway_flow() {
     let mut live = live(&["--schema", "v1"], None);
     // The agent's side of the conversation runs on a runtime of its own.
     let bridge = Bridge::new().unwrap();
@@ -87,7 +87,7 @@ pub fn gateway_flow() {
             assert_eq!(s.gateway.status, Gateway::Off);
             s.gateway_set_port(port, cx).unwrap();
             s.gateway_set_on(true, cx);
-        })
+        });
     });
     live.wait("the gateway listens", |s| {
         matches!(s.gateway.status, Gateway::Running(_))
@@ -389,7 +389,7 @@ pub fn gateway_flow() {
             );
             s.gateway_set_server(&id, None, Some("renamed"), cx)
                 .unwrap();
-        })
+        });
     });
     let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-11-25", "capabilities": {},
@@ -426,10 +426,10 @@ pub fn gateway_flow() {
     // The token is replaced while an agent is connected (the one that just
     // initialized on the new path): the gateway comes back on the same port,
     // and only the new token gets in.
-    let old_token = token.clone();
+    let old_token = token;
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.gateway_regenerate_token(cx))
+            .update(cx, coco_mcp::state::AppState::gateway_regenerate_token);
     });
     live.wait("the gateway restarts with a new token", |s| {
         matches!(s.gateway.status, Gateway::Running(_))

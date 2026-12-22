@@ -752,7 +752,7 @@ impl Session for Aggregate {
         &self.id
     }
 
-    fn namespace(&self) -> &str {
+    fn namespace(&self) -> &'static str {
         ""
     }
 
@@ -769,36 +769,33 @@ impl Session for Aggregate {
             return Err(UpstreamError::Closed);
         }
         self.streams.touch();
-        match kind(&frame.value) {
-            Kind::Request(id) => {
-                let rx = self.streams.register(&id_key(&id));
-                let method = frame.value["method"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned();
-                let params = frame.value.get("params").cloned().unwrap_or(Value::Null);
-                if let Some(me) = self.me.upgrade() {
-                    match self.permits.clone().try_acquire_owned() {
-                        Ok(permit) => {
-                            tokio::spawn(async move {
-                                let _place = permit;
-                                me.handle(id, method, params).await;
-                            });
-                        }
-                        Err(_) => {
-                            tokio::spawn(async move {
-                                let busy = failure(&id, -32603, "Too many requests at once");
-                                me.streams.answer(&id_key(&id), busy).await;
-                            });
-                        }
+        if let Kind::Request(id) = kind(&frame.value) {
+            let rx = self.streams.register(&id_key(&id));
+            let method = frame.value["method"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            let params = frame.value.get("params").cloned().unwrap_or(Value::Null);
+            if let Some(me) = self.me.upgrade() {
+                match self.permits.clone().try_acquire_owned() {
+                    Ok(permit) => {
+                        tokio::spawn(async move {
+                            let _place = permit;
+                            me.handle(id, method, params).await;
+                        });
+                    }
+                    Err(_) => {
+                        tokio::spawn(async move {
+                            let busy = failure(&id, -32603, "Too many requests at once");
+                            me.streams.answer(&id_key(&id), busy).await;
+                        });
                     }
                 }
-                Ok(Posted::Stream(rx))
             }
-            _ => {
-                self.agent_said(frame.value).await;
-                Ok(Posted::Accepted)
-            }
+            Ok(Posted::Stream(rx))
+        } else {
+            self.agent_said(frame.value).await;
+            Ok(Posted::Accepted)
         }
     }
 

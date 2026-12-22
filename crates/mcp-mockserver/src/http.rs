@@ -3,7 +3,7 @@
 //! metadata, RFC 7591 dynamic registration, PKCE S256, refresh tokens).
 //! Everything auto-approves so tests can drive the flow without a browser.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -97,7 +97,7 @@ struct Issued {
 struct AuthState {
     codes: HashMap<String, String>, // code -> pkce challenge
     access: HashMap<String, Issued>,
-    refresh: HashMap<String, ()>,
+    refresh: HashSet<String>,
     counter: u32,
     /// Every token is refused from now on, as after an expiry.
     revoked: bool,
@@ -134,7 +134,10 @@ impl Shared {
     }
 
     fn next_id(&self, prefix: &str) -> String {
-        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         s.counter += 1;
         format!("{prefix}-{}", s.counter)
     }
@@ -147,14 +150,17 @@ impl Shared {
         let access = self.next_id("at");
         let refresh = self.next_id("rt");
         {
-            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let mut s = self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             s.access.insert(
                 access.clone(),
                 Issued {
                     expires_at: Instant::now() + Duration::from_secs(expires_in.max(1)),
                 },
             );
-            s.refresh.insert(refresh.clone(), ());
+            s.refresh.insert(refresh.clone());
         }
         json!({
             "access_token": access,
@@ -298,9 +304,7 @@ async fn token(
             let known = shared
                 .state
                 .lock()
-                .ok()
-                .map(|mut s| s.refresh.remove(refresh).is_some())
-                .unwrap_or(false);
+                .is_ok_and(|mut s| s.refresh.remove(refresh));
             if !known {
                 return bad("unknown refresh_token");
             }
@@ -350,7 +354,7 @@ pub async fn serve_http_with(
     let service: StreamableHttpService<MockServer, LocalSessionManager> =
         StreamableHttpService::new(
             move || Ok(server.clone()),
-            Default::default(),
+            Arc::default(),
             StreamableHttpServerConfig::default()
                 .with_sse_keep_alive(None)
                 .with_cancellation_token(shutdown.child_token()),
@@ -390,7 +394,7 @@ pub async fn serve_http_with(
         url: format!("{base}/mcp"),
         base,
         stats: shared.stats.clone(),
-        state: shared.state.clone(),
+        state: shared.state,
         shutdown,
     })
 }

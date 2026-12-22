@@ -125,7 +125,7 @@ impl Workspace {
         let mut subscriptions = vec![
             cx.observe(&state, |_, _, cx| cx.notify()),
             cx.subscribe(&state, |this, _, _: &Changed, cx| {
-                this.sync_after_change(cx)
+                this.sync_after_change(cx);
             }),
             cx.subscribe(&state, |this, _, gone: &Gone, _| this.forget(gone)),
         ];
@@ -184,7 +184,7 @@ impl Workspace {
             palette: None,
             palette_open: false,
             item_scroll: UniformListScrollHandle::new(),
-            tree_scrolls: Default::default(),
+            tree_scrolls: crate::views::json::TreeScrolls::default(),
             server_scroll: ScrollHandle::new(),
             dialog_focus: cx.focus_handle(),
             settings: None,
@@ -192,11 +192,11 @@ impl Workspace {
             followed: (None, None),
             log_list: LogList::default(),
             log_search,
-            log_hits: Default::default(),
+            log_hits: log_drawer::Hits::default(),
             collapsed: HashSet::new(),
             collapse_rev: 0,
             decoded: Decoded::default(),
-            splits: Default::default(),
+            splits: crate::views::split::Splits::default(),
             expanded_change: None,
             roots_editor: None,
             _subscriptions: subscriptions,
@@ -230,7 +230,7 @@ impl Workspace {
         let available = crate::menus::Available::of(self.state.read(cx));
         crate::menus::refresh(available, cx);
         // Servers added, edited or removed reach a running gateway.
-        self.state.update(cx, |s, cx| s.gateway_sync(cx));
+        self.state.update(cx, AppState::gateway_sync);
         if dark != tokens(cx).dark {
             theme::set_dark(dark, None, cx);
         }
@@ -297,11 +297,11 @@ impl Workspace {
             .log_level
             .read(cx)
             .selected_value()
-            .map(|v| v.to_string());
+            .map(ToString::to_string);
         if shown.as_deref() != Some(wanted.as_str()) {
             let value = SharedString::from(wanted);
             self.log_level.update(cx, |select, cx| {
-                select.set_selected_value(&value, window, cx)
+                select.set_selected_value(&value, window, cx);
             });
         }
     }
@@ -319,7 +319,7 @@ impl Workspace {
     /// Show the add-server form; render creates and focuses it.
     pub fn open_add_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_settings(window, cx);
-        self.state.update(cx, |s, cx| s.show_add_server(cx));
+        self.state.update(cx, AppState::show_add_server);
         cx.notify();
     }
 
@@ -367,7 +367,7 @@ impl Workspace {
             return;
         }
         if self.state.read(cx).confirm.is_some() {
-            self.state.update(cx, |s, cx| s.cancel_confirm(cx));
+            self.state.update(cx, AppState::cancel_confirm);
             return;
         }
         if self.state.read(cx).current_request().is_some() {
@@ -377,7 +377,7 @@ impl Workspace {
         // The drawer is not on this list: it opens and closes only by its
         // own buttons, ⌘J and ⌘⇧J, so reading a log never ends by accident.
         if self.state.read(cx).screen == Screen::AddServer {
-            self.state.update(cx, |s, cx| s.cancel_add_server(cx));
+            self.state.update(cx, AppState::cancel_add_server);
             window.focus(&self.list_focus, cx);
         }
     }

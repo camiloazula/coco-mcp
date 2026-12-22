@@ -2,7 +2,12 @@
 //! a default value that validates against the original schema, and
 //! (3) round-trip that value through `state_from_value`.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test fails loudly"
+)]
 
 use mcp_schema_form::{FormModel, validate};
 use serde_json::Value;

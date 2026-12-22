@@ -151,6 +151,7 @@ pub fn unique_namespace(base: &str, taken: impl Fn(&str) -> bool) -> String {
     if !taken(base) {
         return base.to_owned();
     }
+    #[expect(clippy::maybe_infinite_iter, reason = "the names taken are finite")]
     (2..)
         .map(|n| format!("{base}-{n}"))
         .find(|candidate| !taken(candidate))
@@ -1159,7 +1160,7 @@ impl AppState {
                 Value::String(format!("{who} connected through the gateway")),
                 false,
             );
-            note.agent = row.agent.clone();
+            note.agent.clone_from(&row.agent);
             self.append_log(pos, note);
         }
         self.append_log(pos, row);

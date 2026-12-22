@@ -36,7 +36,7 @@ impl KeyringCredentialStore {
 
     async fn blocking<R: Send + 'static>(
         &self,
-        f: impl FnOnce(&dyn SecretStore, &str) -> std::result::Result<R, String> + Send + 'static,
+        f: impl FnOnce(&dyn SecretStore, &str) -> Result<R, String> + Send + 'static,
     ) -> Result<R, AuthError> {
         let secrets = self.secrets.clone();
         let key = self.key.clone();

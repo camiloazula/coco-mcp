@@ -17,7 +17,10 @@ use mcp_store::{ServerRecord, Store};
 /// its words joined by spaces; that row is kept, so its history and its
 /// `saved:` name carry on, as long as it was saved for the same words (the
 /// joined name cannot tell `srv 'a b'` from `srv a b`).
-pub fn existing_for(store: &Store, spec: &ServerSpec) -> mcp_store::Result<Option<ServerRecord>> {
+pub(crate) fn existing_for(
+    store: &Store,
+    spec: &ServerSpec,
+) -> mcp_store::Result<Option<ServerRecord>> {
     let label = spec.label();
     if let Some(saved) = store.find_server_by_name(&label)? {
         return Ok(Some(saved));
@@ -42,7 +45,7 @@ pub fn existing_for(store: &Store, spec: &ServerSpec) -> mcp_store::Result<Optio
 
 /// [`existing_for`], or a new server saved under the label, connected in
 /// `protocol`.
-pub fn server_for(
+pub(crate) fn server_for(
     store: &Store,
     spec: &ServerSpec,
     protocol: ProtocolMode,
@@ -63,7 +66,7 @@ pub fn server_for(
 /// read as a command line. Of several such servers, the one saved under the
 /// label of those words is the one [`server_for`] records under; any other
 /// tie is refused rather than guessed.
-pub fn find(store: &Store, name: &str) -> Result<ServerRecord, String> {
+pub(crate) fn find(store: &Store, name: &str) -> Result<ServerRecord, String> {
     if let Some(server) = store.find_server_by_name(name).map_err(|e| e.to_string())? {
         return Ok(server);
     }
@@ -102,13 +105,15 @@ pub fn find(store: &Store, name: &str) -> Result<ServerRecord, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
 
     fn stdio(args: &[&str]) -> ServerSpec {
         ServerSpec::Stdio {
             command: "srv".into(),
             args: args.iter().map(|a| (*a).to_owned()).collect(),
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         }
     }

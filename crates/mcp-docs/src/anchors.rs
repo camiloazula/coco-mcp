@@ -17,7 +17,7 @@ use crate::text::escape;
 /// The slugs of a page's items, and the items a name in a description can
 /// link to.
 #[derive(Debug, Default)]
-pub struct Anchors {
+pub(crate) struct Anchors {
     /// Slugs by kind, in server order.
     tools: Vec<String>,
     resources: Vec<String>,
@@ -45,7 +45,7 @@ const PAGE_IDS: [&str; 8] = [
 
 impl Anchors {
     /// The slugs of every item in `snapshot`, in page order.
-    pub fn of(snapshot: &Snapshot) -> Self {
+    pub(crate) fn of(snapshot: &Snapshot) -> Self {
         let mut taken = HashSet::new();
         let mut anchors = Self::default();
         let mut add = |anchors: &mut Self, kind: ItemKind, name: &str| {
@@ -80,7 +80,7 @@ impl Anchors {
     }
 
     /// The slug of the `index`th item of `kind`.
-    pub fn slug(&self, kind: ItemKind, index: usize) -> &str {
+    pub(crate) fn slug(&self, kind: ItemKind, index: usize) -> &str {
         let list = match kind {
             ItemKind::Tool => &self.tools,
             ItemKind::Resource => &self.resources,
@@ -93,7 +93,7 @@ impl Anchors {
     /// Where a link to `#fragment` (as written in the page's HTML) lands:
     /// the fragment itself when it is an id on the page, the item's slug
     /// for `kind/name`, or nothing.
-    pub fn fragment(&self, fragment: &str) -> Option<&str> {
+    pub(crate) fn fragment(&self, fragment: &str) -> Option<&str> {
         let slugs = [&self.tools, &self.resources, &self.templates, &self.prompts];
         if let Some(id) = PAGE_IDS.iter().find(|id| **id == fragment) {
             return Some(id);
@@ -106,14 +106,14 @@ impl Anchors {
 
     /// The slug of the item called `escaped` (a name as it reads in the
     /// page's HTML), if there is one.
-    pub fn named(&self, escaped: &str) -> Option<&str> {
+    pub(crate) fn named(&self, escaped: &str) -> Option<&str> {
         self.by_name.get(escaped).map(String::as_str)
     }
 }
 
 /// `kind-name`, with every character outside `A-Za-z0-9_.` a `-`, runs of
 /// them one `-`, and none at the ends of the name.
-pub fn slug(kind: &str, name: &str) -> String {
+pub(crate) fn slug(kind: &str, name: &str) -> String {
     let mut stem = String::with_capacity(name.len());
     for ch in name.chars() {
         if ch.is_ascii_alphanumeric() || ch == '_' || ch == '.' {

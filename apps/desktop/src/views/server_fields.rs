@@ -12,7 +12,7 @@ use std::path::PathBuf;
 /// with. A field the user did not touch therefore gives back the stored
 /// value, so saving an unedited server changes nothing.
 #[derive(Debug, Clone)]
-pub struct Kept<T> {
+pub(super) struct Kept<T> {
     text: String,
     value: T,
 }
@@ -20,7 +20,7 @@ pub struct Kept<T> {
 impl<T: Clone> Kept<T> {
     /// `value`, shown in its field as `text` (read back from the input, so
     /// any rewrite the input made is part of it).
-    pub fn new(text: impl Into<String>, value: T) -> Self {
+    pub(super) fn new(text: impl Into<String>, value: T) -> Self {
         Self {
             text: text.into(),
             value,
@@ -30,7 +30,7 @@ impl<T: Clone> Kept<T> {
 
 /// The kept value while `current` is still the prefilled text, otherwise
 /// what `parse` makes of `current`.
-pub fn resolve<T: Clone>(
+pub(super) fn resolve<T: Clone>(
     kept: Option<&Kept<T>>,
     current: &str,
     parse: impl FnOnce(&str) -> Result<T, String>,
@@ -43,14 +43,14 @@ pub fn resolve<T: Clone>(
 
 /// The program and its arguments from a typed command line, split the way a
 /// POSIX shell would split it.
-pub fn parse_command(text: &str) -> Result<(String, Vec<String>), String> {
+pub(super) fn parse_command(text: &str) -> Result<(String, Vec<String>), String> {
     let mut words = mcp_exchange::split_command_line(text)?.into_iter();
     let command = words.next().ok_or("Command is required")?;
     Ok((command, words.collect()))
 }
 
 /// A typed working directory; empty means the app's own.
-pub fn parse_cwd(text: &str) -> Option<PathBuf> {
+pub(super) fn parse_cwd(text: &str) -> Option<PathBuf> {
     let text = text.trim();
     (!text.is_empty()).then(|| PathBuf::from(text))
 }
@@ -58,7 +58,7 @@ pub fn parse_cwd(text: &str) -> Option<PathBuf> {
 /// One `KEY<sep> value` line per entry, as a stored map is shown. Parsed
 /// back by [`parse_pairs`] only while no value holds a line break or
 /// surrounding spaces, so an untouched field keeps its map through [`Kept`].
-pub fn join_pairs(map: &BTreeMap<String, String>, sep: char) -> String {
+pub(super) fn join_pairs(map: &BTreeMap<String, String>, sep: char) -> String {
     map.iter()
         .map(|(k, v)| match sep {
             ':' => format!("{k}: {v}"),
@@ -72,7 +72,7 @@ pub fn join_pairs(map: &BTreeMap<String, String>, sep: char) -> String {
 /// first separator, blank lines are skipped, keys and values trimmed. A value
 /// with a line break or surrounding spaces cannot be typed; a stored one
 /// survives only through [`Kept`].
-pub fn parse_pairs(text: &str, sep: char) -> Result<BTreeMap<String, String>, String> {
+pub(super) fn parse_pairs(text: &str, sep: char) -> Result<BTreeMap<String, String>, String> {
     let mut map = BTreeMap::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
         let (k, v) = line

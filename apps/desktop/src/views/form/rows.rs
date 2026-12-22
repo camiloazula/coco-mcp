@@ -26,7 +26,7 @@ pub(super) fn row(
     );
     h_flex()
         .gap(px(16.))
-        .when(block, |el| el.items_start())
+        .when(block, Styled::items_start)
         .child(
             h_flex()
                 .w(px(140.))

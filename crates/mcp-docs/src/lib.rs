@@ -1,5 +1,5 @@
 //! Static documentation of an MCP server, rendered from a [`Snapshot`]:
-//! what Swagger UI is to an OpenAPI document, for the tools, resources,
+//! what Swagger UI is to an `OpenAPI` document, for the tools, resources,
 //! templates and prompts a server advertises.
 //!
 //! The output is a folder of files that each stand alone:
@@ -22,8 +22,6 @@
 //! UI-free: must never depend on `gpui` or `gpui-kit`.
 
 #![forbid(unsafe_code)]
-// unwrap()/expect() are denied in shipped code but fine inside tests.
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod anchors;
 mod caps;
@@ -148,13 +146,13 @@ pub fn render(snapshot: &Snapshot, options: &Options) -> Vec<DocFile> {
     if options.formats.html {
         files.push(DocFile {
             name: HTML_FILE,
-            contents: html::page(snapshot, &options.sections, options.formats.spec),
+            contents: html::page(snapshot, options.sections, options.formats.spec),
         });
     }
     if options.formats.markdown {
         files.push(DocFile {
             name: MARKDOWN_FILE,
-            contents: readme::document(snapshot, &options.sections, options.formats.spec),
+            contents: readme::document(snapshot, options.sections, options.formats.spec),
         });
     }
     if options.formats.spec {
@@ -168,7 +166,7 @@ pub fn render(snapshot: &Snapshot, options: &Options) -> Vec<DocFile> {
 
 /// The documentation page on its own, with no `spec.json` beside it to
 /// link to.
-pub fn html(snapshot: &Snapshot, sections: &Sections) -> String {
+pub fn html(snapshot: &Snapshot, sections: Sections) -> String {
     html::page(snapshot, sections, false)
 }
 

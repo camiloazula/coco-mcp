@@ -1,7 +1,9 @@
 //! The mock server's two schemas exercise every severity, as documented in
 //! `mcp-mockserver`'s module docs.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(clippy::unwrap_used, reason = "a test fails loudly")]
+
+use std::collections::BTreeMap;
 
 use mcp_core::{ServerSpec, Session, SessionOptions};
 use mcp_diff::{ItemKind, Outcome, Severity, diff};
@@ -11,7 +13,7 @@ async fn snapshot(schema: Schema) -> mcp_core::Snapshot {
     let spec = ServerSpec::Stdio {
         command: "in-process".into(),
         args: vec![],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     };
     let session = Session::connect_with_transport(

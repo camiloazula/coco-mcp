@@ -132,7 +132,7 @@ pub fn disabled_control(
         .text_color(t.muted)
         .cursor_default()
         .tooltip(move |window, cx| Tooltip::new(reason).build(window, cx))
-        .on_click(move |_, _, cx| crate::clip::announce_nothing(reason, cx))
+        .on_click(move |_, _, cx| clip::announce_nothing(reason, cx))
 }
 
 /// The accent action button (`Call`, `Connect`, `Add server`).

@@ -20,7 +20,7 @@ const EDGE_BYTES: usize = 64;
 
 /// What a blob decoded to: the image, when its type is one GPUI draws, and
 /// the bytes a save writes; or why the base64 would not decode.
-pub type Contents = Result<(Option<Arc<Image>>, Arc<[u8]>), String>;
+pub(super) type Contents = Result<(Option<Arc<Image>>, Arc<[u8]>), String>;
 
 /// Tells whether a text is still the one it was decoded from: the answer it
 /// arrived in, where the text lives, its length, its two ends, and the format
@@ -56,13 +56,24 @@ struct Blob {
     contents: Contents,
 }
 
+/// What reading a text as JSON gave.
+#[derive(Clone)]
+enum Parsed {
+    /// It has not been read yet.
+    Unread,
+    /// It is not JSON.
+    NotJson,
+    /// It is this value.
+    Json(Rc<Value>),
+}
+
 /// A text block, and what drawing it has needed so far.
 struct Text {
     fingerprint: Fingerprint,
     /// The text shared with the elements and copy buttons that show it.
     shared: Option<SharedString>,
-    /// The text parsed as JSON, `None` inside when it is not JSON.
-    json: Option<Option<Rc<Value>>>,
+    /// The text parsed as JSON.
+    json: Parsed,
     /// Whether the text is the JSON of the result's structuredContent.
     mirrors: Option<bool>,
 }
@@ -159,7 +170,7 @@ impl Decoded {
         let fresh = Text {
             fingerprint,
             shared: None,
-            json: None,
+            json: Parsed::Unread,
             mirrors: None,
         };
         match self.texts.entry(id.to_owned()) {
@@ -238,10 +249,14 @@ impl Decoded {
     /// `text`, drawn as `id`, parsed once as JSON; `None` when it is not.
     pub fn json(&mut self, id: &str, text: &str) -> Option<Rc<Value>> {
         let entry = self.text(id, text);
-        if entry.json.is_none() {
-            entry.json = Some(serde_json::from_str(text).ok().map(Rc::new));
+        if matches!(entry.json, Parsed::Unread) {
+            entry.json = serde_json::from_str(text)
+                .map_or(Parsed::NotJson, |value| Parsed::Json(Rc::new(value)));
         }
-        entry.json.clone().flatten()
+        match &entry.json {
+            Parsed::Json(value) => Some(value.clone()),
+            Parsed::Unread | Parsed::NotJson => None,
+        }
     }
 
     /// Whether `text`, drawn as `id`, is the JSON of `structured`, compared

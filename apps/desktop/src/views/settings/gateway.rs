@@ -56,8 +56,7 @@ impl Settings {
                     true,
                     cx,
                     |this, _, cx| {
-                        this.state
-                            .update(cx, |s, cx| s.gateway_regenerate_token(cx))
+                        this.state.update(cx, AppState::gateway_regenerate_token);
                     },
                 ))
                 .into_any_element(),
@@ -150,7 +149,7 @@ impl Settings {
         let (note, failed) = self.status_note(cx);
         let state = self.state.clone();
         let switch = self.switch("gateway", "Gateway", on, true, cx, move |next, _, cx| {
-            state.update(cx, |s, cx| s.gateway_set_on(next, cx))
+            state.update(cx, |s, cx| s.gateway_set_on(next, cx));
         });
         let status = div()
             .text_size(px(12.))
@@ -227,7 +226,7 @@ impl Settings {
                     move |next, _, cx| {
                         state.update(cx, |s, cx| {
                             let _ = s.gateway_set_server(&included_id, Some(next), None, cx);
-                        })
+                        });
                     },
                 ))
                 .into_any_element();

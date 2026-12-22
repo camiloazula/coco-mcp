@@ -2,8 +2,14 @@
 //! mode: a 2026-07-28 request is served without a session, so what works
 //! over a duplex is proven again here.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test fails loudly"
+)]
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use mcp_core::{
@@ -25,7 +31,7 @@ async fn http(faults: Faults) -> HttpServer {
 fn spec(server: &HttpServer) -> ServerSpec {
     ServerSpec::Http {
         url: server.url.clone(),
-        headers: Default::default(),
+        headers: BTreeMap::default(),
         auth: AuthRef::None,
     }
 }

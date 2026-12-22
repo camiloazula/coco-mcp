@@ -267,7 +267,7 @@ pub fn json_tree_rc(
     let toggle = folds.toggle.clone();
     let scroll = folds.scrolls.of(prefix);
     let list = uniform_list(SharedString::from(format!("{prefix}-tree")), count, {
-        let root = root.clone();
+        let root = root;
         move |range, _window, cx| {
             range
                 .map(|ix| line_element(&plan, ix, &root, &toggle, cx))

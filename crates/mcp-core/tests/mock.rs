@@ -1,7 +1,12 @@
 //! Integration tests against the in-process mock server.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test fails loudly"
+)]
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use mcp_core::{
@@ -17,7 +22,7 @@ fn spec() -> ServerSpec {
     ServerSpec::Stdio {
         command: "in-process".into(),
         args: vec![],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     }
 }
@@ -748,7 +753,7 @@ async fn completions_suggest_prompt_arguments_and_template_variables() {
     let session = connect(Schema::V1, SessionOptions::default()).await;
     let snap = session.snapshot().await.unwrap();
     assert!(snap.has_capability("completions"));
-    let none = std::collections::BTreeMap::new();
+    let none = BTreeMap::new();
     let names = session
         .complete(
             &mcp_core::CompletionTarget::Prompt("greet".into()),
@@ -760,7 +765,7 @@ async fn completions_suggest_prompt_arguments_and_template_variables() {
         .unwrap();
     assert_eq!(names.values, ["Grace", "Guido"]);
     assert!(!names.has_more);
-    let filled = std::collections::BTreeMap::from([("text".to_owned(), "a b".to_owned())]);
+    let filled = BTreeMap::from([("text".to_owned(), "a b".to_owned())]);
     let styles = session
         .complete(
             &mcp_core::CompletionTarget::Prompt("summarize".into()),

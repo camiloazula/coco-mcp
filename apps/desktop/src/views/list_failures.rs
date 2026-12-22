@@ -13,7 +13,7 @@ use crate::theme::tokens;
 
 /// A notice at the top of the list column, one entry per failed list.
 /// `None` when every list behind the mode was read.
-pub fn list_notice(failures: &[ListFailure], cx: &App) -> Option<AnyElement> {
+pub(super) fn list_notice(failures: &[ListFailure], cx: &App) -> Option<AnyElement> {
     if failures.is_empty() {
         return None;
     }
@@ -48,7 +48,7 @@ pub fn list_notice(failures: &[ListFailure], cx: &App) -> Option<AnyElement> {
 /// The detail pane of a mode a failed list left with no items: why there is
 /// nothing to select. Same layout as the pane of a server that is not
 /// connected.
-pub fn detail_note(noun: &str, failures: &[ListFailure], cx: &App) -> AnyElement {
+pub(super) fn detail_note(noun: &str, failures: &[ListFailure], cx: &App) -> AnyElement {
     let t = tokens(cx);
     v_flex()
         .id("list-failure-detail")

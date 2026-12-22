@@ -64,7 +64,7 @@ pub fn save(suggested_name: impl Into<String>, contents: Vec<u8>, cx: &mut App) 
     let suggested_name = suggested_name.into();
     let directory = directories::UserDirs::new()
         .and_then(|d| d.document_dir().map(std::path::Path::to_path_buf))
-        .unwrap_or_else(|| std::path::PathBuf::from("."));
+        .unwrap_or_else(|| PathBuf::from("."));
     let path = cx.prompt_for_new_path(&directory, Some(&suggested_name));
     cx.spawn(async move |cx| {
         // Cancelled panel, closed channel or platform error: nothing to say.

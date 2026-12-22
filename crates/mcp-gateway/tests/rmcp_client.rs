@@ -3,7 +3,7 @@
 //! itself), at the root and on a server's path, and what it gets without
 //! the token or with the prefix given twice.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(clippy::unwrap_used, reason = "a test fails loudly")]
 
 use std::sync::Arc;
 use std::time::Duration;

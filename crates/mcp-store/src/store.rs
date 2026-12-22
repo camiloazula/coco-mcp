@@ -337,7 +337,7 @@ impl Store {
         let mut stmt = conn.prepare(
             "SELECT id, server_id, digest, taken_at FROM snapshots WHERE server_id = ?1 ORDER BY taken_at DESC, id DESC LIMIT ?2",
         )?;
-        let rows = stmt.query_map(params![server_id, limit as i64], |row| {
+        let rows = stmt.query_map(params![server_id, row_limit(limit)], |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
@@ -378,7 +378,7 @@ impl Store {
                     .transpose()?,
                 call.status.as_str(),
                 call.error,
-                call.elapsed_ms as i64,
+                i64::try_from(call.elapsed_ms).unwrap_or(i64::MAX),
                 at,
                 call.agent
             ],
@@ -414,7 +414,7 @@ impl Store {
             }
         };
         let mut stmt = conn.prepare(sql)?;
-        let rows = stmt.query_map(params![server_id, limit as i64], row_to_call)?;
+        let rows = stmt.query_map(params![server_id, row_limit(limit)], row_to_call)?;
         rows.map(|r| r?).collect()
     }
 
@@ -438,7 +438,7 @@ impl Store {
             "DELETE FROM calls WHERE server_id = ?1 AND agent IS NOT NULL AND id NOT IN (
                  SELECT id FROM calls WHERE server_id = ?1 AND agent IS NOT NULL
                  ORDER BY julianday(at) DESC, id DESC LIMIT ?2)",
-            params![server_id, keep as i64],
+            params![server_id, row_limit(keep)],
         )?)
     }
 
@@ -494,6 +494,11 @@ impl Store {
 }
 
 type RowResult<T> = rusqlite::Result<Result<T>>;
+
+/// Turns a count of rows into SQLite's integer, capped at the largest one.
+fn row_limit(rows: usize) -> i64 {
+    i64::try_from(rows).unwrap_or(i64::MAX)
+}
 
 fn row_to_server(row: &rusqlite::Row<'_>) -> RowResult<ServerRecord> {
     let id: String = row.get(0)?;
@@ -635,7 +640,7 @@ mod tests {
         let stdio = ServerSpec::Stdio {
             command: "srv".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let new = |name| NewServer {

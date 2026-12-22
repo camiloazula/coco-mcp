@@ -1,8 +1,7 @@
 //! Spawns the real `mcp-mockserver` binary over stdio and drives it through
 //! `mcp-core`, exactly like the app and the CLI will.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use mcp_core::{Era, EventKind, ProtocolMode, ServerSpec, Session, SessionOptions};
@@ -12,7 +11,7 @@ fn spec(schema: &str) -> ServerSpec {
     ServerSpec::Stdio {
         command: env!("CARGO_BIN_EXE_mcp-mockserver").into(),
         args: vec!["--schema".into(), schema.into()],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     }
 }
@@ -54,7 +53,7 @@ async fn the_binary_serves_both_eras() {
             .chain(flag)
             .map(str::to_owned)
             .collect(),
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     };
     let options = |protocol| SessionOptions {
@@ -102,7 +101,7 @@ async fn fault_flags_reach_the_lists() {
                 "--no-templates".into(),
                 "--broken-resources".into(),
             ],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         },
         SessionOptions::default(),
@@ -140,7 +139,7 @@ async fn env_var_selects_schema() {
     let ServerSpec::Stdio { command, .. } = spec("v1") else {
         unreachable!()
     };
-    let mut env = std::collections::BTreeMap::new();
+    let mut env = BTreeMap::new();
     env.insert("MCP_MOCK_SCHEMA".to_string(), "v2".to_string());
     let session = Session::connect(
         ServerSpec::Stdio {
@@ -166,7 +165,7 @@ async fn schema_flag_accepts_an_equals_sign() {
         ServerSpec::Stdio {
             command,
             args: vec!["--schema=v2".into()],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         },
         SessionOptions::default(),
@@ -186,7 +185,7 @@ fn refused() -> ServerSpec {
     ServerSpec::Stdio {
         command,
         args: vec!["--bogus".into()],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     }
 }
@@ -227,7 +226,7 @@ async fn a_server_gone_before_the_first_request_failed_its_start() {
         ),
     ] {
         let (transport, stderr) =
-            mcp_core::transport::spawn_stdio(&command, &args, &Default::default(), None).unwrap();
+            mcp_core::transport::spawn_stdio(&command, &args, &BTreeMap::default(), None).unwrap();
         // Its stderr ends as the process exits, so the first request is
         // written once the server is gone, or all but: the order
         // `Session::connect` only meets on a busy machine.
@@ -254,7 +253,7 @@ async fn missing_command_is_a_transport_error() {
         ServerSpec::Stdio {
             command: "/definitely/not/a/real/binary".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         },
         SessionOptions::default(),
@@ -295,7 +294,7 @@ async fn paged_resources_are_listed_whole() {
         ServerSpec::Stdio {
             command,
             args: vec!["--paged-resources".into()],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         },
         SessionOptions::default(),

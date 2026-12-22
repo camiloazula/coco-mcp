@@ -23,7 +23,6 @@ pub(crate) const RATCHETS: &[&str] = &[
     "foreign-impl",
     "history-word",
     "inline-tests",
-    "inner-allow",
     "long-file",
     "long-page-sentence",
     "long-sentence",
@@ -48,6 +47,7 @@ pub(crate) const LIMITS: &[&str] = &[
     "expect-min_ident_chars",
     "expect-too_many_lines",
     "expect-wildcard_imports",
+    "inner-allow",
     "long-cell",
     "ticket-number",
 ];

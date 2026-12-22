@@ -267,6 +267,8 @@ fn store_token(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use mcp_core::{ServerRequestPolicy, ServerSpec};
     use serde_json::json;
@@ -306,7 +308,7 @@ mod tests {
         let spec = ServerSpec::Stdio {
             command: "weather".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let record = store
@@ -334,7 +336,7 @@ mod tests {
         let spec = ServerSpec::Stdio {
             command: "weather".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let record = store
@@ -365,7 +367,7 @@ mod tests {
     fn bearer(keyring_id: &str) -> ServerSpec {
         ServerSpec::Http {
             url: "https://remote.test/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::Bearer {
                 keyring_id: keyring_id.into(),
             },
@@ -379,7 +381,7 @@ mod tests {
         let weather = ServerSpec::Stdio {
             command: "weather".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         store
@@ -455,7 +457,7 @@ mod tests {
         record.spec = ServerSpec::Stdio {
             command: "local".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let moved = replace_server(Some(&store), &secrets, record, &bearer("old"), None).unwrap();
@@ -497,11 +499,12 @@ mod tests {
 
         assert_eq!(ids(&merge_history(vec![call("only", 9)], vec![])), ["only"]);
 
-        let stored: Vec<_> = (0..MAX_HISTORY as i64)
+        let most = i64::try_from(MAX_HISTORY).unwrap();
+        let stored: Vec<_> = (0..most)
             .map(|i| call(&format!("s{i:04}"), i))
             .rev()
             .collect();
-        let merged = merge_history(vec![call("new", MAX_HISTORY as i64)], stored);
+        let merged = merge_history(vec![call("new", most)], stored);
         assert_eq!(merged.len(), MAX_HISTORY);
         assert_eq!(merged[0].id, "new");
         assert_eq!(merged[MAX_HISTORY - 1].id, "s0001", "the oldest goes");

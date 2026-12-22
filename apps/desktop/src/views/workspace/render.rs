@@ -172,20 +172,20 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(Self::on_call))
             .on_action(cx.listener(|this, _: &CancelCall, _, cx| {
-                this.state.update(cx, |s, cx| s.cancel_response(cx));
+                this.state.update(cx, AppState::cancel_response);
             }))
             .on_action(cx.listener(Self::on_cancel))
             .on_action(cx.listener(|this, _: &ToggleLog, _, cx| {
-                this.state.update(cx, |s, cx| s.toggle_drawer(cx));
+                this.state.update(cx, AppState::toggle_drawer);
             }))
             .on_action(cx.listener(|this, _: &ZoomLog, _, cx| {
-                this.state.update(cx, |s, cx| s.toggle_drawer_zoom(cx));
+                this.state.update(cx, AppState::toggle_drawer_zoom);
             }))
             .on_action(cx.listener(|this, _: &ToggleResponse, _, cx| {
-                this.state.update(cx, |s, cx| s.toggle_response(cx));
+                this.state.update(cx, AppState::toggle_response);
             }))
             .on_action(cx.listener(|this, _: &ClearLog, _, cx| {
-                this.state.update(cx, |s, cx| s.clear_log(cx));
+                this.state.update(cx, AppState::clear_log);
             }))
             .on_action(cx.listener(Self::on_filter_log))
             .on_action(cx.listener(|this, _: &ToggleTheme, _, cx| {
@@ -213,11 +213,10 @@ impl Render for Workspace {
                 this.state.update(cx, |s, cx| s.set_mode(Mode::Server, cx));
             }))
             .on_action(cx.listener(|this, _: &ClearHistory, _, cx| {
-                this.state.update(cx, |s, cx| s.request_clear_history(cx));
+                this.state.update(cx, AppState::request_clear_history);
             }))
             .on_action(cx.listener(|this, _: &ForgetCredentials, _, cx| {
-                this.state
-                    .update(cx, |s, cx| s.request_forget_credentials(cx));
+                this.state.update(cx, AppState::request_forget_credentials);
             }))
             .on_action(
                 cx.listener(|this, _: &CompareSnapshotFile, _, cx| this.compare_snapshot_file(cx)),
@@ -231,11 +230,11 @@ impl Render for Workspace {
                 // Where the pane already shows the server's settings, go to
                 // them rather than open a second copy over them.
                 if !this.focus_settings_pane(window, cx) {
-                    this.state.update(cx, |s, cx| s.show_edit_selected(cx));
+                    this.state.update(cx, AppState::show_edit_selected);
                 }
             }))
             .on_action(cx.listener(|this, _: &DeleteServer, _, cx| {
-                this.state.update(cx, |s, cx| s.request_delete_selected(cx));
+                this.state.update(cx, AppState::request_delete_selected);
             }))
             .on_action(cx.listener(|this, _: &Disconnect, _, cx| {
                 this.state.update(cx, |s, cx| {
@@ -256,11 +255,9 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &CopyRequestCurl, _, cx| this.copy_request_curl(cx)))
             .on_action(cx.listener(|this, _: &CopyServerConfig, _, cx| this.copy_server_config(cx)))
             .on_action(cx.listener(|this, _: &CopyBearerToken, _, cx| this.copy_bearer_token(cx)))
-            .on_action(
-                cx.listener(|this, _: &ExportSnapshot, _, cx| {
-                    this.export_file(Export::Snapshot, cx)
-                }),
-            )
+            .on_action(cx.listener(|this, _: &ExportSnapshot, _, cx| {
+                this.export_file(Export::Snapshot, cx);
+            }))
             .on_action(cx.listener(|this, _: &ExportLog, _, cx| this.export_file(Export::Log, cx)))
             .on_action(
                 cx.listener(|this, _: &ExportHistory, _, cx| this.export_file(Export::History, cx)),

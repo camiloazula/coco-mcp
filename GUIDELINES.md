@@ -162,7 +162,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **A lint exception is `#[expect(<lint>, reason = "...")]`, never
   `#[allow]`** (`clippy::allow_attributes`,
   `clippy::allow_attributes_without_reason`): an expectation fails once the
-  code no longer needs it *(ratchet: `inner-allow`)*.
+  code no longer needs it *(limit: `inner-allow`)*.
 - **A file is at most 800 lines, tests included** *(ratchet: `long-file`)*.
 - **A view is at most 300 lines, tests aside**: a file under
   `apps/desktop/src/views/` that outgrows it moves a part into a child

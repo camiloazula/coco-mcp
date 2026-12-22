@@ -1,5 +1,7 @@
 //! Text going into the page: escaping, Markdown, and coloured JSON.
 
+use std::fmt::Write as _;
+
 use markdown::{CompileOptions, Options, ParseOptions};
 use serde_json::Value;
 
@@ -8,7 +10,7 @@ use crate::tidy::tidy;
 
 /// `text` with the five characters HTML gives meaning to escaped, safe in
 /// element content and in a quoted attribute alike.
-pub fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         match ch {
@@ -26,7 +28,7 @@ pub fn escape(text: &str) -> String {
 /// GitHub-flavoured Markdown as HTML, fitted to the page (see [`tidy`]).
 /// Raw HTML in the text is shown as text and `javascript:` links are
 /// dropped: the text is the server's, not ours.
-pub fn markdown(text: &str, anchors: &Anchors) -> String {
+pub(crate) fn markdown(text: &str, anchors: &Anchors) -> String {
     let options = Options {
         parse: ParseOptions::gfm(),
         compile: CompileOptions {
@@ -43,7 +45,7 @@ pub fn markdown(text: &str, anchors: &Anchors) -> String {
 
 /// `value` as indented JSON, escaped, with keys, strings, numbers and
 /// literals in spans the page colours.
-pub fn json(value: &Value) -> String {
+pub(crate) fn json(value: &Value) -> String {
     highlight(&mcp_exchange::pretty(value))
 }
 
@@ -75,10 +77,7 @@ fn highlight(text: &str) -> String {
             } else {
                 "s"
             };
-            out.push_str(&format!(
-                "<span class=\"{class}\">{}</span>",
-                escape(&literal)
-            ));
+            let _ = write!(out, "<span class=\"{class}\">{}</span>", escape(&literal));
         } else if ch == '-' || ch.is_ascii_digit() {
             let start = i;
             while i < chars.len()
@@ -87,14 +86,14 @@ fn highlight(text: &str) -> String {
                 i += 1;
             }
             let literal: String = chars[start..i].iter().collect();
-            out.push_str(&format!("<span class=\"n\">{literal}</span>"));
+            let _ = write!(out, "<span class=\"n\">{literal}</span>");
         } else if ch.is_ascii_alphabetic() {
             let start = i;
             while i < chars.len() && chars[i].is_ascii_alphabetic() {
                 i += 1;
             }
             let literal: String = chars[start..i].iter().collect();
-            out.push_str(&format!("<span class=\"b\">{}</span>", escape(&literal)));
+            let _ = write!(out, "<span class=\"b\">{}</span>", escape(&literal));
         } else {
             out.push_str(&escape(&ch.to_string()));
             i += 1;

@@ -439,11 +439,7 @@ impl ServerRequest {
 
     /// Whether an answer has already been delivered.
     pub fn is_answered(&self) -> bool {
-        self.responder
-            .0
-            .lock()
-            .map(|slot| slot.is_none())
-            .unwrap_or(true)
+        self.responder.0.lock().map_or(true, |slot| slot.is_none())
     }
 }
 

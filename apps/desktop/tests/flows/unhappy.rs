@@ -3,6 +3,8 @@
 //! queued behind each other or sent in URL mode, and replaying the reads and
 //! prompts History recorded.
 
+use std::collections::BTreeMap;
+
 use coco_mcp::calls::ResponseStatus;
 use coco_mcp::state::{AppState, Mode, Screen, Status};
 use gpui_kit::test::TestWindowExt as _;
@@ -37,7 +39,7 @@ fn text(raw: &Value) -> String {
 }
 
 /// A request the server refuses shows why in place of a result.
-pub fn failed_call_flow() {
+pub(crate) fn failed_call_flow() {
     let mut live = live(&["--schema", "v1"], None);
     // A URI the server does not have: it answers resource not found, a
     // JSON-RPC error rather than a result.
@@ -47,7 +49,7 @@ pub fn failed_call_flow() {
         live.cx.update(|cx| {
             live.state.update(cx, |s, cx| {
                 s.read_resource("mock://text/hello".into(), uri, cx);
-            })
+            });
         });
     };
     read(&mut live, "mock://nope");
@@ -68,7 +70,7 @@ pub fn failed_call_flow() {
 
 /// A server process that exits mid-session leaves its log, says the server
 /// ended the session, and connects again.
-pub fn crash_mid_session_flow() {
+pub(crate) fn crash_mid_session_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("stderr", json!({"lines": ["about to exit"]}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -151,11 +153,11 @@ pub fn crash_mid_session_flow() {
             s.servers[0].record.spec = mcp_core::ServerSpec::Stdio {
                 command: "/nonexistent/coco-mock".into(),
                 args: Vec::new(),
-                env: Default::default(),
+                env: BTreeMap::default(),
                 cwd: None,
             };
             s.connect(0, cx);
-        })
+        });
     });
     live.wait("the reconnect fails", |s| {
         matches!(s.servers[0].status, Status::Error(_))
@@ -197,10 +199,10 @@ pub fn crash_mid_session_flow() {
 /// The edit form's button says what saving will do to the session as it is
 /// now: Save & reconnect while connected, Connect once the row's plug has
 /// disconnected the server under the open form, and back again.
-pub fn edit_form_follows_the_session_flow() {
+pub(crate) fn edit_form_follows_the_session_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.show_edit_selected(cx)));
+        .update(|cx| live.state.update(cx, AppState::show_edit_selected));
     live.ui(|window, _| {
         assert_eq!(window.find("connect").label(), Some("Save & reconnect"));
     });
@@ -226,7 +228,7 @@ pub fn edit_form_follows_the_session_flow() {
 /// Server requests the user does not simply accept: Esc cancels, Decline
 /// declines, a second request waits for the first, roots can be sent empty,
 /// and a URL elicitation shows the URL it would open.
-pub fn request_outcomes_flow() {
+pub(crate) fn request_outcomes_flow() {
     let mut live = live(&["--schema", "v1"], None);
 
     live.call("elicit", json!({"question": "stay?"}));
@@ -239,14 +241,14 @@ pub fn request_outcomes_flow() {
     live.show(Mode::Tools);
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
-            s.call_tool("elicit".into(), json!({"question": "first?"}), cx)
-        })
+            s.call_tool("elicit".into(), json!({"question": "first?"}), cx);
+        });
     });
     live.wait("the first request arrives", |s| s.pending.len() == 1);
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
-            s.call_tool("sample".into(), json!({"prompt": "second"}), cx)
-        })
+            s.call_tool("sample".into(), json!({"prompt": "second"}), cx);
+        });
     });
     live.wait("both requests arrive", |s| s.pending.len() == 2);
     let sampling_shown = |live: &mut Live| {
@@ -277,8 +279,10 @@ pub fn request_outcomes_flow() {
     // Roots answered with none at all.
     live.call("roots", json!({}));
     wait_for_request(&mut live.cx, live.handle, &live.state);
-    live.cx
-        .update(|cx| live.workspace.update(cx, |ws, cx| ws.decline_request(cx)));
+    live.cx.update(|cx| {
+        live.workspace
+            .update(cx, coco_mcp::views::Workspace::decline_request);
+    });
     let roots: Value = serde_json::from_str(&live.text()).unwrap();
     assert_eq!(roots["roots"], json!([]));
 
@@ -305,13 +309,13 @@ pub fn request_outcomes_flow() {
 }
 
 /// A resource read and a prompt get are recorded, and History replays both.
-pub fn replay_reads_and_prompts_flow() {
+pub(crate) fn replay_reads_and_prompts_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Resources, "mock://text/hello");
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
-            s.read_resource("mock://text/hello".into(), "mock://text/hello".into(), cx)
-        })
+            s.read_resource("mock://text/hello".into(), "mock://text/hello".into(), cx);
+        });
     });
     assert_eq!(live.answered().0, ResponseStatus::Ok);
     live.select(Mode::Prompts, "greet");
@@ -319,7 +323,7 @@ pub fn replay_reads_and_prompts_flow() {
     args.insert("name".into(), json!("Ada"));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.get_prompt("greet".into(), args, cx))
+            .update(cx, |s, cx| s.get_prompt("greet".into(), args, cx));
     });
     assert_eq!(live.answered().0, ResponseStatus::Ok);
 
@@ -360,7 +364,7 @@ fn bearer_live(n: u16, expected: &str, held: &str) -> (mcp_mockserver::http::Htt
         "remote",
         mcp_core::ServerSpec::Http {
             url: server.url.clone(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::Bearer {
                 keyring_id: "remote-token".into(),
             },
@@ -383,7 +387,7 @@ fn failure(live: &mut Live) -> String {
 
 /// A bearer token the server refuses is named as the problem, in a
 /// sentence, under the fields of the settings the pane shows.
-pub fn refused_token_flow() {
+pub(crate) fn refused_token_flow() {
     let (_server, mut live) = bearer_live(2, "s3cret", "expired");
     live.cx
         .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
@@ -416,7 +420,7 @@ pub fn refused_token_flow() {
 /// A token the server stops accepting mid-session fails the next call in
 /// the same words, so the pane points at the setting rather than at the
 /// transport.
-pub fn expired_token_flow() {
+pub(crate) fn expired_token_flow() {
     let (server, mut live) = bearer_live(3, "s3cret", "s3cret");
     live.cx
         .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
@@ -435,13 +439,13 @@ pub fn expired_token_flow() {
 
 /// A server that cannot be reached is named by its address, in a sentence,
 /// with the transport's reason after it and none of its type paths.
-pub fn unreachable_server_flow() {
+pub(crate) fn unreachable_server_flow() {
     let mut model = AppState::new(Some(coco_mcp::bridge::Bridge::new().unwrap()), None);
     model.add_demo_server(
         "nowhere",
         mcp_core::ServerSpec::Http {
             url: "http://127.0.0.1:9/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::None,
         },
         Status::Off,
@@ -496,14 +500,14 @@ pub fn unreachable_server_flow() {
     // gives it whenever it is not on screen: the form showing its own
     // error, or the zoomed log covering the pane.
     let reason = "connection refused";
-    let status = |live: &mut crate::protocol::Live| {
+    let status = |live: &mut Live| {
         let mut text = String::new();
         live.ui(|window, _| {
-            text = window
+            window
                 .find("status-text")
                 .label()
                 .unwrap_or_default()
-                .to_owned();
+                .clone_into(&mut text);
         });
         text
     };
@@ -521,7 +525,7 @@ pub fn unreachable_server_flow() {
         assert!(
             window.try_find("connect-error").is_none(),
             "the form's own error"
-        )
+        );
     });
     assert!(status(&mut live).contains(reason), "{}", status(&mut live));
     live.ui(|window, cx| {
@@ -538,7 +542,7 @@ pub fn unreachable_server_flow() {
             s.drawer_open = true;
             s.drawer_zoomed = true;
             cx.notify();
-        })
+        });
     });
     assert!(
         status(&mut live).contains(reason),
@@ -549,7 +553,7 @@ pub fn unreachable_server_flow() {
 /// A server saved from the form is connected with the form kept open: a
 /// command that cannot start leaves the form there with the failure under
 /// its fields, and once the command is fixed and connects, the form closes.
-pub fn form_stays_until_connected_flow() {
+pub(crate) fn form_stays_until_connected_flow() {
     let store = mcp_store::Store::open_in_memory().unwrap();
     let model = AppState::new(
         Some(coco_mcp::bridge::Bridge::new().unwrap()),

@@ -26,7 +26,7 @@ mod row;
 use row::*;
 
 /// Render the list column.
-pub fn render(
+pub(super) fn render(
     ws: &Workspace,
     filter: &Entity<InputState>,
     focus: &FocusHandle,
@@ -105,7 +105,7 @@ pub fn render(
                         Tooltip::new("Clear history… (asks first)").build(window, cx)
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.state.update(cx, |s, cx| s.request_clear_history(cx));
+                        this.state.update(cx, AppState::request_clear_history);
                     }))
                     .child(Icon::new(gpui_kit::assets::IconName::Trash).with_size(px(12.)))
                     .test_support(),
@@ -155,7 +155,7 @@ pub fn render(
     } else if count == 0 {
         let text = if !state.filter.is_empty() && state.items_total() > 0 {
             "Nothing matches the filter".to_owned()
-        } else if state.mode == crate::state::Mode::History {
+        } else if state.mode == Mode::History {
             "No calls recorded yet".to_owned()
         } else {
             format!("No {}", state.mode.label().to_lowercase())

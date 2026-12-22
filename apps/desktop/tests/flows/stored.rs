@@ -2,6 +2,8 @@
 //! history, forgetting its credentials, and reading its stored snapshots
 //! back, compared with each other or with a snapshot file.
 
+use std::collections::BTreeMap;
+
 use coco_mcp::calls::ResponseStatus;
 use coco_mcp::state::{AppState, Confirm, Mode, Status};
 use gpui_kit::test::TestWindowExt as _;
@@ -13,7 +15,7 @@ use crate::protocol::{live, open};
 
 /// The bin on a call deletes that call alone, at once; the bin above the
 /// list asks first, then empties the list and the database.
-pub fn clear_history_flow() {
+pub(crate) fn clear_history_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "deleted alone"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -58,7 +60,7 @@ pub fn clear_history_flow() {
 
 /// Forget Credentials asks first, removes the stored token and keeps the
 /// server.
-pub fn forget_credentials_flow() {
+pub(crate) fn forget_credentials_flow() {
     use mcp_auth::SecretStore as _;
     let secrets = std::sync::Arc::new(mcp_auth::MemoryStore::new());
     secrets.set("remote-token", "s3cret").unwrap();
@@ -66,7 +68,7 @@ pub fn forget_credentials_flow() {
     model.secrets = secrets.clone();
     let spec = ServerSpec::Http {
         url: "https://remote.test/mcp".into(),
-        headers: Default::default(),
+        headers: BTreeMap::default(),
         auth: mcp_core::AuthRef::Bearer {
             keyring_id: "remote-token".into(),
         },
@@ -74,8 +76,7 @@ pub fn forget_credentials_flow() {
     model.add_demo_server("remote", spec, Status::Off);
     let mut live = open(model, mcp_store::Store::open_in_memory().unwrap());
     live.cx.update(|cx| {
-        live.state
-            .update(cx, |s, cx| s.request_forget_credentials(cx))
+        live.state.update(cx, AppState::request_forget_credentials);
     });
     live.ui(|window, _| assert!(window.try_find("confirm-dialog").is_some()));
     live.cx.update(|cx| {
@@ -94,7 +95,7 @@ pub fn forget_credentials_flow() {
 
 /// The Server view lists the stored snapshots, compares the two newest, and
 /// compares whichever two are picked.
-pub fn snapshot_history_flow() {
+pub(crate) fn snapshot_history_flow() {
     let mut live = live(&["--schema", "v1"], None);
     let (id, mut newer) = live.cx.update(|cx| {
         let entry = &live.state.read(cx).servers[0];
@@ -131,7 +132,7 @@ pub fn snapshot_history_flow() {
 
 /// A snapshot file used as the baseline shows its diff in the banner, named
 /// after the file.
-pub fn compare_file_flow() {
+pub(crate) fn compare_file_flow() {
     let mut live = live(&["--schema", "v1"], None);
     let mut baseline = live
         .cx
@@ -140,7 +141,7 @@ pub fn compare_file_flow() {
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
             s.compare_with_snapshot(&baseline, "baseline.json".into(), cx);
-        })
+        });
     });
     live.ui(|window, _| {
         assert!(

@@ -5,8 +5,6 @@
 
 #![forbid(unsafe_code)]
 #![recursion_limit = "256"]
-// unwrap()/expect() are denied in shipped code but fine inside tests.
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod actions;
 pub mod assets;

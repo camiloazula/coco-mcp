@@ -4,7 +4,11 @@
 //! the endpoint URL is printed to stderr.
 
 #![forbid(unsafe_code)]
-#![allow(clippy::print_stderr, clippy::print_stdout)]
+#![expect(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "a command line prints"
+)]
 
 use mcp_mockserver::{Faults, MockServer, Schema};
 

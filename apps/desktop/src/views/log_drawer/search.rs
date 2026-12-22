@@ -2,6 +2,7 @@
 //! under it matched, so the row shows why it is there.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::ops::Range;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -185,10 +186,10 @@ pub(super) fn empty_text(filter: LogFilter, min_level: Option<&str>, query: &str
         filter => format!("No {} messages", filter.label()),
     };
     if let Some(level) = min_level {
-        text.push_str(&format!(" at {level} or above"));
+        let _ = write!(text, " at {level} or above");
     }
     if !query.is_empty() {
-        text.push_str(&format!(" matching \"{query}\""));
+        let _ = write!(text, " matching \"{query}\"");
     }
     text
 }

@@ -375,7 +375,7 @@ impl ServerEntry {
             mcp_core::Error::AuthRequired { .. } | mcp_core::Error::Credentials(_)
         );
         if let mcp_core::Error::AuthRequired { challenge } = e {
-            self.auth_challenge = challenge.clone();
+            self.auth_challenge.clone_from(challenge);
         }
         self.status = Status::Error(explain(e, Some(&self.record.spec)));
     }
@@ -1726,7 +1726,7 @@ impl AppState {
         let next = match self.selected_item {
             None if delta > 0 => 0,
             None => len - 1,
-            Some(i) => (i as isize + delta).clamp(0, len as isize - 1) as usize,
+            Some(i) => i.saturating_add_signed(delta).min(len - 1),
         };
         self.select_item(next, cx);
     }
@@ -1739,7 +1739,7 @@ impl AppState {
         }
         let next = match self.selected_server {
             None => 0,
-            Some(i) => (i as isize + delta).clamp(0, len as isize - 1) as usize,
+            Some(i) => i.saturating_add_signed(delta).min(len - 1),
         };
         self.select_server(next, cx);
     }
@@ -1948,7 +1948,7 @@ impl AppState {
         };
         let previous = entry.record.spec.clone();
         let mut record = entry.record.clone();
-        record.name = name.to_owned();
+        name.clone_into(&mut record.name);
         record.spec = spec;
         record.protocol = protocol;
         let secrets = self.secrets.clone();
@@ -2153,13 +2153,12 @@ impl AppState {
                 saved.collect::<Vec<_>>()
             },
             move |state, saved, cx| {
-                let first = match saved {
-                    Some(saved) => state.apply_import(&mut result, saved),
-                    None => {
-                        result.notes.push("import task failed".into());
-                        state.note_failure("servers were not imported", "import task failed");
-                        None
-                    }
+                let first = if let Some(saved) = saved {
+                    state.apply_import(&mut result, saved)
+                } else {
+                    result.notes.push("import task failed".into());
+                    state.note_failure("servers were not imported", "import task failed");
+                    None
                 };
                 match first {
                     Some(ix) => state.select_server(ix, cx),
@@ -2657,7 +2656,7 @@ impl AppState {
                 ServerSpec::Http { url, auth, .. } => mcp_auth::resolve(auth, url, secrets, &oauth)
                     .await
                     .map_err(|e| mcp_core::Error::Credentials(e.to_string()))?,
-                ServerSpec::Stdio { .. } => Default::default(),
+                ServerSpec::Stdio { .. } => mcp_core::transport::TransportOptions::default(),
             };
             let options = SessionOptions {
                 policy,
@@ -3486,7 +3485,7 @@ pub(crate) fn demo_record(name: &str, spec: ServerSpec) -> ServerRecord {
         name: name.to_owned(),
         spec,
         policy: mcp_core::ServerRequestPolicy::default(),
-        protocol: mcp_core::ProtocolMode::default(),
+        protocol: ProtocolMode::default(),
     }
 }
 
@@ -3604,7 +3603,7 @@ pub fn incoming(event: Event) -> Incoming {
     let at = event.at;
     match event.kind {
         EventKind::StateChange { state, detail } => Incoming {
-            row: Some(state_row(at, &state, detail.as_deref())),
+            row: Some(state_row(at, state, detail.as_deref())),
             change: Some((state, detail)),
             ..Incoming::default()
         },
@@ -3655,7 +3654,7 @@ pub(crate) fn log_row(event: &Event) -> Option<LogRow> {
 }
 
 /// The row a connection state change leaves.
-fn state_row(at: time::OffsetDateTime, state: &ConnectionState, detail: Option<&str>) -> LogRow {
+fn state_row(at: time::OffsetDateTime, state: ConnectionState, detail: Option<&str>) -> LogRow {
     LogRow::new(
         at,
         Dir::Note,
@@ -3772,7 +3771,7 @@ fn frame_row(at: time::OffsetDateTime, kind: EventKind) -> Option<LogRow> {
         EventKind::Stderr { line } => {
             LogRow::new(at, Dir::Note, "stderr".into(), Value::String(line), false)
         }
-        EventKind::StateChange { state, detail } => state_row(at, &state, detail.as_deref()),
+        EventKind::StateChange { state, detail } => state_row(at, state, detail.as_deref()),
         EventKind::ServerRequest(request) => request_row(at, &request),
         EventKind::Note {
             topic,
@@ -3790,6 +3789,8 @@ fn frame_row(at: time::OffsetDateTime, kind: EventKind) -> Option<LogRow> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use serde_json::json;
 
@@ -3798,7 +3799,7 @@ mod tests {
         let spec = ServerSpec::Stdio {
             command: "weather".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let mut entry = ServerEntry::new(demo_record("weather", spec));
@@ -3872,7 +3873,7 @@ mod tests {
         let mut state = demo();
         state.servers[0].auth_challenge = Some("Bearer resource_metadata=\"a\"".into());
         let same = state.servers[0].record.clone();
-        state.apply_edit(crate::persistence::SavedServer {
+        state.apply_edit(SavedServer {
             record: same.clone(),
             lost: Vec::new(),
         });
@@ -3880,10 +3881,10 @@ mod tests {
         let mut moved = same;
         moved.spec = ServerSpec::Http {
             url: "http://127.0.0.1:9/elsewhere".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::None,
         };
-        state.apply_edit(crate::persistence::SavedServer {
+        state.apply_edit(SavedServer {
             record: moved,
             lost: Vec::new(),
         });
@@ -4363,7 +4364,7 @@ mod tests {
         let spec = ServerSpec::Stdio {
             command: "files".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let listed = state.items();
@@ -4418,7 +4419,7 @@ mod tests {
         assert_eq!(row.size, "2 B");
         assert_eq!(row.time.len(), 12);
         assert!(!row.session_break, "a wire row is not a separator");
-        let skipped = sink.emit(EventKind::ListChanged(mcp_core::ListKind::Tools));
+        let skipped = sink.emit(EventKind::ListChanged(ListKind::Tools));
         assert!(log_row(&skipped).is_none());
         assert_eq!(size_label(2150), "2.1 KB");
     }
@@ -4774,7 +4775,7 @@ mod tests {
         assert!(stderr.change.is_none() && stderr.request.is_none());
         assert_eq!(stderr.row.unwrap().body, "listening");
 
-        let skipped = incoming(sink.emit(EventKind::ListChanged(mcp_core::ListKind::Tools)));
+        let skipped = incoming(sink.emit(EventKind::ListChanged(ListKind::Tools)));
         assert!(skipped.row.is_none() && skipped.change.is_none() && skipped.request.is_none());
     }
 
@@ -4882,7 +4883,7 @@ mod tests {
         let other = state.add_demo_server("other", stdio("other"), Status::Off);
         state.expanded_log = [next].into();
         let row = stderr_row("other");
-        for _ in 0..next as usize + MAX_LOG_ROWS + 1 {
+        for _ in 0..=(usize::try_from(next).unwrap() + MAX_LOG_ROWS) {
             state.append_log(other, row.clone());
         }
         assert!(state.servers[other].first_log_id() > next);
@@ -4960,7 +4961,7 @@ mod tests {
         let heard = seen.clone();
         let _listening = cx.update(|cx| {
             cx.subscribe(&state, move |_, gone: &Gone, _| {
-                heard.borrow_mut().push(gone.clone())
+                heard.borrow_mut().push(gone.clone());
             })
         });
         let sink = EventSink::new(64);
@@ -4978,7 +4979,7 @@ mod tests {
         assert!(seen.borrow().is_empty(), "no row left under the cap");
 
         state.update(&mut cx, |s, cx| {
-            s.push_events(&id, 0, lines(MAX_LOG_ROWS), cx)
+            s.push_events(&id, 0, lines(MAX_LOG_ROWS), cx);
         });
         assert_eq!(
             *seen.borrow(),
@@ -5039,7 +5040,7 @@ mod tests {
         ServerSpec::Stdio {
             command: command.into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         }
     }
@@ -5047,7 +5048,7 @@ mod tests {
     fn bearer(keyring_id: &str) -> ServerSpec {
         ServerSpec::Http {
             url: "https://remote.test/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::Bearer {
                 keyring_id: keyring_id.into(),
             },
@@ -5250,7 +5251,7 @@ mod tests {
             ),
         };
         let notes = import("notes", stdio("notes"));
-        let mut env = std::collections::BTreeMap::new();
+        let mut env = BTreeMap::new();
         env.insert("GITHUB_TOKEN".to_owned(), "ghp_x".to_owned());
         let github = import(
             "github",
@@ -5401,7 +5402,7 @@ mod tests {
         let mut state = AppState::new(None, None);
         let spec = ServerSpec::Http {
             url: "https://remote.test/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::OAuth {
                 keyring_id: "remote".into(),
             },
@@ -5469,7 +5470,7 @@ mod tests {
         assert!(keyring_id(&state.servers[0].record.spec).is_none());
         let bearer = ServerSpec::Http {
             url: "https://remote.test/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::Bearer {
                 keyring_id: "k".into(),
             },

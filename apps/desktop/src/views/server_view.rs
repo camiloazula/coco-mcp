@@ -36,7 +36,11 @@ use settings::*;
 use snapshots::*;
 
 /// Render the Server view of the selected server.
-pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
+pub(super) fn render(
+    ws: &mut Workspace,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
     let (snapshot, section, server_id, roots, features) = {
         let state = ws.state.read(cx);
         let Some(server) = state.server() else {
@@ -131,7 +135,7 @@ fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
         .text_size(px(12.))
         .text_color(t.accent)
         .cursor_pointer()
-        .hover(|s| s.underline())
+        .hover(Styled::underline)
         .tooltip(|window, cx| {
             gpui_kit::component::tooltip::Tooltip::new("Export docs  ⌘⇧E").build(window, cx)
         })

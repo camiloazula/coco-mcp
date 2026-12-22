@@ -21,7 +21,7 @@ use crate::views::json::{Fit, json_tree_rc};
 use crate::views::{Workspace, fold_icon, mono, tree_section};
 
 /// The banner for the selected server, when its last connect found changes.
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
+pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
     let t = *tokens(cx);
     let state = ws.state.read(cx);
     let diff = state.visible_diff()?.clone();
@@ -34,8 +34,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement>
     let title = state
         .server()
         .and_then(|s| s.diff_baseline.clone())
-        .map(|baseline| format!("Compared with {baseline}"))
-        .unwrap_or_else(|| "Changed since last snapshot".to_owned());
+        .map_or_else(
+            || "Changed since last snapshot".to_owned(),
+            |baseline| format!("Compared with {baseline}"),
+        );
 
     let row = h_flex()
         .h(px(28.))
@@ -65,7 +67,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement>
                 .hover(|s| s.text_color(t.fg))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.state.update(cx, |s, cx| s.toggle_diff_details(cx));
+                    this.state
+                        .update(cx, super::super::state::AppState::toggle_diff_details);
                 }))
                 .child(if expanded { "Hide" } else { "Details" })
                 .test_support(),
@@ -78,7 +81,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement>
                 .hover(|s| s.text_color(t.fg))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.state.update(cx, |s, cx| s.dismiss_diff(cx));
+                    this.state
+                        .update(cx, super::super::state::AppState::dismiss_diff);
                 }))
                 .child("×")
                 .test_support(),

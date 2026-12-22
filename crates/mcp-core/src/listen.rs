@@ -166,15 +166,12 @@ async fn run(
                         retry = FIRST_RETRY;
                         emit(&sink, notification);
                     }
-                    Ok(None) => match stream.end() {
-                        Some(SubscriptionEnd::Graceful(_) | SubscriptionEnd::Cancelled) => {
-                            note(&sink, "the server closed the stream", false);
-                            break Ended::Closed;
-                        }
-                        _ => {
-                            note(&sink, "the stream ended abruptly; opening it again", true);
-                            break Ended::Broke;
-                        }
+                    Ok(None) => if let Some(SubscriptionEnd::Graceful(_) | SubscriptionEnd::Cancelled) = stream.end() {
+                        note(&sink, "the server closed the stream", false);
+                        break Ended::Closed;
+                    } else {
+                        note(&sink, "the stream ended abruptly; opening it again", true);
+                        break Ended::Broke;
                     },
                     Err(e) => {
                         let text = format!("the stream failed: {}; opening it again", Error::from(e));
@@ -182,16 +179,13 @@ async fn run(
                         break Ended::Broke;
                     }
                 },
-                change = changes.recv() => match change {
-                    Some(change) => {
-                        apply(&mut uris, change, &mut waiting);
-                        let _ = stream.cancel().await;
-                        break Ended::Changed;
-                    }
-                    None => {
-                        let _ = stream.cancel().await;
-                        break Ended::Stop;
-                    }
+                change = changes.recv() => if let Some(change) = change {
+                    apply(&mut uris, change, &mut waiting);
+                    let _ = stream.cancel().await;
+                    break Ended::Changed;
+                } else {
+                    let _ = stream.cancel().await;
+                    break Ended::Stop;
                 },
                 () = cancel.cancelled() => {
                     let _ = stream.cancel().await;

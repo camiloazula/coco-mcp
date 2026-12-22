@@ -3,6 +3,8 @@
 //!
 //! Every value here is part of the design; nothing is invented.
 
+#![expect(clippy::unreadable_literal, reason = "a colour reads as RRGGBB")]
+
 use std::borrow::Cow;
 
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, ThemeRegistry};
@@ -98,6 +100,11 @@ pub fn mono(cx: &App) -> SharedString {
 
 fn hex(color: Hsla) -> String {
     let Rgba { r, g, b, a } = color.to_rgb();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a channel is between 0 and 1"
+    )]
     let byte = |v: f32| (v * 255.0).round() as u8;
     if a >= 0.999 {
         format!("#{:02x}{:02x}{:02x}", byte(r), byte(g), byte(b))

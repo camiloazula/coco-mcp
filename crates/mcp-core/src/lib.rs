@@ -5,8 +5,6 @@
 //! `gpui` or `gpui-kit`; everything here is reachable from a test.
 
 #![forbid(unsafe_code)]
-// unwrap()/expect() are denied in shipped code but fine inside tests.
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod command;
 mod error;

@@ -2,8 +2,14 @@
 //! in) and against the mock server over both of its transports (that what
 //! the agent gets is what a real server said).
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test fails loudly"
+)]
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -75,8 +81,7 @@ impl Observer for Recorder {
         };
         let what = frame["method"]
             .as_str()
-            .map(str::to_owned)
-            .unwrap_or_else(|| format!("result {}", frame["id"]));
+            .map_or_else(|| format!("result {}", frame["id"]), str::to_owned);
         self.push_for(namespace, format!("{arrow} {what}"));
     }
 
@@ -807,7 +812,7 @@ async fn a_process_is_started_per_agent_and_stopped_with_its_session() {
     let connector = Arc::new(StdioConnector {
         command: "/bin/sh".into(),
         args: vec!["-c".into(), script.into()],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     });
     let h = start(vec![("proc", connector)]).await;
@@ -836,7 +841,7 @@ async fn a_process_is_started_per_agent_and_stopped_with_its_session() {
         Arc::new(StdioConnector {
             command: "/no/such/program".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         }),
     )])
@@ -1100,7 +1105,7 @@ impl Upstream for RichUp {
                 return Ok(());
             }
             "tools/call" if tool == "ask" || tool == "ask_then_cancel" => {
-                *self.asked.lock().unwrap() = Some(id.clone());
+                *self.asked.lock().unwrap() = Some(id);
                 let ask = json!({"jsonrpc": "2.0", "id": 0, "method": "sampling/createMessage",
                     "params": {"from": ns}});
                 let cancel = tool == "ask_then_cancel";

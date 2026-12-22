@@ -73,7 +73,7 @@ struct Entry {
 
 /// The whole document. `spec` says whether `spec.json` is written beside
 /// it, for a link to it.
-pub fn page(snapshot: &Snapshot, sections: &Sections, spec: bool) -> String {
+pub(crate) fn page(snapshot: &Snapshot, sections: Sections, spec: bool) -> String {
     let name = snapshot.server_name().unwrap_or("MCP server");
     let version = snapshot.server_version();
     let anchors = Anchors::of(snapshot);
@@ -199,7 +199,7 @@ fn sidebar(out: &mut String, snapshot: &Snapshot, parts: &[Part]) {
 fn header(
     out: &mut String,
     snapshot: &Snapshot,
-    sections: &Sections,
+    sections: Sections,
     parts: &[Part],
     anchors: &Anchors,
     spec: bool,
@@ -321,7 +321,7 @@ fn permalink(slug: &str, what: &str) -> String {
     )
 }
 
-fn parts(snapshot: &Snapshot, sections: &Sections, anchors: &Anchors) -> Vec<Part> {
+fn parts(snapshot: &Snapshot, sections: Sections, anchors: &Anchors) -> Vec<Part> {
     let mut parts = Vec::new();
     if sections.tools {
         parts.push(Part {

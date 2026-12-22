@@ -26,7 +26,7 @@ impl Workspace {
                 let Some(form) = self.selection.form.clone() else {
                     return;
                 };
-                let args = form.update(cx, |f, cx| f.validated_json(cx));
+                let args = form.update(cx, ToolForm::validated_json);
                 if let Some(args) = args {
                     self.state.update(cx, |s, cx| s.call_tool(name, args, cx));
                 }

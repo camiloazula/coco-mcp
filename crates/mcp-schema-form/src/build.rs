@@ -248,7 +248,7 @@ impl Builder<'_> {
                         .into_iter()
                         .map(move |mut o| {
                             if let Some(title) = &meta.title {
-                                o.label = title.clone();
+                                o.label.clone_from(title);
                             }
                             o
                         })

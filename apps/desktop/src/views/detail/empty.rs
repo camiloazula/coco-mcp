@@ -15,7 +15,7 @@ pub(super) fn centered_note(cx: &Context<Workspace>, text: impl Into<SharedStrin
 }
 
 /// "No servers yet" screen from the design.
-pub fn empty_state(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+pub(super) fn empty_state(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let t = *tokens(cx);
     let entity = ws.state.clone();
     v_flex()
@@ -40,7 +40,7 @@ pub fn empty_state(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     accent_button(cx, "Add server", 26.)
                         .id("empty-add-server")
                         .on_click(move |_, _, cx| {
-                            entity.update(cx, |s, cx| s.show_add_server(cx));
+                            entity.update(cx, crate::state::AppState::show_add_server);
                         }),
                 )
                 .child(kbd(cx, "⌘N")),

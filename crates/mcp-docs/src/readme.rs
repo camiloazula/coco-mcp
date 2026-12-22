@@ -12,7 +12,7 @@ use crate::uri_template::{fill, variables};
 use crate::{SPEC_FILE, Sections, readiness};
 
 /// The whole file. `spec` links `spec.json`, written beside it.
-pub fn document(snapshot: &Snapshot, sections: &Sections, spec: bool) -> String {
+pub(crate) fn document(snapshot: &Snapshot, sections: Sections, spec: bool) -> String {
     let mut out = String::new();
     let name = snapshot.server_name().unwrap_or("MCP server");
     let _ = write!(out, "# {}", inline(name));

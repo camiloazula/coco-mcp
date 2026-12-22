@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use gpui_kit::{AssetSource, Result, SharedString};
 
 gpui_kit::assets::icon_assets!(
-    pub ExtraIcons,
+    pub(crate) ExtraIcons,
     [
         Trash,
         Pencil,

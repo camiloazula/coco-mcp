@@ -70,7 +70,7 @@ pub(super) fn kind_body(
             let system = params
                 .get("systemPrompt")
                 .and_then(Value::as_str)
-                .map(|s| s.to_owned());
+                .map(ToOwned::to_owned);
             let max_tokens = params.get("maxTokens").and_then(Value::as_u64);
             v_flex()
                 .gap(px(10.))

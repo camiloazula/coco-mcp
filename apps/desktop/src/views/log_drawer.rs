@@ -36,7 +36,7 @@ pub(crate) const LEVEL_CHOICES: [&str; 4] = ["debug", "info", "warning", "error"
 
 /// The 28px header row: chevron, "Log", count, and at the right the zoom and
 /// show/hide buttons, with the filters, the level and Clear while open.
-pub fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> AnyElement {
+pub(super) fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> AnyElement {
     let t = *tokens(cx);
     let state = ws.state.read(cx);
     let open = state.drawer_open;
@@ -141,7 +141,7 @@ pub fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> A
         .border_color(t.hair)
         .hover(|s| s.bg(t.hover))
         .on_click(move |_, _, cx| {
-            entity.update(cx, |s, cx| s.toggle_drawer(cx));
+            entity.update(cx, super::super::state::AppState::toggle_drawer);
         })
         .child(
             div().w(px(10.)).text_color(t.muted).child(
@@ -181,7 +181,7 @@ pub fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> A
                             button("clear-log", gpui_kit::assets::IconName::Trash, "Clear logs")
                                 .on_click(move |_, _, cx| {
                                     cx.stop_propagation();
-                                    clear.update(cx, |s, cx| s.clear_log(cx));
+                                    clear.update(cx, super::super::state::AppState::clear_log);
                                 })
                                 .test_support(),
                         )
@@ -190,7 +190,7 @@ pub fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> A
                     button("zoom-log", zoom_icon, zoom_caption)
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
-                            zoom.update(cx, |s, cx| s.toggle_drawer_zoom(cx));
+                            zoom.update(cx, super::super::state::AppState::toggle_drawer_zoom);
                         })
                         .test_support(),
                 )
@@ -198,7 +198,7 @@ pub fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> A
                     button("toggle-log", toggle_icon, toggle_caption)
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
-                            toggle.update(cx, |s, cx| s.toggle_drawer(cx));
+                            toggle.update(cx, super::super::state::AppState::toggle_drawer);
                         })
                         .test_support(),
                 )
@@ -209,7 +209,11 @@ pub fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> A
 }
 
 /// The scrollable body (only rendered when open).
-pub fn body(ws: &mut Workspace, _window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
+pub(super) fn body(
+    ws: &mut Workspace,
+    _window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
     let t = *tokens(cx);
     let state = ws.state.read(cx);
     let server: Option<SharedString> = state.server().map(|s| s.record.id.clone().into());
@@ -256,7 +260,9 @@ pub fn body(ws: &mut Workspace, _window: &mut Window, cx: &mut Context<Workspace
                         ix: log_ix,
                         row: r,
                         expanded: state.expanded_log.contains(&r.row_id),
-                        with_agent: state.server().is_some_and(|s| s.log_has_agents()),
+                        with_agent: state
+                            .server()
+                            .is_some_and(super::super::state::ServerEntry::log_has_agents),
                         needle,
                         body: this.log_hits.body(server, needle, r),
                     };

@@ -11,8 +11,6 @@
 //! UI-free: must never depend on `gpui` or `gpui-kit`.
 
 #![forbid(unsafe_code)]
-// unwrap()/expect() are denied in shipped code but fine inside tests.
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod credentials;
 mod loopback;
@@ -72,7 +70,7 @@ pub async fn resolve(
         AuthRef::Bearer { keyring_id } => {
             let token = secrets
                 .get(keyring_id)
-                .map_err(|e| Error::Secrets(e.to_string()))?
+                .map_err(Error::Secrets)?
                 .ok_or_else(|| Error::MissingSecret(keyring_id.clone()))?;
             Ok(TransportOptions {
                 bearer_token: Some(token),

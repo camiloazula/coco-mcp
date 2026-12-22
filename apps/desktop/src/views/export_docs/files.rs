@@ -112,10 +112,10 @@ impl ExportDocs {
                 sheet.busy = false;
                 match written {
                     Ok(count) => {
-                        let name = folder
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| folder.display().to_string());
+                        let name = folder.file_name().map_or_else(
+                            || folder.display().to_string(),
+                            |n| n.to_string_lossy().into_owned(),
+                        );
                         let files = if count == 1 { "file" } else { "files" };
                         crate::clip::announce_written(
                             format!("Exported {count} {files} to {name}"),
@@ -147,7 +147,7 @@ impl ExportDocs {
         let task = cx.background_spawn(async move {
             let page = mcp_docs::DocFile {
                 name: mcp_docs::HTML_FILE,
-                contents: mcp_docs::html(&snapshot, &sections),
+                contents: mcp_docs::html(&snapshot, sections),
             };
             mcp_docs::write(&folder, &[page])?;
             let path = folder.join(mcp_docs::HTML_FILE);

@@ -4,6 +4,8 @@
 //! than by a printed path, because a key may itself contain `.` or `[`; a
 //! path string is produced only when someone asks to copy one.
 
+use std::fmt::Write as _;
+
 use serde_json::Value;
 
 /// One step from a JSON value to a child.
@@ -42,7 +44,9 @@ pub fn path_string(path: &[Segment]) -> String {
                 out.push_str(&key.replace('\\', "\\\\").replace('"', "\\\""));
                 out.push_str("\"]");
             }
-            Segment::Index(ix) => out.push_str(&format!("[{ix}]")),
+            Segment::Index(ix) => {
+                let _ = write!(out, "[{ix}]");
+            }
         }
     }
     out
@@ -171,7 +175,7 @@ mod tests {
             json!({}),
             json!("18 °C, clear"),
             json!({"say": "\"hi\"\n\ttab \\ slash", "日本": ["東京", 1.5, -2, true]}),
-            json!([{"a": [{"b": {"c": "\u{0001}"}}]}, "emoji 🌤", 12345678901234u64]),
+            json!([{"a": [{"b": {"c": "\u{0001}"}}]}, "emoji 🌤", 12_345_678_901_234_u64]),
         ];
         for value in values {
             assert_eq!(json_size(&value), value.to_string().len(), "{value}");

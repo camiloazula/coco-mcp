@@ -88,8 +88,10 @@ impl From<rmcp::ServiceError> for Error {
             rmcp::ServiceError::Timeout { timeout } => Self::Timeout(timeout),
             // A `401`/`403` to a request of a running session: the token was
             // refused or has expired since the handshake.
-            rmcp::ServiceError::TransportSend(e) => match auth_challenge(&e) {
-                Some(challenge) => Self::AuthRequired { challenge },
+            rmcp::ServiceError::TransportSend(e) => match auth_header(&e) {
+                Some(header) => Self::AuthRequired {
+                    challenge: challenge(header),
+                },
                 None => Self::Transport(transport_cause(&e)),
             },
             other => Self::Transport(other.to_string()),
@@ -97,17 +99,19 @@ impl From<rmcp::ServiceError> for Error {
     }
 }
 
-/// The `WWW-Authenticate` challenge behind a transport error the server
-/// answered with `401`, or with `403` for a scope the token lacks, wherever
-/// it sits in the error's chain of causes; `None` for any other failure.
-fn auth_challenge(error: &(dyn std::error::Error + 'static)) -> Option<Option<String>> {
+/// Finds the `WWW-Authenticate` header of a refusal behind a transport error.
+///
+/// The server answered with `401`, or with `403` for a scope the token lacks.
+/// The refusal may sit anywhere in the error's chain of causes. Any other
+/// failure gives `None`.
+fn auth_header<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a str> {
     use rmcp::transport::streamable_http_client::{AuthRequiredError, InsufficientScopeError};
     causes(error).find_map(|e| {
         if let Some(auth) = e.downcast_ref::<AuthRequiredError>() {
-            return Some(challenge(&auth.www_authenticate_header));
+            return Some(auth.www_authenticate_header.as_str());
         }
         let scope = e.downcast_ref::<InsufficientScopeError>()?;
-        Some(challenge(&scope.www_authenticate_header))
+        Some(scope.www_authenticate_header.as_str())
     })
 }
 
@@ -193,16 +197,16 @@ mod tests {
     #[test]
     fn a_refusal_is_found_down_the_chain() {
         assert_eq!(
-            auth_challenge(&unauthorized("Bearer")),
+            auth_header(&unauthorized("Bearer")).map(challenge),
             Some(Some("Bearer".to_owned()))
         );
         assert_eq!(
-            auth_challenge(&unauthorized("  ")),
+            auth_header(&unauthorized("  ")).map(challenge),
             Some(None),
             "an empty header is no challenge"
         );
         let other = transport(std::io::Error::other("connection refused"));
-        assert_eq!(auth_challenge(&other), None);
+        assert_eq!(auth_header(&other), None);
     }
 
     #[test]
@@ -304,7 +308,7 @@ mod tests {
         ));
         assert!(matches!(
             Error::from(rmcp::ServiceError::Timeout {
-                timeout: std::time::Duration::from_secs(1)
+                timeout: Duration::from_secs(1)
             }),
             Error::Timeout(_)
         ));
