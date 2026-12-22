@@ -34,7 +34,6 @@ mod readme;
 mod schema;
 mod text;
 mod tidy;
-mod uri_template;
 
 use mcp_core::Snapshot;
 

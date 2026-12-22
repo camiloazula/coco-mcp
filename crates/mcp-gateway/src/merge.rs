@@ -46,44 +46,39 @@ pub(crate) fn negotiated(requested: &str, servers: &[&str]) -> String {
         .map_or_else(|| requested.to_owned(), |v| (*v).to_owned())
 }
 
-/// Whether `uri` is what `template` (RFC 6570, simple `{variable}`
-/// expressions) expands to for some values: its literal parts in order, and
-/// at least one character where each expression stands.
+/// Whether `uri` is what `template` (RFC 6570) expands to for some values.
+///
+/// Its literal parts are there in order. Each expression between them stands
+/// for one character at least, or for none when it has an operator: a client
+/// leaves `{?q}` out when it has no `q`.
 pub(crate) fn template_matches(template: &str, uri: &str) -> bool {
-    // The literal pieces around the expressions.
-    let mut literals: Vec<&str> = Vec::new();
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        literals.push(&rest[..open]);
-        match rest[open..].find('}') {
-            Some(close) => rest = &rest[open + close + 1..],
-            None => return false,
-        }
-    }
-    literals.push(rest);
-    let Some(mut tail) = uri.strip_prefix(literals[0]) else {
+    let mut parts = template.split('{');
+    let Some(mut rest) = parts.next().and_then(|start| uri.strip_prefix(start)) else {
         return false;
     };
-    let expressions = literals.len() - 1;
-    if expressions == 0 {
-        return tail.is_empty();
+    let mut parts = parts.peekable();
+    if parts.peek().is_none() {
+        return rest.is_empty();
     }
-    for (i, literal) in literals.iter().enumerate().skip(1) {
-        // The expression before this literal takes a character at least.
-        let Some(first) = tail.chars().next() else {
+    while let Some(part) = parts.next() {
+        let Some((expression, literal)) = part.split_once('}') else {
             return false;
         };
-        let after = &tail[first.len_utf8()..];
-        if i == expressions {
+        let after = if expression.starts_with(['#', '.', '/', ';', '?', '&']) {
+            rest
+        } else {
+            let mut characters = rest.chars();
+            if characters.next().is_none() {
+                return false;
+            }
+            characters.as_str()
+        };
+        if parts.peek().is_none() {
             return after.ends_with(literal);
         }
-        if literal.is_empty() {
-            tail = after;
-        } else {
-            match after.find(literal) {
-                Some(at) => tail = &after[at + literal.len()..],
-                None => return false,
-            }
+        match after.split_once(literal) {
+            Some((_, tail)) => rest = tail,
+            None => return false,
         }
     }
     false

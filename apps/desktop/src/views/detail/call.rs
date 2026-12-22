@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
+use mcp_exchange::{fill_template, template_variables};
 use mcp_store::CallKind;
 use serde_json::{Map, Value};
 
@@ -16,10 +17,8 @@ use crate::state::{Mode, Screen, Status};
 use crate::views::Workspace;
 use crate::views::lists::item_list;
 use completion::ArgCompletion;
-use template::template_vars;
 
 mod completion;
-pub(crate) mod template;
 
 /// Per-selection UI state owned by the workspace.
 #[derive(Default)]
@@ -101,11 +100,11 @@ impl Workspace {
         input
     }
 
-    /// Expand a template with the current argument inputs.
+    /// Returns the URI of template `uri`, filled with what is typed.
     pub(crate) fn expand_template(&self, uri: &str, cx: &App) -> String {
-        template::expand(uri, |name| {
-            let input = self.selection.args.get(name);
-            input.map_or_else(String::new, |input| input.read(cx).value().to_string())
+        fill_template(uri, |name| {
+            let typed = self.selection.args.get(name)?.read(cx).value();
+            (!typed.is_empty()).then(|| typed.to_string())
         })
     }
 
@@ -188,7 +187,8 @@ impl Workspace {
                     .map(|a| a.name.clone()),
                 Mode::Resources => state
                     .selected_name()
-                    .and_then(|name| template_vars(&name).into_iter().next()),
+                    .and_then(|name| template_variables(&name).into_iter().next())
+                    .map(|variable| variable.name),
                 _ => None,
             }
         };

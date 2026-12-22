@@ -12,10 +12,10 @@ use super::title_block::{description, header, identifier};
 use super::toolbar::{Tabs, toolbar};
 use super::{Parts, ResourceFacts};
 use crate::theme::tokens;
-use crate::views::detail::call::template::template_vars;
 use crate::views::json::{Fit, json_tree_rc};
 use crate::views::{Workspace, mono, muted, tree_section};
 use arguments::{arg_row, with_suggestions};
+use mcp_exchange::template_variables;
 use subscription::subscription;
 
 mod arguments;
@@ -35,7 +35,7 @@ pub(super) fn resource_detail(
             usize::try_from(size).unwrap_or(usize::MAX),
         ));
     }
-    let vars = template_vars(&facts.uri);
+    let vars = template_variables(&facts.uri);
     let watch = facts
         .concrete
         .then(|| subscription(ws, &facts.uri, cx))
@@ -75,7 +75,8 @@ pub(super) fn resource_detail(
     if !vars.is_empty() {
         let rows: Vec<AnyElement> = vars
             .iter()
-            .map(|var| {
+            .map(|variable| {
+                let var = &variable.name;
                 let input = ws.arg_input(var, "", window, cx);
                 let control = with_suggestions(
                     ws,

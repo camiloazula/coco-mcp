@@ -39,7 +39,7 @@ long-sentence	crates/mcp-schema-form/src	3
 long-sentence	crates/mcp-schema-form/tests	1
 long-sentence	crates/mcp-store/src	2
 long-summary	apps/cli/src	24
-long-summary	apps/desktop/src	306
+long-summary	apps/desktop/src	305
 long-summary	apps/desktop/tests	80
 long-summary	crates/coco-update/src	9
 long-summary	crates/mcp-auth/src	14
@@ -47,10 +47,10 @@ long-summary	crates/mcp-auth/tests	2
 long-summary	crates/mcp-core/src	32
 long-summary	crates/mcp-core/tests	4
 long-summary	crates/mcp-diff/src	1
-long-summary	crates/mcp-docs/src	38
+long-summary	crates/mcp-docs/src	36
 long-summary	crates/mcp-docs/tests	2
-long-summary	crates/mcp-exchange/src	8
-long-summary	crates/mcp-gateway/src	26
+long-summary	crates/mcp-exchange/src	9
+long-summary	crates/mcp-gateway/src	25
 long-summary	crates/mcp-gateway/tests	6
 long-summary	crates/mcp-mockserver/src	34
 long-summary	crates/mcp-mockserver/tests	2
@@ -64,7 +64,7 @@ run-on-summary	crates/coco-update/src	5
 run-on-summary	crates/mcp-auth/src	12
 run-on-summary	crates/mcp-core/src	27
 run-on-summary	crates/mcp-diff/src	1
-run-on-summary	crates/mcp-docs/src	13
+run-on-summary	crates/mcp-docs/src	12
 run-on-summary	crates/mcp-exchange/src	8
 run-on-summary	crates/mcp-gateway/src	11
 run-on-summary	crates/mcp-gateway/tests	1
@@ -104,7 +104,6 @@ short-name	apps/desktop/src/views/detail/empty.rs	2
 short-name	apps/desktop/src/views/detail/form/field_inputs.rs	2
 short-name	apps/desktop/src/views/detail/form/field_row.rs	6
 short-name	apps/desktop/src/views/detail/form/nodes/groups.rs	2
-short-name	apps/desktop/src/views/detail/form/paths.rs	10
 short-name	apps/desktop/src/views/detail/recorded_call.rs	14
 short-name	apps/desktop/src/views/detail/response.rs	8
 short-name	apps/desktop/src/views/detail/server_view.rs	13
@@ -229,7 +228,7 @@ stringified-error	apps/desktop/src/views/detail/form.rs	3
 stringified-error	crates/mcp-auth/src/secrets.rs	5
 stringified-error	crates/mcp-exchange/src/config.rs	1
 summary-verb	apps/cli/src	25
-summary-verb	apps/desktop/src	532
+summary-verb	apps/desktop/src	530
 summary-verb	apps/desktop/tests	111
 summary-verb	crates/coco-update/src	17
 summary-verb	crates/mcp-auth/src	26
@@ -237,7 +236,7 @@ summary-verb	crates/mcp-auth/tests	1
 summary-verb	crates/mcp-core/src	68
 summary-verb	crates/mcp-core/tests	7
 summary-verb	crates/mcp-diff/src	8
-summary-verb	crates/mcp-docs/src	71
+summary-verb	crates/mcp-docs/src	68
 summary-verb	crates/mcp-docs/tests	1
 summary-verb	crates/mcp-exchange/src	22
 summary-verb	crates/mcp-gateway/src	49
