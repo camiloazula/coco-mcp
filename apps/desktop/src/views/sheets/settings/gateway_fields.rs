@@ -40,7 +40,7 @@ impl GatewayFields {
 }
 
 impl Settings {
-    /// The input for server `id`'s path, made on first use.
+    /// Returns the input for server `id`'s path, made on first use.
     pub(super) fn namespace_input(
         &mut self,
         id: &str,
@@ -75,7 +75,7 @@ impl Settings {
         cx.notify();
     }
 
-    /// Apply the port typed in its input.
+    /// Applies the port typed in its input.
     pub(super) fn apply_port(&mut self, cx: &mut Context<Self>) {
         let typed = self.gateway.port.read(cx).value().trim().to_owned();
         let result = match typed.parse::<u16>() {

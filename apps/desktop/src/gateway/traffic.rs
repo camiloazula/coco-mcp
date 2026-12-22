@@ -19,8 +19,10 @@ const UNNAMED: &str = "agent";
 /// An agent connected through the gateway.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
-    /// The connection it is on: one agent at the root reaches several
-    /// servers, each under the same session.
+    /// The connection it is on.
+    ///
+    /// One agent at the root reaches several servers, each under the same
+    /// session.
     pub session: String,
     /// The server it reaches.
     pub server_id: String,
@@ -28,8 +30,9 @@ pub struct Agent {
     pub name: String,
     /// Its version, when it said.
     pub version: Option<String>,
-    /// Whether the log says it connected yet: that waits for its first row,
-    /// by when it has said who it is.
+    /// Whether the log says it connected yet.
+    ///
+    /// That waits for its first row, by when it has said who it is.
     announced: bool,
 }
 
@@ -38,8 +41,9 @@ pub struct Agent {
 pub struct AgentTraffic {
     /// Who is connected, by connection.
     pub agents: BTreeMap<String, Agent>,
-    /// Calls agents made that are waiting for their answer, to become History
-    /// rows when it comes.
+    /// Calls agents made that are waiting for their answer.
+    ///
+    /// They become History rows when it comes.
     unanswered: HashMap<String, UnansweredCall>,
     /// Hands out [`UnansweredCall::seq`].
     asked: u64,
@@ -80,7 +84,7 @@ impl AgentTraffic {
         self.unanswered.remove(&pending_key(key, id))
     }
 
-    /// Lets go of the agent `key`, and of what it asked and got no answer to.
+    /// Lets go of the agent `key`, and of its unanswered requests.
     fn close(&mut self, key: &str) {
         self.agents.remove(key);
         let ours = format!("{key}#");
@@ -160,15 +164,18 @@ impl Observer for Tap {
     }
 }
 
-/// How an agent's connection to one server is told from its others: a root
-/// connection reaches every server under the one session.
+/// Returns how an agent's connection to one server is told from its others.
+///
+/// A root connection reaches every server under the one session.
 fn agent_key(namespace: &str, session: &str) -> String {
     format!("{namespace}/{session}")
 }
 
 impl AppState {
-    /// File what the gateway reported: connections, and each message in the
-    /// log of the server it went to.
+    /// Files what the gateway reported.
+    ///
+    /// It reports connections, and messages. Each message goes in the log of
+    /// the server it went to.
     pub(super) fn relayed(&mut self, run: u64, batch: Vec<Relayed>, cx: &mut Context<Self>) {
         if !self.gateway.running.is_run(run) {
             return;
@@ -229,7 +236,7 @@ impl AppState {
         }
     }
 
-    /// A note in the log of the server `session` reaches.
+    /// Writes a note in the log of the server `session` reaches.
     fn relay_note(&mut self, session: &str, at: time::OffsetDateTime, what: &str, text: &str) {
         let row = LogRow::new(
             at,
@@ -241,8 +248,9 @@ impl AppState {
         self.relay_row(session, row);
     }
 
-    /// File `row` under the server `session` reaches, naming the agent. The
-    /// first row of a connection is preceded by the note that it connected.
+    /// Files `row` under the server `session` reaches, naming the agent.
+    ///
+    /// The first row of a connection is preceded by the note that it connected.
     fn relay_row(&mut self, session: &str, mut row: LogRow) {
         let Some(agent) = self.gateway.traffic.agents.get_mut(session) else {
             return;

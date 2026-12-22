@@ -1,7 +1,9 @@
 //! The path each server answers on, made from its name.
 
-/// A namespace made from a server's name: lower case, letters and digits and
-/// `_`, other runs becoming a single `-`.
+/// Returns a namespace made from a server's name.
+///
+/// It keeps lower case letters, digits and `_`. Any other run becomes a single
+/// `-`.
 pub fn default_namespace(name: &str) -> String {
     let mut out = String::new();
     for character in name.chars() {
@@ -16,7 +18,7 @@ pub fn default_namespace(name: &str) -> String {
     if out.is_empty() { "server".into() } else { out }
 }
 
-/// `base`, or `base-2`, `base-3`… until `taken` says it is free.
+/// Returns `base`, or `base-2`, `base-3`… until `taken` says it is free.
 pub fn unique_namespace(base: &str, taken: impl Fn(&str) -> bool) -> String {
     if !taken(base) {
         return base.to_owned();

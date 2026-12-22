@@ -1,7 +1,8 @@
-//! What a selected response keeps between frames. A response is drawn on
-//! every frame for as long as it is selected, so a blob is decoded once and a
-//! text block parsed and copied once, each kept by the id it is drawn under
-//! until a frame no longer draws it.
+//! What a selected response keeps between frames.
+//!
+//! A response is drawn on every frame for as long as it is selected. So a blob
+//! is decoded once, and a text block parsed and copied once. Each is kept by
+//! the id it is drawn under until a frame no longer draws it.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -14,12 +15,16 @@ use serde_json::Value;
 
 use super::blob::decode;
 
-/// Bytes read from each end of a blob's base64 text to tell it from another
-/// of the same length at the same address, without hashing all of it.
+/// Bytes read from each end of a blob's base64 text.
+///
+/// They tell it from another of the same length at the same address, without
+/// hashing all of it.
 const EDGE_BYTES: usize = 64;
 
-/// What a blob decoded to: the image, when its type is one GPUI draws, and
-/// the bytes a save writes; or why the base64 would not decode.
+/// What a blob decoded to, or why the base64 would not decode.
+///
+/// It is the image, when its type is one GPUI draws, and the bytes a save
+/// writes.
 pub(super) type Contents = Result<(Option<Arc<Image>>, Arc<[u8]>), InvalidBase64>;
 
 /// A blob whose text is not base64.
@@ -27,10 +32,12 @@ pub(super) type Contents = Result<(Option<Arc<Image>>, Arc<[u8]>), InvalidBase64
 #[error("invalid base64: {0}")]
 pub struct InvalidBase64(#[from] base64::DecodeError);
 
-/// Tells whether a text is still the one it was decoded from: the answer it
-/// arrived in, where the text lives, its length, its two ends, and the format
-/// it was drawn as. The answer settles it for a response run again, whose
-/// new text may land where the old one lived with the same length and ends.
+/// Tells whether a text is still the one it was decoded from.
+///
+/// It holds the answer the text arrived in, where the text lives, its length,
+/// its two ends, and the format it was drawn as. The answer settles it for a
+/// response run again. Its new text may land where the old one lived, with the
+/// same length and ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Fingerprint {
     answer: u64,
@@ -100,8 +107,9 @@ struct ValueStamp {
 pub struct Decoded {
     blobs: HashMap<String, Blob>,
     texts: HashMap<String, Text>,
-    /// Values drawn as trees, each cloned once into the `Rc` its tree and
-    /// copy button share, with what it was cloned from.
+    /// Values drawn as trees, each with what it was cloned from.
+    ///
+    /// Each is cloned once into the `Rc` its tree and copy button share.
     values: HashMap<String, (ValueStamp, Rc<Value>)>,
     drawn: HashSet<String>,
     /// The answer the texts drawn next belong to (`Response::answer`).
@@ -119,12 +127,12 @@ impl std::fmt::Debug for Decoded {
 }
 
 impl Decoded {
-    /// Start marking what a frame draws.
+    /// Starts marking what a frame draws.
     pub fn begin_frame(&mut self) {
         self.drawn.clear();
     }
 
-    /// Drop what the frame did not draw.
+    /// Drops what the frame did not draw.
     pub fn end_frame(&mut self) {
         let drawn = &self.drawn;
         self.blobs.retain(|id, _| drawn.contains(id));
@@ -132,8 +140,9 @@ impl Decoded {
         self.values.retain(|id, _| drawn.contains(id));
     }
 
-    /// Name the answer whose texts are drawn next: a text under an id is only
-    /// kept for the answer it was decoded from.
+    /// Takes the stamp of the answer whose texts are drawn next.
+    ///
+    /// A text under an id is only kept for the answer it was decoded from.
     pub fn answer(&mut self, answer: u64) {
         self.answer = answer;
     }
@@ -144,8 +153,9 @@ impl Decoded {
         }
     }
 
-    /// The contents of the blob drawn as `id` from `text`, decoded again only
-    /// when `id` last showed a different text.
+    /// Returns the contents of the blob drawn as `id` from `text`.
+    ///
+    /// It is decoded again only when `id` last showed a different text.
     pub fn blob(&mut self, id: &str, text: &str, format: Option<ImageFormat>) -> &Contents {
         self.mark(id);
         let fingerprint = Fingerprint::of(self.answer, text, format);
@@ -167,8 +177,9 @@ impl Decoded {
         &blob.contents
     }
 
-    /// The entry of the text drawn as `id`, emptied when `id` last showed a
-    /// different text.
+    /// Returns the entry of the text drawn as `id`.
+    ///
+    /// It is emptied when `id` last showed a different text.
     fn text(&mut self, id: &str, text: &str) -> &mut Text {
         self.mark(id);
         let fingerprint = Fingerprint::of(self.answer, text, None);
@@ -189,7 +200,7 @@ impl Decoded {
         }
     }
 
-    /// `text`, drawn as `id`, copied once into a string elements can share.
+    /// Returns `text`, drawn as `id`, copied once into a string elements can share.
     pub fn shared(&mut self, id: &str, text: &str) -> SharedString {
         self.text(id, text)
             .shared
@@ -197,8 +208,9 @@ impl Decoded {
             .clone()
     }
 
-    /// A number that changes when `id` shows another text than it did, so
-    /// an element keeping its own copy of the text (a text area) can tell
+    /// Returns a number that changes when `id` shows another text than it did.
+    ///
+    /// An element keeping its own copy of the text (a text area) can then tell
     /// without comparing them.
     pub fn stamp(&mut self, id: &str, text: &str) -> u64 {
         let fingerprint = self.text(id, text).fingerprint;
@@ -213,8 +225,10 @@ impl Decoded {
         hasher.finish()
     }
 
-    /// `value`, drawn as the tree `id`, cloned once into an `Rc` for as long
-    /// as `id` shows this value of this answer, so the tree plans it once.
+    /// Returns `value`, drawn as the tree `id`, cloned once into an `Rc`.
+    ///
+    /// The clone lasts as long as `id` shows this value of this answer, so the
+    /// tree plans it once.
     pub fn value(&mut self, id: &str, value: &Value) -> Rc<Value> {
         self.mark(id);
         let stamp = ValueStamp {
@@ -232,8 +246,10 @@ impl Decoded {
         }
     }
 
-    /// `value`, built for this frame and drawn as the tree `id`, kept from
-    /// the frame that first built it while it comes out the same.
+    /// Returns `value`, built for this frame and drawn as the tree `id`.
+    ///
+    /// The one from the frame that first built it is kept while it comes out
+    /// the same.
     pub fn owned(&mut self, id: &str, value: Value) -> Rc<Value> {
         self.mark(id);
         let stamp = ValueStamp {
@@ -251,7 +267,7 @@ impl Decoded {
         }
     }
 
-    /// `text`, drawn as `id`, parsed once as JSON; `None` when it is not.
+    /// Returns `text`, drawn as `id`, parsed once as JSON; `None` when it is not.
     pub fn json(&mut self, id: &str, text: &str) -> Option<Rc<Value>> {
         let entry = self.text(id, text);
         if matches!(entry.json, Parsed::Unread) {
@@ -265,8 +281,10 @@ impl Decoded {
     }
 
     /// Whether `text`, drawn as `id`, is the JSON of `structured`, compared
-    /// once. The text lives in the same result as `structured`, so while the
-    /// text is unchanged so is the answer.
+    /// once.
+    ///
+    /// The text lives in the same result as `structured`, so while the text is
+    /// unchanged so is the answer.
     pub fn mirrors(&mut self, id: &str, text: &str, structured: &Value) -> bool {
         if let Some(mirrors) = self.text(id, text).mirrors {
             return mirrors;

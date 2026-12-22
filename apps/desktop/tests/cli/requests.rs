@@ -77,9 +77,11 @@ fn read_and_prompt() {
     );
 }
 
-/// `--events` listens to the session, so a policy that asks would wait for
-/// an answer nobody can give; the CLI refuses at once instead. The request
-/// timeout is shorter than the policy's, so a wait would fail the call.
+/// Checks that the CLI refuses a server's requests at once.
+///
+/// With `--events` something listens to the session, so a policy that asks
+/// would wait for an answer nobody can give. The request timeout is shorter
+/// than the policy's, so a wait would fail the call.
 #[test]
 fn server_requests_are_refused_without_a_dialog() {
     let call = |tool: &str, args: &str| {

@@ -1,5 +1,7 @@
-//! The 36px title bar: the name centred, and the way into Settings at the
-//! right, where the platform's own controls are not.
+//! The 36px title bar.
+//!
+//! The name is centred, and the way into Settings is at the right, where the
+//! platform's own controls are not.
 
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, Sizable as _, TitleBar, h_flex};
@@ -11,10 +13,11 @@ use gpui_kit::{
 use super::Workspace;
 use crate::theme::tokens;
 
-/// The width the platform keeps at the left of the bar, for its traffic
-/// lights (gpui-component's own padding), which the right slot repeats so
-/// the name stays in the middle of the window. Elsewhere the bar has a
-/// 12px margin and the platform's controls sit past its right end.
+/// The width the platform keeps at the left of the bar, for its traffic lights.
+///
+/// It is gpui-component's own padding. The right slot repeats it, so the name
+/// stays in the middle of the window. Elsewhere the bar has a 12px margin and
+/// the platform's controls sit past its right end.
 const SLOT: f32 = if cfg!(target_os = "macos") { 80. } else { 28. };
 const LEFT_MARGIN: f32 = if cfg!(target_os = "macos") { 80. } else { 12. };
 

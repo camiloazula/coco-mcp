@@ -9,9 +9,10 @@ use gpui_kit::{
 use crate::theme::tokens;
 use crate::views::{Workspace, muted, text_tab};
 
-/// Subscribe or Unsubscribe for the concrete resource `uri`, with when it
-/// last changed and why a subscription was refused. Where subscriptions
-/// cannot run, the control stays, disabled, and says why.
+/// Returns Subscribe or Unsubscribe for the concrete resource `uri`.
+///
+/// It says when the resource last changed and why a subscription was refused.
+/// Where subscriptions cannot run, the control stays, disabled, and says why.
 pub(super) fn subscription(
     workspace: &Workspace,
     uri: &str,

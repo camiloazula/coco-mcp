@@ -1,5 +1,6 @@
-//! The articles: one per tool, resource, template and prompt, with its
-//! parameter table and an example request.
+//! The articles: one per tool, resource, template and prompt.
+//!
+//! Each has its parameter table and an example request.
 
 use std::fmt::Write as _;
 
@@ -226,16 +227,18 @@ pub(super) fn prompts(snapshot: &Snapshot, anchors: &Anchors) -> Vec<Entry> {
         .collect()
 }
 
-/// The text the filter matches: names, titles, descriptions and parameter
+/// Returns the text the filter matches: names, titles, descriptions and parameter
 /// paths.
 fn search(parts: &[&str]) -> String {
     parts.join(" ").to_lowercase()
 }
 
-/// A tool's annotation hints, one rule for all four: a badge for each hint
-/// the server declared, saying what it declared, and none for a hint left
-/// out, whatever the protocol's default for it. `destructiveHint` means
-/// nothing for a read-only tool, so it is not shown there.
+/// Returns a tool's annotation hints, one rule for all four.
+///
+/// Each hint the server declared gets a badge saying what it declared. A hint
+/// left out gets none, whatever the protocol's default for it.
+/// `destructiveHint` means nothing for a read-only tool, so it is not shown
+/// there.
 fn hints(annotations: &Value) -> String {
     let mut out = String::new();
     for (key, value, text) in crate::capabilities::hints(annotations) {
@@ -256,8 +259,10 @@ fn hints(annotations: &Value) -> String {
     }
 }
 
-/// The heading of an article: its display name, its identifier when that
-/// differs, its badges and its permalink.
+/// Returns the heading of an article.
+///
+/// It holds the display name, the identifier when that differs, the badges and
+/// the permalink.
 fn head(slug: &str, display: &str, ident: &str, badges: &str) -> String {
     let mut out = String::from("<div class=\"item-head\">");
     let _ = write!(out, "<h3>{}</h3>", escape(display));
@@ -332,8 +337,9 @@ fn param_table(rows: &[Param], empty: &str, anchors: &Anchors) -> String {
     out
 }
 
-/// The badges under a parameter's description: its choices, bounds and
-/// default, each a label and its value.
+/// Returns the badges under a parameter's description.
+///
+/// They are its choices, bounds and default, each a label and its value.
 fn facts(row: &Param) -> Vec<String> {
     let tag = |label: &str, values: &[String]| {
         let values: Vec<String> = values

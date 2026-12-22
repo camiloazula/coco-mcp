@@ -1,7 +1,9 @@
-//! Generated argument form for a tool: one entity per selected tool holding
-//! the `FormModel`, its `FormState` (structure), the input entities (leaf
-//! values) and the raw JSON editor. `collect` turns all of it into the JSON
-//! argument object; `validate` checks it against the schema.
+//! Generated argument form for a tool.
+//!
+//! One entity per selected tool holds the `FormModel`, its `FormState`
+//! (structure), the input entities (leaf values) and the raw JSON editor. All
+//! of it becomes the JSON argument object in `collect`, which `validate` checks
+//! against the schema.
 
 use std::collections::HashSet;
 
@@ -52,7 +54,7 @@ impl std::fmt::Debug for ToolForm {
 }
 
 impl ToolForm {
-    /// Build the form for `schema`.
+    /// Builds the form for `schema`.
     pub fn new(schema: &Value, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = FormModel::from_schema(schema);
         let state = FormState::initial(&model);
@@ -77,7 +79,7 @@ impl ToolForm {
         }
     }
 
-    /// Switch tabs, carrying the current values across.
+    /// Switches tabs, carrying the current values across.
     pub fn set_raw_mode(&mut self, raw: bool, window: &mut Window, cx: &mut Context<Self>) {
         if raw == self.raw_mode {
             return;
@@ -102,9 +104,10 @@ impl ToolForm {
         cx.notify();
     }
 
-    /// Replace the form's values with `value` (history replay). Values that
-    /// do not fit the model fall back to the Raw tab so nothing is lost: a
-    /// value of another type, and an argument the schema does not name.
+    /// Replaces the form's values with `value` (history replay).
+    ///
+    /// Values that do not fit the model fall back to the Raw tab so nothing is
+    /// lost: a value of another type, and an argument the schema does not name.
     pub fn load_value(&mut self, value: &Value, window: &mut Window, cx: &mut Context<Self>) {
         let text = serde_json::to_string_pretty(value).unwrap_or_default();
         self.raw
@@ -125,8 +128,10 @@ impl ToolForm {
         cx.notify();
     }
 
-    /// Current JSON from whichever tab is active, without validating and
-    /// without touching `errors`: copying a request must not turn the form
+    /// Returns the current JSON from whichever tab is active, without
+    /// validating.
+    ///
+    /// It does not touch `errors`. Copying a request must not turn the form
     /// red, and an incomplete request is still worth copying.
     pub fn current_json(&self, cx: &Context<Self>) -> Value {
         let value = if self.raw_mode {
@@ -137,7 +142,9 @@ impl ToolForm {
         value.unwrap_or_else(|| Value::Object(Map::new()))
     }
 
-    /// Current JSON from whichever tab is active, validated against the schema.
+    /// Returns the current JSON from whichever tab is active, validated against
+    /// the schema.
+    ///
     /// Errors are stored in `errors` and returned as `None`.
     pub fn validated_json(&mut self, cx: &mut Context<Self>) -> Option<Value> {
         let value = if self.raw_mode {
@@ -185,7 +192,7 @@ impl ToolForm {
         cx.notify();
     }
 
-    /// The raw editor (for the `Raw` tab), filling the height it is given.
+    /// Returns the raw editor (for the `Raw` tab), filling the height it is given.
     pub fn render_raw(&self, cx: &Context<Self>) -> AnyElement {
         let theme = *tokens(cx);
         div()
@@ -209,7 +216,7 @@ impl ToolForm {
             .into_any_element()
     }
 
-    /// The generated fields (for the `Form` tab).
+    /// Returns the generated fields (for the `Form` tab).
     pub fn render_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let model = self.model.clone();
         let state = self.state.clone();
@@ -253,7 +260,7 @@ impl ToolForm {
         }
     }
 
-    /// The set of leaf paths that have inputs (tests).
+    /// Returns the set of leaf paths that have inputs (tests).
     pub fn input_paths(&self) -> HashSet<String> {
         self.fields.texts.keys().cloned().collect()
     }

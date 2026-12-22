@@ -50,7 +50,7 @@ impl OpenSheets {
 }
 
 impl Workspace {
-    /// Open the Settings sheet over the window, or keep the one already open.
+    /// Opens the Settings sheet over the window, or keeps the one already open.
     pub fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_export_docs(window, cx);
         if self.sheets.settings.is_none() {
@@ -66,7 +66,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Close the Settings sheet, if it is open, and give the keyboard back.
+    /// Closes the Settings sheet, if it is open, and gives the keyboard back.
     pub fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.sheets.settings.take().is_some() {
             window.focus(&self.home_focus(cx), cx);
@@ -74,8 +74,10 @@ impl Workspace {
         }
     }
 
-    /// Open the Export Docs sheet for the selected server, or say why it
-    /// cannot: there is nothing to document before a first connect.
+    /// Opens the Export Docs sheet for the selected server, or says why it
+    /// cannot.
+    ///
+    /// There is nothing to document before a first connect.
     pub fn open_export_docs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.sheets.export_docs.is_none() {
             let Some(target) = export_docs::Target::of(self.state.read(cx)) else {
@@ -98,7 +100,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Close the Export Docs sheet, if it is open, and give the keyboard back.
+    /// Closes the Export Docs sheet, if it is open, and gives the keyboard back.
     pub fn close_export_docs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.sheets.export_docs.take().is_some() {
             window.focus(&self.home_focus(cx), cx);

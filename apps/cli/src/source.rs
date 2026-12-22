@@ -1,9 +1,9 @@
 //! Parsing of the `<source>` argument.
 //!
-//! * `stdio:<command> [args...]`, split the way a shell splits a command line
-//!   (`mcp_core::split_command_line`: quotes group, a backslash escapes,
-//!   nothing is expanded), so the label `coco` prints for a stdio server
-//!   reads back as the same server
+//! * `stdio:<command> [args...]`, split the way a shell splits a command line,
+//!   so the label `coco` prints for a stdio server reads back as the same
+//!   server. Quotes group, a backslash escapes, and nothing is expanded
+//!   (`mcp_core::split_command_line`).
 //! * the bare word `stdio` with the command after `--`, whose words are taken
 //!   as they are: `coco snapshot stdio -- some-server --verbose`
 //! * `http://…` / `https://…`
@@ -69,8 +69,10 @@ pub(crate) enum SourceError {
     Unknown(String),
 }
 
-/// Parse `source`, appending `trailing` (the words after `--`) to a stdio
-/// command and `headers` (`Name: value` or `Name=value`) to an HTTP spec.
+/// Parses `source`, with what else the command line said about it.
+///
+/// `trailing` (the words after `--`) is appended to a stdio command. `headers`
+/// (`Name: value` or `Name=value`) go to an HTTP spec.
 pub(crate) fn parse(
     source: &str,
     trailing: &[String],
@@ -144,7 +146,7 @@ fn stdio(mut words: Vec<String>, trailing: &[String]) -> Result<Source, SourceEr
     }))
 }
 
-/// Load a snapshot file.
+/// Loads a snapshot file.
 pub(crate) fn load_snapshot(path: &std::path::Path) -> Result<Snapshot, Failure> {
     let text = std::fs::read_to_string(path).map_err(|source| Failure::File {
         path: path.to_owned(),

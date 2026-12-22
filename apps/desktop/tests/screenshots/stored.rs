@@ -1,6 +1,7 @@
-//! Headless flows for what the app keeps about a server: clearing its call
-//! history, forgetting its credentials, and reading its stored snapshots
-//! back, compared with each other or with a snapshot file.
+//! Headless flows for what the app keeps about a server.
+//!
+//! They clear its call history, forget its credentials, and read its stored
+//! snapshots back. Those are compared with each other or with a snapshot file.
 
 use std::collections::BTreeMap;
 
@@ -13,8 +14,10 @@ use serde_json::json;
 use crate::harness::snap;
 use crate::protocol::{live, open};
 
-/// The bin on a call deletes that call alone, at once; the bin above the
-/// list asks first, then empties the list and the database.
+/// Drives the two bins of History.
+///
+/// The one on a call deletes that call alone, at once. The one above the list
+/// asks first, then empties the list and the database.
 pub(crate) fn clear_history_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "deleted alone"}));
@@ -59,8 +62,9 @@ pub(crate) fn clear_history_flow() {
     );
 }
 
-/// Forget Credentials asks first, removes the stored token and keeps the
-/// server.
+/// Checks that Forget Credentials asks first and keeps the server.
+///
+/// It removes the stored token.
 pub(crate) fn forget_credentials_flow() {
     use mcp_auth::SecretStore as _;
     let secrets = std::sync::Arc::new(mcp_auth::MemoryStore::new());
@@ -94,8 +98,10 @@ pub(crate) fn forget_credentials_flow() {
     });
 }
 
-/// The Server view lists the stored snapshots, compares the two newest, and
-/// compares whichever two are picked.
+/// Drives the stored snapshots of the Server view.
+///
+/// It lists them, compares the two newest, and compares whichever two are
+/// picked.
 pub(crate) fn snapshot_history_flow() {
     let mut live = live(&["--schema", "v1"], None);
     let (id, mut newer) = live.cx.update(|cx| {
@@ -140,8 +146,9 @@ pub(crate) fn snapshot_history_flow() {
     );
 }
 
-/// A snapshot file used as the baseline shows its diff in the banner, named
-/// after the file.
+/// Checks that a snapshot file used as the baseline shows its diff.
+///
+/// The diff is in the banner, named after the file.
 pub(crate) fn compare_file_flow() {
     let mut live = live(&["--schema", "v1"], None);
     let mut baseline = live

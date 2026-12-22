@@ -1,6 +1,8 @@
-//! The one binary. `coco-mcp`, alone or with `--desktop`, opens the window;
-//! `coco-mcp --cli …` runs the command line, with everything after the flag
-//! passed on as it is. Everything else lives in the two libraries.
+//! The one binary: the window, or the command line.
+//!
+//! `coco-mcp`, alone or with `--desktop`, opens the window. With `--cli …` it
+//! runs the command line, and everything after the flag is passed on as it is.
+//! Everything else lives in the two libraries.
 
 #![forbid(unsafe_code)]
 #![expect(

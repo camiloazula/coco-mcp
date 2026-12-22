@@ -1,6 +1,12 @@
-//! Streamable-HTTP mode with optional bearer auth or a mock OAuth 2.1
-//! authorization server (RFC 9728 resource metadata, RFC 8414 server
-//! metadata, RFC 7591 dynamic registration, PKCE S256, refresh tokens).
+//! Streamable-HTTP mode, open, behind a bearer token or behind mock OAuth 2.1.
+//!
+//! The mock authorization server has:
+//!
+//! - resource metadata (RFC 9728) and server metadata (RFC 8414);
+//! - dynamic registration (RFC 7591);
+//! - PKCE S256;
+//! - refresh tokens.
+//!
 //! Everything auto-approves so tests can drive the flow without a browser.
 
 use std::collections::{HashMap, HashSet};
@@ -67,14 +73,15 @@ pub struct HttpServer {
 }
 
 impl HttpServer {
-    /// Stop serving.
+    /// Stops serving.
     pub fn shutdown(&self) {
         self.shutdown.cancel();
     }
 
-    /// Refuse every token from now on, bearer or issued, as a server does
-    /// once a token has expired: a client connected before sees `401` on
-    /// its next request.
+    /// Refuses every token from now on, bearer or issued.
+    ///
+    /// A server does so once a token has expired: a client connected before
+    /// sees `401` on its next request.
     pub fn revoke_tokens(&self) {
         if let Ok(mut state) = self.state.lock() {
             state.revoked = true;
@@ -320,12 +327,12 @@ async fn token(
     }
 }
 
-/// Serve `schema` over streamable HTTP on a random loopback port.
+/// Serves `schema` over streamable HTTP on a random loopback port.
 pub async fn serve_http(schema: Schema, auth: HttpAuth) -> anyhow::Result<HttpServer> {
     serve_http_at(schema, auth, "127.0.0.1:0").await
 }
 
-/// Serve `schema` over streamable HTTP on `addr`.
+/// Serves `schema` over streamable HTTP on `addr`.
 pub async fn serve_http_at(
     schema: Schema,
     auth: HttpAuth,
@@ -334,7 +341,7 @@ pub async fn serve_http_at(
     serve_http_with(schema, Faults::default(), auth, addr).await
 }
 
-/// Serve `schema`, misbehaving as `faults` says, over streamable HTTP on
+/// Serves `schema`, misbehaving as `faults` says, over streamable HTTP on
 /// `addr`.
 pub async fn serve_http_with(
     schema: Schema,
@@ -352,9 +359,9 @@ pub async fn serve_http_with(
         stats: Arc::new(OAuthStats::default()),
         state: Arc::new(Mutex::new(AuthState::default())),
     };
-    // One server behind every session: a 2026-07-28 request is served without
-    // a session and must see what the requests before it did, and a change
-    // one client makes reaches the subscription streams of the others.
+    // One server behind every session. A 2026-07-28 request is served without a
+    // session and must see what the requests before it did. A change one client
+    // makes reaches the subscription streams of the others.
     let server = MockServer::with_faults(schema, faults);
     let service: StreamableHttpService<MockServer, LocalSessionManager> =
         StreamableHttpService::new(

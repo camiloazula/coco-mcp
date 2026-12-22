@@ -1,5 +1,7 @@
-//! Detail pane for a history row: what was sent, the stored result, and
-//! `Replay` / `Open in form`.
+//! Detail pane for a history row.
+//!
+//! It shows what was sent and the stored result, with `Replay` / `Open in
+//! form`.
 
 use std::rc::Rc;
 
@@ -23,7 +25,7 @@ use crate::views::{
     Workspace, accent_button, detail_header, disabled_control, kbd, mono, muted, tree_section,
 };
 
-/// JSON-RPC method of a call kind.
+/// Returns the JSON-RPC method of a call kind.
 pub fn method(kind: CallKind) -> &'static str {
     match kind {
         CallKind::Tool => "tools/call",

@@ -16,7 +16,7 @@ enum Unreadable {
     NotASnapshot(#[from] serde_json::Error),
 }
 
-/// Ask for a client configuration file and add the servers it names.
+/// Asks for a client configuration file and adds the servers it names.
 pub fn import_config_file(cx: &mut Context<Workspace>) {
     let paths = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
         files: true,
@@ -47,8 +47,10 @@ pub fn import_config_file(cx: &mut Context<Workspace>) {
     .detach();
 }
 
-/// Pick a snapshot file, one exported or committed as a baseline, and
-/// show how the selected server differs from it in the change banner.
+/// Picks a snapshot file and compares the selected server with it.
+///
+/// The file is one exported or committed as a baseline. The change banner shows
+/// how the server differs from it.
 pub fn compare_snapshot_file(cx: &mut Context<Workspace>) {
     let paths = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
         files: true,

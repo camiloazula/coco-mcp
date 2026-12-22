@@ -19,8 +19,10 @@ pub struct ChangeBanner {
 }
 
 impl AppState {
-    /// Show how the selected server's snapshot differs from `baseline`, read
-    /// from the file `name`, in the change banner.
+    /// Shows in the change banner how the selected server differs from a
+    /// snapshot.
+    ///
+    /// `baseline` is that snapshot, read from the file `name`.
     pub fn compare_with_snapshot(
         &mut self,
         baseline: &Snapshot,
@@ -46,7 +48,7 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Close the change banner of the selected server.
+    /// Closes the change banner of the selected server.
     pub fn dismiss_diff(&mut self, cx: &mut Context<Self>) {
         if let Some(index) = self.selected_server {
             self.servers[index].banner.is_dismissed = true;
@@ -54,7 +56,7 @@ impl AppState {
         }
     }
 
-    /// Show or hide the change list of the selected server.
+    /// Shows or hides the change list of the selected server.
     pub fn toggle_diff_details(&mut self, cx: &mut Context<Self>) {
         if let Some(index) = self.selected_server {
             self.servers[index].banner.is_expanded = !self.servers[index].banner.is_expanded;
@@ -62,7 +64,7 @@ impl AppState {
         }
     }
 
-    /// The diff to show in the banner, if any.
+    /// Returns the diff to show in the banner, if any.
     pub fn visible_diff(&self) -> Option<&mcp_diff::SnapshotDiff> {
         let server = self.server()?;
         if server.banner.is_dismissed {

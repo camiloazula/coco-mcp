@@ -46,9 +46,10 @@ pub(crate) fn tool_call(server_id: &str, id: &str, name: &str, result: Value) ->
     }
 }
 
-/// A large result is drawn as soon as it is selected: every container of
-/// its tree open, only the lines in view built, and the tree scrolls,
-/// folds and copies.
+/// Checks that a large result is drawn as soon as it is selected.
+///
+/// Every container of its tree is open, and only the lines in view are built.
+/// The tree scrolls, folds and copies.
 pub(crate) fn large_result_flow() {
     let mut state = demo_state(true);
     let server_id = state.servers[0].record.id.clone();
@@ -182,8 +183,10 @@ fn folds_are_remembered(live: &mut Live, large_row: usize) {
         .unwrap();
 }
 
-/// A tool with a large answer, called live: the response is drawn as it
-/// arrives, open from its first row, and copies whole.
+/// Drives a tool with a large answer, called live.
+///
+/// The response is drawn as it arrives, open from its first row, and copies
+/// whole.
 pub(crate) fn live_large_result_flow() {
     use coco_mcp::calls::ResponseStatus;
     use std::time::Duration;

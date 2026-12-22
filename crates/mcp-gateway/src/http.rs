@@ -1,11 +1,12 @@
-//! A streamable HTTP server: messages posted to its endpoint, and what it
-//! says read from the responses and from the stream it opens for itself.
+//! A streamable HTTP server, as the gateway speaks to it.
 //!
-//! This is a client that interprets nothing: a response is JSON or a
-//! `text/event-stream` and its messages go on to the agent as they are, and
-//! an error status is handed back to the agent as the error it is. The
-//! agent does the negotiating, so none of an MCP client's own rules are
-//! needed here.
+//! Messages are posted to its endpoint. What it says is read from the responses
+//! and from the stream it opens for itself.
+//!
+//! This is a client that interprets nothing. A response is JSON or a
+//! `text/event-stream`, and its messages go on to the agent as they are. An
+//! error status is handed back to the agent as the error it is. The agent does
+//! the negotiating, so none of an MCP client's own rules are needed here.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,11 +30,13 @@ const MAX_ERROR_BODY: usize = 1024 * 1024;
 const CLOSE_AFTER: Duration = Duration::from_secs(5);
 
 /// What the server is called with: the `Authorization` header value, if it
-/// takes one. Asked before each request, so a token that expires is
-/// refreshed by whoever hands it out.
+/// takes one.
+///
+/// Asked before each request, so a token that expires is refreshed by whoever
+/// hands it out.
 #[async_trait]
 pub trait Authorizer: Send + Sync + 'static {
-    /// The header value, or `None` for none.
+    /// Returns the header value, or `None` for none.
     async fn authorization(&self) -> Result<Option<String>, UpstreamError>;
 }
 
@@ -141,15 +144,18 @@ impl Upstream for Http {
     }
 }
 
-/// A failed request, without the URL reqwest names it by: the URL may carry
-/// the server's credential, and this goes back to the agent.
+/// Returns a failed request, without the URL reqwest names it by.
+///
+/// The URL may carry the server's credential, and this goes back to the agent.
 fn unreached(error: reqwest::Error) -> UpstreamError {
     UpstreamError::Failed(error.without_url().to_string())
 }
 
 impl HttpSession {
-    /// A request carrying what every one does: the server's own headers,
-    /// the agent's `Mcp-*` ones, the session and the credentials.
+    /// Returns a request carrying what every one does.
+    ///
+    /// The server's own headers, the agent's `Mcp-*` ones, the session and the
+    /// credentials.
     async fn decorate(
         &self,
         mut request: reqwest::RequestBuilder,
@@ -233,7 +239,7 @@ impl HttpSession {
         Ok(())
     }
 
-    /// A JSON body: one message, or a batch.
+    /// Delivers a JSON body: one message, or a batch.
     async fn deliver_json(&self, body: &[u8], awaiting: Option<&Value>) {
         match serde_json::from_slice::<Value>(body) {
             Ok(Value::Array(messages)) => {
@@ -254,7 +260,7 @@ impl HttpSession {
         }
     }
 
-    /// Answer request `id` with an error, for a server that will not.
+    /// Answers request `id` with an error, for a server that will not.
     async fn unanswered(&self, id: &Value, why: &str) {
         let error = serde_json::json!({
             "jsonrpc": "2.0",
@@ -264,9 +270,9 @@ impl HttpSession {
         let _ = self.tx.send(error).await;
     }
 
-    /// Read an event stream to its end, delivering each message as it comes.
+    /// Reads an event stream to its end, delivering each message as it comes.
     ///
-    /// `awaiting` is the request the stream answers, if it does: when the
+    /// `awaiting` is the request the stream answers, if it does. When the
     /// stream ends or breaks before its response, the agent is given an error
     /// for it rather than left waiting.
     fn stream(self: Arc<Self>, response: reqwest::Response, awaiting: Option<Value>) {
@@ -312,9 +318,10 @@ impl HttpSession {
         });
     }
 
-    /// Open the stream a server uses to say what no request asked for, once
-    /// the first request is on its way. A server without one answers `405`,
-    /// and the gateway goes without.
+    /// Opens the stream a server uses to say what no request asked for.
+    ///
+    /// It is opened once the first request is on its way. A server without one
+    /// answers `405`, and the gateway goes without.
     fn listen(self: &Arc<Self>) {
         if self.listening.swap(true, Ordering::SeqCst) {
             return;
@@ -347,7 +354,7 @@ impl HttpSession {
     }
 }
 
-/// An error response, with the parts worth handing back.
+/// Returns an error response, with the parts worth handing back.
 async fn error_of(response: reqwest::Response) -> UpstreamError {
     let status = response.status().as_u16();
     let headers = response
@@ -393,8 +400,9 @@ struct Events {
 }
 
 impl Events {
-    /// Take in `chunk`; the data of every event it completed. `Err` when an
-    /// event grows past [`MAX_MESSAGE`].
+    /// Takes in `chunk` and returns the data of every event it completed.
+    ///
+    /// `Err` when an event grows past [`MAX_MESSAGE`].
     fn feed(&mut self, chunk: &[u8]) -> Result<Vec<String>, ()> {
         self.buffer.extend_from_slice(chunk);
         let mut found = Vec::new();
@@ -419,7 +427,7 @@ impl Events {
     }
 }
 
-/// Where the first event in `buffer` ends, and how long its separator is.
+/// Returns where the first event in `buffer` ends, and how long its separator is.
 fn event_end(buffer: &[u8]) -> Option<(usize, usize)> {
     let find = |pattern: &[u8]| {
         buffer

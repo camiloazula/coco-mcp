@@ -1,10 +1,11 @@
 //! The native menu bar and the global action handlers behind it.
 //!
-//! Menu items dispatch GPUI actions to the active window first and then to
-//! the global listeners registered here, so `About`, `Quit` and the update
-//! check work whichever window is in front. The Edit menu maps the standard
-//! OS actions onto gpui-kit's input actions, which gives the text fields
-//! their menu-driven Cut / Copy / Paste on macOS.
+//! Menu items dispatch GPUI actions to the active window first and then to the
+//! global listeners registered here. So `About`, `Quit` and the update check
+//! work whichever window is in front.
+//!
+//! The Edit menu maps the standard OS actions onto gpui-kit's input actions,
+//! which gives the text fields their menu-driven Cut / Copy / Paste on macOS.
 
 use std::collections::HashSet;
 
@@ -31,7 +32,7 @@ pub struct AboutWindow(Option<WindowHandle<Root>>);
 
 impl Global for AboutWindow {}
 
-/// Open the About window, or bring the existing one to the front.
+/// Opens the About window, or brings the existing one to the front.
 pub fn open_about(cx: &mut App) {
     let existing = cx.try_global::<AboutWindow>().and_then(|about| about.0);
     if let Some(handle) = about::open(existing.as_ref(), cx) {
@@ -39,8 +40,10 @@ pub fn open_about(cx: &mut App) {
     }
 }
 
-/// The main window and its workspace. Not found while that window is the
-/// one being updated: GPUI takes it out meanwhile.
+/// Returns the main window and its workspace.
+///
+/// Not found while that window is the one being updated: GPUI takes it out
+/// meanwhile.
 fn main_window(cx: &App) -> Option<(WindowHandle<Root>, Entity<Workspace>)> {
     cx.windows()
         .into_iter()
@@ -51,7 +54,7 @@ fn main_window(cx: &App) -> Option<(WindowHandle<Root>, Entity<Workspace>)> {
         })
 }
 
-/// Change the main window's model, which every window reads.
+/// Changes the main window's model, which every window reads.
 fn with_model(cx: &mut App, change: impl FnOnce(&mut AppState, &mut Context<AppState>)) {
     if let Some((_, workspace)) = main_window(cx) {
         let state = workspace.read(cx).state.clone();
@@ -59,8 +62,10 @@ fn with_model(cx: &mut App, change: impl FnOnce(&mut AppState, &mut Context<AppS
     }
 }
 
-/// Settings asked for from a window that does not answer it, such as About:
-/// the sheet opens over the main window, which comes to the front.
+/// Opens Settings, asked for from a window that does not answer it.
+///
+/// About is one. The sheet opens over the main window, which comes to the
+/// front.
 pub fn open_settings(cx: &mut App) {
     if let Some((handle, workspace)) = main_window(cx) {
         let _ = handle.update(cx, |_, window, cx| {
@@ -144,14 +149,16 @@ impl Available {
     }
 }
 
-/// What the menu bar was last installed for, so it is rebuilt only when that
-/// changes rather than on every change to the model.
+/// What the menu bar was last installed for.
+///
+/// It is rebuilt only when that changes, rather than on every change to the
+/// model.
 #[derive(Debug, Default)]
 struct Installed(Option<Available>);
 
 impl Global for Installed {}
 
-/// Register the global handlers and install the menu bar.
+/// Registers the global handlers and installs the menu bar.
 pub fn install(cx: &mut App) {
     cx.set_global(AboutWindow::default());
     cx.on_action(|_: &About, cx| open_about(cx));
@@ -181,7 +188,7 @@ pub fn install(cx: &mut App) {
     refresh(Available::default(), cx);
 }
 
-/// Install the menu bar with the items `available` allows, unless it already
+/// Installs the menu bar with the items `available` allows, unless it already
 /// is.
 pub fn refresh(available: Available, cx: &mut App) {
     if cx

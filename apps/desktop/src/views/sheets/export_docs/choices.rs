@@ -16,12 +16,12 @@ pub(super) struct Remembered {
     pub(super) options: Options,
 }
 
-/// The settings key a server's choices are kept under.
+/// Returns the settings key a server's choices are kept under.
 pub(super) fn setting_key(server_id: &str) -> String {
     format!("docs-export.{server_id}")
 }
 
-/// Where a server's docs go before a folder was chosen:
+/// Returns where a server's docs go before a folder was chosen:
 /// `~/Documents/<server>-docs`.
 fn default_folder(server: &str) -> PathBuf {
     let base = directories::UserDirs::new()
@@ -40,8 +40,9 @@ fn default_folder(server: &str) -> PathBuf {
 pub(super) struct Choices {
     pub(super) options: Options,
     pub(super) folder: PathBuf,
-    /// The options or the folder were changed here, so the choices read
-    /// back from last time must not replace them.
+    /// Whether the options or the folder were changed here.
+    ///
+    /// The choices read back from last time must then not replace them.
     touched_options: bool,
     touched_folder: bool,
     /// Last time's choices were read back (or there is no store to read).
@@ -62,7 +63,7 @@ impl Choices {
 }
 
 impl ExportDocs {
-    /// Change the choices and keep them.
+    /// Changes the choices and keeps them.
     pub(super) fn change(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut Options)) {
         edit(&mut self.choices.options);
         self.choices.touched_options = true;
@@ -70,9 +71,10 @@ impl ExportDocs {
         self.remember(cx);
     }
 
-    /// Read back what was chosen for this server last time, off the UI
-    /// thread. Until it is read, nothing is kept, so an early change cannot
-    /// overwrite last time's folder before it is known.
+    /// Reads back what was chosen for this server last time, off the UI thread.
+    ///
+    /// Until it is read, nothing is kept, so an early change cannot overwrite
+    /// last time's folder before it is known.
     pub(super) fn recall(&mut self, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone() else {
             self.choices.recalled = true;
@@ -106,8 +108,9 @@ impl ExportDocs {
         .detach();
     }
 
-    /// Keep the choices for next time. A failure costs only the convenience,
-    /// so it is logged, not shown.
+    /// Keeps the choices for next time.
+    ///
+    /// A failure costs only the convenience, so it is logged, not shown.
     pub(super) fn remember(&self, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone().filter(|_| self.choices.recalled) else {
             return;
@@ -125,7 +128,7 @@ impl ExportDocs {
         .detach();
     }
 
-    /// Pick the folder with the system's folder picker.
+    /// Picks the folder with the system's folder picker.
     pub(super) fn choose_folder(&mut self, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
             files: false,

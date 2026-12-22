@@ -1,5 +1,6 @@
-//! The response section under a detail: header (method · status · elapsed)
-//! and the body `content.rs` draws.
+//! The response section under a detail.
+//!
+//! It has a header (method · status · elapsed) and the body `content.rs` draws.
 
 mod response_header;
 mod response_labels;
@@ -41,7 +42,7 @@ pub(super) struct Shown<'a> {
 }
 
 impl<'a> Shown<'a> {
-    /// A response of this session.
+    /// Returns a response of this session.
     pub(super) fn live(response: &'a Response) -> Self {
         Self {
             method: response.method,
@@ -55,8 +56,9 @@ impl<'a> Shown<'a> {
         }
     }
 
-    /// The running clock and latest progress of `waiting`, the request this
-    /// response waits for, if any.
+    /// Shows the running clock and latest progress of `waiting`.
+    ///
+    /// `waiting` is the request this response waits for, if any.
     pub(super) fn waiting(mut self, waiting: Option<&Waiting>) -> Self {
         if let Some(waiting) = waiting {
             self.started = Some(waiting.started);
@@ -65,8 +67,9 @@ impl<'a> Shown<'a> {
         self
     }
 
-    /// A recorded call. A record never changes, and its id is in every key
-    /// it is drawn under.
+    /// Returns a recorded call.
+    ///
+    /// A record never changes, and its id is in every key it is drawn under.
     pub(super) fn stored(record: &'a CallRecord) -> Self {
         let raw = match &record.result {
             Some(result) => Cow::Borrowed(result),

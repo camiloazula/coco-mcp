@@ -1,9 +1,10 @@
 //! The tokio ↔ GPUI bridge.
 //!
-//! `mcp-core` runs on a multi-threaded tokio runtime living on its own
-//! thread. Every `Session` call is a tokio future, so the UI never awaits one
-//! directly: it hands the future to [`Bridge::run`], which spawns it on the
-//! runtime and returns a GPUI-awaitable future backed by a oneshot channel.
+//! `mcp-core` runs on a multi-threaded tokio runtime living on its own thread.
+//! Every `Session` call is a tokio future, so the UI never awaits one directly.
+//! It hands the future to [`Bridge::run`], which spawns it on the runtime and
+//! returns a GPUI-awaitable future backed by a oneshot channel.
+//!
 //! Events flow the other way, turned on the runtime into what the UI applies,
 //! through an unbounded `futures` channel polled on the foreground executor.
 //! Nothing here touches an `Entity`.
@@ -14,7 +15,9 @@ use std::sync::Arc;
 use futures::channel::{mpsc, oneshot};
 use mcp_core::{Event, EventSink};
 
-/// Handle to the background runtime. Cheap to clone.
+/// Handle to the background runtime.
+///
+/// Cheap to clone.
 #[derive(Clone)]
 pub struct Bridge {
     runtime: Arc<tokio::runtime::Runtime>,
@@ -27,7 +30,7 @@ impl std::fmt::Debug for Bridge {
 }
 
 impl Bridge {
-    /// Start the runtime.
+    /// Starts the runtime.
     pub fn new() -> anyhow::Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -38,8 +41,10 @@ impl Bridge {
         })
     }
 
-    /// Run `future` on the tokio runtime; the returned future resolves on
-    /// whichever executor awaits it. Resolves to `None` if the task panicked.
+    /// Runs `future` on the tokio runtime; the returned future resolves on
+    /// whichever executor awaits it.
+    ///
+    /// Resolves to `None` if the task panicked.
     pub fn run<F>(&self, future: F) -> impl Future<Output = Option<F::Output>> + Send + 'static
     where
         F: Future + Send + 'static,
@@ -52,7 +57,7 @@ impl Bridge {
         async move { rx.await.ok() }
     }
 
-    /// Run blocking work (SQLite) on the runtime's blocking pool.
+    /// Runs blocking work (SQLite) on the runtime's blocking pool.
     pub fn run_blocking<F, R>(&self, work: F) -> impl Future<Output = Option<R>> + Send + 'static
     where
         F: FnOnce() -> R + Send + 'static,
@@ -65,10 +70,11 @@ impl Bridge {
         async move { rx.await.ok() }
     }
 
-    /// Forward every event from `sink`, as `map` turns it, into a channel the
-    /// UI can poll. `map` runs on the runtime, so reading a large message
-    /// never holds up a frame. Stops when the sink is dropped or the receiver
-    /// goes away.
+    /// Forwards every event from `sink` into a channel the UI can poll.
+    ///
+    /// Each one is turned by `map` first, which runs on the runtime, so reading
+    /// a large message never holds up a frame. Stops when the sink is dropped
+    /// or the receiver goes away.
     pub fn forward_events<T: Send + 'static>(
         &self,
         sink: &EventSink,
@@ -93,8 +99,10 @@ impl Bridge {
     }
 }
 
-/// `first` and every message already queued behind it, in order, without
-/// waiting for more. A receiver that wakes on a burst files all of it at once.
+/// Returns `first` and every message already queued behind it, in order,
+/// without waiting for more.
+///
+/// A receiver that wakes on a burst files all of it at once.
 pub fn drain_ready<T>(first: T, rx: &mut mpsc::UnboundedReceiver<T>) -> Vec<T> {
     let mut batch = vec![first];
     // Stops on an empty queue and on a closed one alike.

@@ -1,5 +1,7 @@
-//! The Roots section of the Server view: the roots offered when the server
-//! asks, editable, and the parsing of the text they are typed in.
+//! The Roots section of the Server view.
+//!
+//! It holds the roots offered when the server asks, editable, and the parsing
+//! of the text they are typed in.
 
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -12,9 +14,10 @@ use mcp_core::Root;
 use crate::features::{DEPRECATED, Feature, Features};
 use crate::views::{Workspace, accent_button, labelled, muted};
 
-/// The roots offered when the server asks, editable. Saving tells a
-/// connected legacy server they changed; a 2026-07-28 server has no such
-/// notice and gets them when it asks during a request.
+/// Returns the roots offered when the server asks, editable.
+///
+/// Saving tells a connected legacy server they changed; a 2026-07-28 server has
+/// no such notice and gets them when it asks during a request.
 pub(super) fn roots_section(
     workspace: &mut Workspace,
     server_id: &str,
@@ -68,8 +71,10 @@ pub(super) fn roots_section(
         .into_any_element()
 }
 
-/// The roots field for `server_id`, filled from its roots. Built again when
-/// the server changes, or when its stored roots arrive after it was built.
+/// Returns the roots field for `server_id`, filled from its roots.
+///
+/// Built again when the server changes, or when its stored roots arrive after
+/// it was built.
 fn roots_editor(
     workspace: &mut Workspace,
     server_id: &str,

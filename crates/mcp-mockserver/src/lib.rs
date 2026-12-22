@@ -1,15 +1,22 @@
-//! Hermetic MCP server for the integration tests and the headless flows,
-//! over stdio or streamable HTTP. Nothing shipped links it.
+//! Hermetic MCP server for the integration tests and the headless flows.
 //!
-//! Exposes tools, resources (text, JSON, Markdown, PNG, a subscribable
-//! counter, a URI template, resources added while it runs), prompts,
-//! completions, logging at a level the client sets, progress, and
-//! server-initiated requests (elicitation, sampling, roots). It speaks both
-//! protocol eras: a 2026-07-28 client is asked for elicitation, sampling and
-//! roots inside a round trip, hears changes on its `subscriptions/listen`
-//! stream, and sets the log level in each request. Two [`Schema`]s are served: `v1` and the
-//! later `v2`, two releases of the same fictional server, so `mcp-diff` can
-//! be tested against real server output:
+//! It runs over stdio or streamable HTTP. Nothing shipped links it.
+//!
+//! It exposes:
+//!
+//! - tools, prompts, completions and progress;
+//! - resources: text, JSON, Markdown, PNG, a subscribable counter, a URI
+//!   template, and resources added while it runs;
+//! - logging at a level the client sets;
+//! - server-initiated requests: elicitation, sampling, roots.
+//!
+//! It speaks both protocol eras. A 2026-07-28 client is asked for elicitation,
+//! sampling and roots inside a round trip. It hears changes on its
+//! `subscriptions/listen` stream, and sets the log level in each request.
+//!
+//! Two [`Schema`]s are served, `v1` and the later `v2`. They are two releases
+//! of the same fictional server, so `mcp-diff` can be tested against real
+//! server output:
 //!
 //! | change in `v2` relative to `v1`          | expected classification |
 //! |------------------------------------------|-------------------------|
@@ -19,7 +26,7 @@
 //! | `sleep` description changes              | cosmetic                |
 //!
 //! [`Faults`] make the server misbehave the way half-implemented or stuck
-//! servers do, so a client can prove it keeps a session whose tools still
+//! servers do. A client can then prove it keeps a session whose tools still
 //! work, and notices one that stopped answering.
 //!
 //! UI-free.

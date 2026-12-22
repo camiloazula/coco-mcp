@@ -35,7 +35,7 @@ pub(super) async fn diff(
     Ok(EXIT_OK)
 }
 
-/// Human-readable diff listing.
+/// Returns the diff as a human-readable listing.
 fn diff_text(diff: &mcp_diff::SnapshotDiff) -> String {
     let severity_style = |severity: mcp_diff::Severity| match severity {
         mcp_diff::Severity::Breaking => style::ERROR,

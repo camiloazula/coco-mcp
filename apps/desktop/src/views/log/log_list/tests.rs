@@ -3,7 +3,7 @@
 use super::*;
 use gpui_kit::ListOffset;
 
-/// A log of `len` rows with ids from `first`, of which `visible` pass.
+/// Returns a log of `len` rows with ids from `first`, of which `visible` pass.
 fn log(server: &str, first: u64, len: usize, visible: &[usize]) -> LogRows {
     LogRows {
         server: Some(server.to_owned()),

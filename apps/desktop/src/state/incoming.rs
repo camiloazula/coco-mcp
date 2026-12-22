@@ -6,8 +6,9 @@ use serde_json::Value;
 use super::log_row::{Dir, LogRow};
 use crate::calls::Progress;
 
-/// Everything a server-initiated request carries, as one JSON value. Shown
-/// both in the log drawer and, foldable, under the request dialog.
+/// Returns everything a server-initiated request carries, as one JSON value.
+///
+/// Shown both in the log drawer and, foldable, under the request dialog.
 pub fn server_request_payload(kind: &mcp_core::ServerRequestKind) -> Value {
     match kind {
         mcp_core::ServerRequestKind::Sampling(params) => params.clone(),
@@ -30,8 +31,9 @@ pub fn server_request_payload(kind: &mcp_core::ServerRequestKind) -> Value {
     }
 }
 
-/// What one session event brings to the model, worked out on the runtime so
-/// the GPUI thread only files it.
+/// What one session event brings to the model.
+///
+/// It is worked out on the runtime, so the GPUI thread only files it.
 #[derive(Debug, Default)]
 pub struct Incoming {
     /// The row the log drawer shows for it.
@@ -50,11 +52,14 @@ pub struct Incoming {
     pub withdrawn: Option<Value>,
 }
 
-/// Split `event` into its log row, the state change it reports and the
-/// request it carries. Consumes the event: a frame's payload is moved into
-/// its row, which keeps only the head of one over
-/// [`LOG_PAYLOAD_LIMIT`](crate::state::LOG_PAYLOAD_LIMIT), and a request's
-/// answer slot is moved into the queue rather than copied.
+/// Splits `event` into what the model files.
+///
+/// It gives the log row, the state change the event reports and the request it
+/// carries. The event is consumed, so nothing is copied:
+///
+/// - A frame's payload is moved into its row, which keeps only the head of one
+///   over [`LOG_PAYLOAD_LIMIT`](crate::state::LOG_PAYLOAD_LIMIT).
+/// - A request's answer slot is moved into the queue.
 pub fn incoming(event: Event) -> Incoming {
     let at = event.at;
     match event.kind {
@@ -102,14 +107,15 @@ pub fn incoming(event: Event) -> Incoming {
     }
 }
 
-/// Turn an event into a log row; `None` for events the drawer does not show.
+/// Turns an event into a log row; `None` for events the drawer does not show.
+///
 /// Copies the payload; [`incoming`], which the app uses, moves it.
 #[cfg(test)]
 pub(crate) fn log_row(event: &Event) -> Option<LogRow> {
     incoming(event.clone()).row
 }
 
-/// The row a connection state change leaves.
+/// Returns the row a connection state change leaves.
 fn state_row(at: time::OffsetDateTime, state: ConnectionState, detail: Option<&str>) -> LogRow {
     LogRow::new(
         at,
@@ -120,9 +126,10 @@ fn state_row(at: time::OffsetDateTime, state: ConnectionState, detail: Option<&s
     )
 }
 
-/// The row a server-initiated request leaves. The log carries what the server
-/// actually asked for, so the expanded row is a real payload rather than a
-/// placeholder sentence.
+/// Returns the row a server-initiated request leaves.
+///
+/// The log carries what the server actually asked for, so the expanded row is a
+/// real payload rather than a placeholder sentence.
 fn request_row(at: time::OffsetDateTime, request: &mcp_core::ServerRequest) -> LogRow {
     let mut row = LogRow::new(
         at,
@@ -135,8 +142,9 @@ fn request_row(at: time::OffsetDateTime, request: &mcp_core::ServerRequest) -> L
     row
 }
 
-/// The row of any other event, built from its owned payload; `None` for
-/// events the drawer does not show.
+/// Returns the row of any other event, built from its owned payload.
+///
+/// `None` for events the drawer does not show.
 fn frame_row(at: time::OffsetDateTime, kind: EventKind) -> Option<LogRow> {
     // A row that was a JSON-RPC frame remembers which one and its id, so the
     // log can hand back the whole message rather than the one field it shows.

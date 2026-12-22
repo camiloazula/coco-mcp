@@ -27,11 +27,15 @@ pub enum Screen {
 pub struct Imported {
     /// Servers added.
     pub added: usize,
-    /// Entries the file did not describe, names already in the sidebar, and
-    /// servers the database turned down (a secret in the spec).
+    /// Entries that were left out.
+    ///
+    /// The file did not describe them, their names are already in the sidebar,
+    /// or the database turned them down (a secret in the spec).
     pub skipped: usize,
-    /// Servers the database failed to write, or every server when there is
-    /// no database; [`AppState::persistence`] says why.
+    /// Servers the database failed to write.
+    ///
+    /// It is every server when there is no database; [`AppState::persistence`]
+    /// says why.
     pub not_saved: usize,
     /// Servers added without the bearer token they will need.
     pub need_token: usize,
@@ -40,7 +44,7 @@ pub struct Imported {
 }
 
 impl Imported {
-    /// One line for the status bar.
+    /// Returns one line for the status bar.
     pub fn summary(&self) -> String {
         let mut parts = vec![format!(
             "imported {} server{}",
@@ -109,11 +113,12 @@ pub struct ServerForm {
 }
 
 impl AppState {
-    /// The selected server when the detail pane is its settings form in
-    /// place of a row's detail: off, or its connect failed, outside History,
-    /// which stays readable without a session, and outside the add screen.
-    /// The one rule the pane, the list, the sidebar pencil and the status bar
-    /// all follow.
+    /// Returns the selected server when the detail pane is its settings form.
+    ///
+    /// The form stands in place of a row's detail when the server is off, or
+    /// its connect failed. It does not in History, which stays readable without
+    /// a session, nor on the add screen. The pane, the list, the sidebar pencil
+    /// and the status bar all follow this one rule.
     pub fn settings_pane(&self) -> Option<usize> {
         if self.form.screen == Screen::AddServer || self.listing.mode == Mode::History {
             return None;
@@ -126,14 +131,14 @@ impl AppState {
         .then_some(index)
     }
 
-    /// Show the add-server form.
+    /// Shows the add-server form.
     pub fn show_add_server(&mut self, cx: &mut Context<Self>) {
         self.form.editing = None;
         self.form.screen = Screen::AddServer;
         self.changed(cx);
     }
 
-    /// Show the form prefilled with the selected server's settings.
+    /// Shows the form prefilled with the selected server's settings.
     pub fn show_edit_selected(&mut self, cx: &mut Context<Self>) {
         if let Some(index) = self.selected_server
             && index < self.servers.len()
@@ -144,7 +149,7 @@ impl AppState {
         }
     }
 
-    /// Leave the add-server form.
+    /// Leaves the add-server form.
     pub fn cancel_add_server(&mut self, cx: &mut Context<Self>) {
         self.form.editing = None;
         self.form.awaits = None;
@@ -152,11 +157,12 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Connect server `index`, just saved from the form (or saved already, as
-    /// the form holds it), with the form kept open on it until the
-    /// connection is made. Nobody is moved to a pane with nothing to show: a
-    /// failure is written under the fields, where the settings can be
-    /// changed and connected again.
+    /// Connects server `index`, with the form kept open on it until it is up.
+    ///
+    /// The server was just saved from the form, or was saved already as the
+    /// form holds it. Nobody is moved to a pane with nothing to show. A failure
+    /// is written under the fields, where the settings can be changed and
+    /// connected again.
     pub fn await_connect(&mut self, index: usize, cx: &mut Context<Self>) {
         // Selecting shows the detail pane; the form is put back over it.
         self.select_server(index, cx);
@@ -215,8 +221,9 @@ impl AppState {
         saving
     }
 
-    /// Show an edit the database accepted. `None` when the server was
-    /// deleted while it was being saved.
+    /// Shows an edit the database accepted.
+    ///
+    /// `None` when the server was deleted while it was being saved.
     pub(super) fn apply_edit(&mut self, saved: SavedServer) -> Option<usize> {
         for (what, error) in saved.lost {
             self.note_failure(&what, error);
@@ -269,8 +276,9 @@ impl AppState {
         saving
     }
 
-    /// Put a server the database accepted in the sidebar, without
-    /// connecting. Returns its index.
+    /// Puts a server the database accepted in the sidebar, without connecting.
+    ///
+    /// Returns its index.
     pub(super) fn push_saved(&mut self, saved: SavedServer) -> usize {
         for (what, error) in saved.lost {
             self.note_failure(&what, error);
@@ -279,7 +287,8 @@ impl AppState {
         self.servers.len() - 1
     }
 
-    /// Insert a server without persistence or connection (demo data, tests).
+    /// Inserts a server without persistence or connection (demo data, tests).
+    ///
     /// Returns its index.
     pub fn add_demo_server(&mut self, name: &str, spec: ServerSpec, status: Status) -> usize {
         let mut entry = ServerEntry::new(demo_record(name, spec));
@@ -292,9 +301,10 @@ impl AppState {
         index
     }
 
-    /// Add every server a client configuration named. The receiver resolves
-    /// with the outcome once the rows and tokens are written, off the GPUI
-    /// thread.
+    /// Adds every server a client configuration named.
+    ///
+    /// The receiver resolves with the outcome once the rows and tokens are
+    /// written, off the GPUI thread.
     ///
     /// Nothing is connected: an imported file can name a dozen servers, and
     /// spawning a dozen processes is not what "import" should mean. The
@@ -384,8 +394,10 @@ impl AppState {
         imported
     }
 
-    /// Put the servers an import saved in the sidebar and count every one
-    /// into `result`. Returns the index of the first server added.
+    /// Puts the servers an import saved in the sidebar and count every one into
+    /// `result`.
+    ///
+    /// Returns the index of the first server added.
     pub(super) fn apply_import(
         &mut self,
         result: &mut Imported,

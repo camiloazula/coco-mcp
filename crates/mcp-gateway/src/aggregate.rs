@@ -1,19 +1,20 @@
-//! The root: every included server merged into one, for an agent that
-//! connects once. Where a path relays one server unchanged, this one answers
-//! the agent as a server of its own and speaks to each real server as a
-//! client, so it does interpret the protocol, and only as far as merging
-//! needs.
+//! The root: every included server merged into one, for an agent that connects
+//! once.
+//!
+//! Where a path relays one server unchanged, this one answers the agent as a
+//! server of its own and speaks to each real server as a client. It does
+//! therefore interpret the protocol, and only as far as merging needs.
 //!
 //! - Tools and prompts are listed as `namespace__name` and routed by that
 //!   prefix. Resources keep the URIs their server sent and are routed to the
-//!   server that listed them, linked them in a tool result, or has a
-//!   template for them.
-//! - A request goes to one server under the agent's own id, so what comes
-//!   back is the server's answer to it. What the server asks of the agent
-//!   (sampling, roots, elicitation) carries an id that says which server
-//!   asked, and the agent's answer goes back to that one.
-//! - Lists are asked of every server and put together; a server that fails
-//!   is left out of the answer, not the answer left out.
+//!   server that listed them, linked them in a tool result, or has a template
+//!   for them.
+//! - A request goes to one server under the agent's own id, so what comes back
+//!   is the server's answer to it. What the server asks of the agent (sampling,
+//!   roots, elicitation) carries an id that says which server asked, and the
+//!   agent's answer goes back to that one.
+//! - Lists are asked of every server and put together; a server that fails is
+//!   left out of the answer, not the answer left out.
 //!
 //! Only the `initialize` handshake is spoken: an agent that asks
 //! `server/discover` is told the method is not there and falls back to it.

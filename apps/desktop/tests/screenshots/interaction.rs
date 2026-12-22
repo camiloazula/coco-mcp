@@ -1,7 +1,10 @@
 //! Headless flows for how the window answers the keyboard and says what it
-//! cannot show: dialogs that take Enter and Esc, shortcuts a dialog holds
-//! back, empty lists and logs, display titles, the declared-schema tab and a
-//! replay that needs a session, and the log drawer zoomed and restored.
+//! cannot show.
+//!
+//! - Dialogs that take Enter and Esc, and shortcuts a dialog holds back.
+//! - Empty lists and logs, and display titles.
+//! - The declared-schema tab, and a replay that needs a session.
+//! - The log drawer zoomed and restored.
 
 use coco_mcp::calls::ResponseStatus;
 use coco_mcp::state::{AppState, Confirm, Dir, LogFilter, Mode, Screen, Status};
@@ -13,7 +16,9 @@ use serde_json::json;
 use crate::harness::{item_index, snap, wait_for_request};
 use crate::protocol::{Live, live};
 
-/// A confirmation takes Esc and Enter, a server request takes Enter, and the
+/// Drives the dialogs from the keyboard.
+///
+/// A confirmation takes Esc and Enter, and a server request takes Enter. The
 /// window's shortcuts wait while either is open.
 pub(crate) fn dialog_keyboard_flow() {
     let mut live = live(&["--schema", "v1"], None);
@@ -72,8 +77,9 @@ pub(crate) fn dialog_keyboard_flow() {
     });
 }
 
-/// An empty list, a filter that hides everything and an empty log each say
-/// so rather than show a blank.
+/// Checks that what is empty says so rather than show a blank.
+///
+/// It may be an empty list, a filter that hides everything or an empty log.
 pub(crate) fn empty_states_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.show(Mode::Tools);
@@ -128,9 +134,10 @@ pub(crate) fn empty_states_flow() {
     });
 }
 
-/// A resource is listed by its URI until the button after the count switches
-/// the list to display names; the filter finds it by either, and its
-/// declaration is one tab away.
+/// Drives the button after the count, which switches the list to display names.
+///
+/// A resource is listed by its URI until then. The filter finds it by either,
+/// and its declaration is one tab away.
 pub(crate) fn titles_and_declaration_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.ui(|window, _| assert!(window.try_find("server-rows").is_some()));
@@ -181,9 +188,10 @@ pub(crate) fn titles_and_declaration_flow() {
     });
 }
 
-/// The Schema tab of a tool that declares several blocks lays them out one
-/// after another in one scrolling column: a long block is capped at
-/// [`MAX_TREE_ROWS`] and scrolls inside, and the blocks under it follow
+/// Drives the Schema tab of a tool that declares several blocks.
+///
+/// They are laid out one after another in one scrolling column. A long block is
+/// capped at [`MAX_TREE_ROWS`] and scrolls inside. The blocks under it follow
 /// right away and are drawn once scrolled to.
 pub(crate) fn schema_blocks_flow() {
     let mut live = live(&["--schema", "v1"], None);
@@ -229,9 +237,10 @@ pub(crate) fn schema_blocks_flow() {
     snap(&mut live.cx, live.handle, "66-schema-blocks-scrolled");
 }
 
-/// A wheel over a tree that scrolls inside the tab moves the tree and not
-/// the tab around it, until the tree reaches its end; then the tab takes
-/// the wheel.
+/// Drives a wheel over a tree that scrolls inside the tab.
+///
+/// It moves the tree and not the tab around it, until the tree reaches its end.
+/// Then the tab takes the wheel.
 pub(crate) fn tree_takes_the_wheel_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Tools, "declared");
@@ -300,9 +309,9 @@ pub(crate) fn tree_takes_the_wheel_flow() {
     });
     snap(&mut live.cx, live.handle, "67-tree-took-the-wheel");
 
-    // The same in the log drawer: the `tools/list` answer is a result far
-    // past the cap, so it scrolls inside its row, and a wheel over it leaves
-    // the rows around it where they are.
+    // The same in the log drawer. The `tools/list` answer is a result far past
+    // the cap, so it scrolls inside its row, and a wheel over it leaves the
+    // rows around it where they are.
     live.ui(|window, cx| window.click("toggle-log", cx));
     live.wait("the drawer opens", |state| state.log_view.is_open);
     let (index, prefix) = live.cx.update(|cx| {
@@ -341,10 +350,11 @@ pub(crate) fn tree_takes_the_wheel_flow() {
     snap(&mut live.cx, live.handle, "67-log-tree-took-the-wheel");
 }
 
-/// The response ends where the pane does, above the log bar, and the last
-/// row of a long result can be scrolled to and is drawn inside it; the
-/// split used to be as tall as the whole pane and overflowed it by the
-/// height of the header and toolbar, the last rows with it.
+/// Checks that the response ends where the pane does, above the log bar.
+///
+/// The last row of a long result can be scrolled to and is drawn inside it. A
+/// split as tall as the whole pane would overflow it by the height of the
+/// header and toolbar, the last rows with it.
 pub(crate) fn response_fits_the_pane_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("rows", json!({"count": 200}));
@@ -386,8 +396,9 @@ pub(crate) fn response_fits_the_pane_flow() {
     snap(&mut live.cx, live.handle, "70-response-fits-the-pane");
 }
 
-/// A recorded call cannot be replayed without a session, and the row says
-/// why instead of ignoring the press.
+/// Checks that a recorded call cannot be replayed without a session.
+///
+/// The row says why instead of ignoring the press.
 pub(crate) fn replay_needs_session_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "again"}));
@@ -422,9 +433,11 @@ pub(crate) fn replay_needs_session_flow() {
     snap(&mut live.cx, live.handle, "48-replay-needs-session");
 }
 
-/// The drawer's level dropdown hides server log messages below the chosen
-/// level, those already shown included, keeps rows without a level, and asks
-/// the server to send from that level.
+/// Drives the drawer's level dropdown.
+///
+/// It hides server log messages below the chosen level, those already shown
+/// included, and keeps rows without a level. It asks the server to send from
+/// that level.
 pub(crate) fn log_level_filter_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("log", json!({"level": "info", "message": "chatty"}));
@@ -485,8 +498,9 @@ pub(crate) fn log_level_filter_flow() {
     live.ui(|window, cx| window.click("log-level", cx));
 }
 
-/// A plain-text result is a read-only text area, whatever its length, and
-/// on its own it fills the response panel.
+/// Checks that a plain-text result is a read-only text area.
+///
+/// It is one whatever its length, and on its own it fills the response panel.
 pub(crate) fn plain_text_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("text", json!({"kilobytes": 8}));
@@ -510,8 +524,10 @@ pub(crate) fn plain_text_flow() {
     snap(&mut live.cx, live.handle, "63-text-result");
 }
 
-/// A long Markdown result is rendered in a scrolling document that fills
-/// the response panel, drawn a block at a time as it comes into view.
+/// Checks that a long Markdown result is a document that scrolls.
+///
+/// It fills the response panel, and is drawn a block at a time as it comes into
+/// view.
 pub(crate) fn markdown_result_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("markdown", json!({"kilobytes": 64}));
@@ -533,8 +549,9 @@ pub(crate) fn markdown_result_flow() {
     snap(&mut live.cx, live.handle, "64-markdown-result");
 }
 
-/// The zoomed drawer takes the columns' place until it is restored; hiding
-/// it drops the zoom; and Esc leaves the drawer as it is.
+/// Drives the zoomed drawer, which takes the columns' place until restored.
+///
+/// Hiding it drops the zoom, and Esc leaves the drawer as it is.
 pub(crate) fn log_zoom_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "read me in full"}));
@@ -597,11 +614,13 @@ pub(crate) fn log_zoom_flow() {
     live.ui(|window, _| assert!(window.try_find("add-server").is_some()));
 }
 
-/// The drawer's text filter: ⌘F shows the drawer and takes the keyboard to
-/// the field, typing hides the rows without the text and marks it in the
-/// ones left, the field's button shows every row again, Esc neither empties
-/// the field nor hides the drawer, and a narrow window keeps the header's
-/// buttons.
+/// Drives the drawer's text filter.
+///
+/// - ⌘F shows the drawer and takes the keyboard to the field.
+/// - Typing hides the rows without the text and marks it in the ones left.
+/// - The field's button shows every row again.
+/// - Esc neither empties the field nor hides the drawer.
+/// - A narrow window keeps the header's buttons.
 pub(crate) fn log_text_filter_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "Find Me in the log"}));
@@ -634,9 +653,9 @@ pub(crate) fn log_text_filter_flow() {
         assert_eq!(state.log_query(), "find me", "and the filter");
     });
 
-    // ⌘F takes the keyboard from another field, which would keep the key
-    // for a search it does not have; text no row has empties the drawer,
-    // which says what it looked for.
+    // ⌘F takes the keyboard from another field, which would keep the key for a
+    // search it does not have. A text no row has empties the drawer, which says
+    // what it looked for.
     live.ui(|window, cx| window.click("filter", cx));
     live.ui(|window, cx| window.press("cmd-f", cx));
     live.ui(|window, cx| window.input(" nowhere", cx));
@@ -709,8 +728,9 @@ pub(crate) fn log_text_filter_flow() {
     assert_eq!(live.answered().0, ResponseStatus::Ok);
 }
 
-/// Double-clicking a server disconnects it when connected and connects it
-/// again when off.
+/// Checks that double-clicking a server disconnects it when connected.
+///
+/// When it is off, the same connects it again.
 pub(crate) fn double_click_server_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.ui(|window, cx| window.double_click(("server", 0usize), cx));

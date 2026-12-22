@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::SERVER_NAME;
 
-/// `{"value": <number>}`: the output schema `mistyped` declares and breaks.
+/// Returns `{"value": <number>}`: the output schema `mistyped` declares and breaks.
 pub(crate) fn number_value_schema() -> Arc<rmcp::model::JsonObject> {
     let schema = serde_json::json!({
         "type": "object",
@@ -14,8 +14,10 @@ pub(crate) fn number_value_schema() -> Arc<rmcp::model::JsonObject> {
     Arc::new(schema.as_object().cloned().unwrap_or_default())
 }
 
-/// The output schema `declared` declares: a record with nested objects and
-/// an array of objects, long enough to need a scroll of its own.
+/// Returns the output schema `declared` declares.
+///
+/// It is a record with nested objects and an array of objects, long enough to
+/// need a scroll of its own.
 pub(crate) fn declared_schema() -> Arc<rmcp::model::JsonObject> {
     let schema = serde_json::json!({
         "type": "object",
@@ -72,7 +74,7 @@ pub(crate) fn declared_schema() -> Arc<rmcp::model::JsonObject> {
     Arc::new(schema.as_object().cloned().unwrap_or_default())
 }
 
-/// The `_meta` `declared` carries.
+/// Returns the `_meta` `declared` carries.
 pub(crate) fn declared_meta() -> rmcp::model::MetaObject {
     let meta = serde_json::json!({
         "vendor": SERVER_NAME,

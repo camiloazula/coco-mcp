@@ -6,9 +6,11 @@ use std::rc::Rc;
 
 use gpui_kit::{Pixels, UniformListScrollHandle};
 
-/// The scroll handle of every tree drawn so far, by prefix, and where each
-/// was last seen. A tree that scrolls inside a scrolling panel takes the
-/// wheel while it can still move; the handle is what tells whether it did.
+/// The scroll handle of every tree drawn so far, by prefix.
+///
+/// It also holds where each was last seen. A tree that scrolls inside a
+/// scrolling panel takes the wheel while it can still move; the handle is what
+/// tells whether it did.
 #[derive(Default)]
 pub struct TreeScrolls(RefCell<HashMap<String, TreeScroll>>);
 
@@ -28,7 +30,7 @@ pub(super) struct TreeScroll {
 }
 
 impl TreeScrolls {
-    /// The scroll of the tree drawn under `prefix`, made on first sight.
+    /// Returns the scroll of the tree drawn under `prefix`, made on first sight.
     pub(super) fn of(&self, prefix: &str) -> TreeScroll {
         self.0
             .borrow_mut()
@@ -42,11 +44,12 @@ impl TreeScrolls {
 }
 
 impl TreeScroll {
-    /// Whether the tree moved on the wheel event being handled. Its own
-    /// scroll listener has run by now, so a position that changed, clamped
-    /// to the rows it has, means the wheel was for it; at an end the raw
-    /// offset overshoots, clamps back to where it was, and the wheel goes
-    /// on to the panel around it.
+    /// Whether the tree moved on the wheel event being handled.
+    ///
+    /// Its own scroll listener has run by now, so a position that changed,
+    /// clamped to the rows it has, means the wheel was for it. At an end the
+    /// raw offset overshoots and clamps back to where it was, and the wheel
+    /// goes on to the panel around it.
     pub(super) fn took_the_wheel(&self) -> bool {
         let state = self.handle.0.borrow();
         let Some(size) = state.last_item_size else {

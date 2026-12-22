@@ -27,8 +27,10 @@ pub struct Item {
     pub changed: bool,
     /// Whether the session is subscribed to the item (resources).
     pub watched: bool,
-    /// What else the filter may match, lowercased: a history row carries
-    /// the call's kind, status, error, arguments and result.
+    /// What else the filter may match, lowercased.
+    ///
+    /// A history row carries the call's kind, status, error, arguments and
+    /// result.
     pub text: Option<Rc<str>>,
     /// The agent that made the call through the gateway (history rows).
     pub agent: Option<String>,
@@ -59,9 +61,10 @@ struct ItemsKey {
     display_names: bool,
 }
 
-/// The middle list, built once per change of what it is built from rather
-/// than on every read: a render, a selection and every lookup of the selected
-/// item read it.
+/// The middle list, built once per change of what it is built from.
+///
+/// A render, a selection and every lookup of the selected item read it, so it
+/// is not built on every read.
 #[derive(Debug, Default)]
 pub(super) struct ItemsCache {
     key: Option<ItemsKey>,
@@ -98,8 +101,10 @@ impl Default for Listing {
 }
 
 impl AppState {
-    /// The lists behind `mode` that the selected server advertised but could
-    /// not deliver, so an empty list is not mistaken for an empty server.
+    /// Returns the lists behind `mode` that the server could not deliver.
+    ///
+    /// The selected server advertised them. An empty list is then not mistaken
+    /// for an empty server.
     pub fn list_failures(&self, mode: Mode) -> Vec<ListFailure> {
         let Some(snap) = self.snapshot() else {
             return Vec::new();
@@ -111,7 +116,10 @@ impl AppState {
             .collect()
     }
 
-    /// Item count per mode for the selected server (empty when none).
+    /// Returns the item count of `mode` for the selected server.
+    ///
+    /// `None` without a snapshot, and for History until the stored calls are
+    /// read.
     pub fn count(&self, mode: Mode) -> Option<usize> {
         let snap = self.snapshot()?;
         Some(match mode {
@@ -130,11 +138,12 @@ impl AppState {
         })
     }
 
-    /// Whether a row of the middle list opens anything. History is read from
-    /// the database; the other lists are what the server declared, and
-    /// without a session the pane shows its settings, or that it connects,
-    /// instead, so their rows are the last connection's, shown but not
-    /// opened.
+    /// Whether a row of the middle list opens anything.
+    ///
+    /// History is read from the database, so its rows always open. The other
+    /// lists are what the server declared. Without a session the pane shows the
+    /// server's settings, or that it connects, instead. Their rows are then the
+    /// last connection's, shown but not opened.
     pub fn list_opens(&self) -> bool {
         self.listing.mode == Mode::History
             || self
@@ -142,9 +151,11 @@ impl AppState {
                 .is_some_and(|server| server.status == Status::Connected)
     }
 
-    /// Filtered rows of the middle list. Built again only when the selected
-    /// server, its snapshot or history, the mode or the filter changed; every
-    /// other read shares the rows built last.
+    /// Returns the filtered rows of the middle list.
+    ///
+    /// They are built again only when the selected server, its snapshot or
+    /// history, the mode or the filter changed. Every other read shares the
+    /// rows built last.
     pub fn items(&self) -> Rc<[Item]> {
         let server = self.server();
         let fresh = self.listing.rows.borrow().key.as_ref().is_some_and(|key| {
@@ -182,14 +193,16 @@ impl AppState {
         self.listing.rows.borrow().rows.clone()
     }
 
-    /// Rows of the middle list before the filter.
+    /// Returns the rows of the middle list before the filter.
     pub fn items_total(&self) -> usize {
         self.items();
         self.listing.rows.borrow().total
     }
 
-    /// `filtered/total` for the filter row, blank while the stored calls of
-    /// the History on screen are read, as the sidebar count is.
+    /// Returns `filtered/total` for the filter row.
+    ///
+    /// It is blank while the stored calls of the History on screen are read, as
+    /// the sidebar count is.
     pub fn list_count(&self) -> String {
         if self.history_reading() {
             return String::new();
@@ -198,7 +211,7 @@ impl AppState {
         format!("{shown}/{}", self.listing.rows.borrow().total)
     }
 
-    /// Every row of the middle list, before the filter.
+    /// Returns every row of the middle list, before the filter.
     fn all_items(&self) -> Vec<Item> {
         if self.listing.mode == Mode::History {
             return self
@@ -287,7 +300,7 @@ impl AppState {
         items.into_iter().map(marked).collect()
     }
 
-    /// Name of the selected item.
+    /// Returns the name of the selected item.
     pub fn selected_name(&self) -> Option<String> {
         let items = self.items();
         self.listing
@@ -296,19 +309,19 @@ impl AppState {
             .map(|i| i.name.clone())
     }
 
-    /// Selected tool.
+    /// Returns the selected tool.
     pub fn selected_tool(&self) -> Option<&Tool> {
         let name = self.selected_name()?;
         self.snapshot()?.tool(&name)
     }
 
-    /// Selected resource (concrete).
+    /// Returns the selected resource (concrete).
     pub fn selected_resource(&self) -> Option<&Resource> {
         let name = self.selected_name()?;
         self.snapshot()?.resource(&name)
     }
 
-    /// Selected resource template.
+    /// Returns the selected resource template.
     pub fn selected_template(&self) -> Option<&mcp_core::ResourceTemplate> {
         let name = self.selected_name()?;
         self.snapshot()?
@@ -317,13 +330,13 @@ impl AppState {
             .find(|template| template.uri_template == name)
     }
 
-    /// Selected prompt.
+    /// Returns the selected prompt.
     pub fn selected_prompt(&self) -> Option<&Prompt> {
         let name = self.selected_name()?;
         self.snapshot()?.prompt(&name)
     }
 
-    /// Switch list mode.
+    /// Switches list mode.
     pub fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
         if self.listing.mode != mode {
             self.listing.mode = mode;
@@ -336,7 +349,7 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Select a row of the filtered list.
+    /// Selects a row of the filtered list.
     pub fn select_item(&mut self, index: usize, cx: &mut Context<Self>) {
         if index < self.items().len() {
             self.listing.selected = Some(index);
@@ -349,9 +362,11 @@ impl AppState {
         }
     }
 
-    /// Select row `index` as a click does. The Server view's Settings row opens
-    /// the form that edits the server rather than a section; moving onto it
-    /// with the keyboard ([`Self::select_item`]) only shows it.
+    /// Selects row `index` as a click does.
+    ///
+    /// The Server view's Settings row opens the form that edits the server
+    /// rather than a section; moving onto it with the keyboard
+    /// ([`Self::select_item`]) only shows it.
     pub fn open_item(&mut self, index: usize, cx: &mut Context<Self>) {
         if !self.list_opens() {
             return;
@@ -364,7 +379,9 @@ impl AppState {
         }
     }
 
-    /// Switch to `mode` and select the row named `name`. Returns whether it exists.
+    /// Switches to `mode` and selects the row named `name`.
+    ///
+    /// Returns whether it exists.
     pub fn select_named(&mut self, mode: Mode, name: &str, cx: &mut Context<Self>) -> bool {
         self.set_mode(mode, cx);
         let index = self.items().iter().position(|i| i.name == name);
@@ -377,9 +394,10 @@ impl AppState {
         }
     }
 
-    /// Move the list selection by `delta`, clamped. Nothing moves while the
-    /// History on screen is read, its rows not drawn yet, nor in a list whose
-    /// rows open nothing ([`Self::list_opens`]).
+    /// Moves the list selection by `delta`, clamped.
+    ///
+    /// Nothing moves while the History on screen is read, its rows not drawn
+    /// yet, nor in a list whose rows open nothing ([`Self::list_opens`]).
     pub fn move_item(&mut self, delta: isize, cx: &mut Context<Self>) {
         if self.history_reading() || !self.list_opens() {
             return;
@@ -396,7 +414,7 @@ impl AppState {
         self.select_item(next, cx);
     }
 
-    /// Update the filter text.
+    /// Updates the filter text.
     pub fn set_filter(&mut self, text: String, cx: &mut Context<Self>) {
         if self.listing.filter != text {
             self.listing.filter = text;
@@ -406,8 +424,10 @@ impl AppState {
     }
 }
 
-/// The sections of the Server view that the snapshot has something for, and
-/// Settings, which every server has, connected or not.
+/// Returns the sections of the Server view that have something to show.
+///
+/// They are those the snapshot has something for, and Settings, which every
+/// server has, connected or not.
 fn server_sections(snap: Option<&Snapshot>) -> Vec<Item> {
     let mut sections = Vec::new();
     if let Some(snap) = snap {

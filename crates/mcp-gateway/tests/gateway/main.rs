@@ -1,6 +1,8 @@
-//! The gateway against a scripted server (what is routed where, who is let
-//! in) and against the mock server over both of its transports (that what
-//! the agent gets is what a real server said).
+//! The gateway against a scripted server and against the mock server.
+//!
+//! The scripted server proves what is routed where and who is let in. The mock
+//! server, over both of its transports, proves that what the agent gets is what
+//! a real server said.
 
 #![expect(
     clippy::unwrap_used,

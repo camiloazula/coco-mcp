@@ -15,8 +15,10 @@ pub(super) fn header(cx: &Context<Workspace>, title: String, meta: &str) -> Div 
     )
 }
 
-/// The name a request uses, under a heading that shows a display name in its
-/// place, drawn as a resource's URI is; nothing when the two are the same.
+/// Returns the name a request uses, drawn as a resource's URI is.
+///
+/// It goes under a heading that shows a display name in its place. Nothing when
+/// the two are the same.
 pub(super) fn identifier(cx: &Context<Workspace>, id: &str, shown: &str) -> Option<AnyElement> {
     (id != shown).then(|| {
         div()

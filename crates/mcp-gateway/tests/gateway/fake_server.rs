@@ -59,8 +59,9 @@ pub(crate) fn reply(id: &Value, result: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-/// A server that answers every request with `{"ok": <method>}`, and says
-/// something on its own around `tools/call` and `notify`.
+/// Returns a server that answers every request with `{"ok": <method>}`.
+///
+/// It says something on its own around `tools/call` and `notify`.
 pub(crate) fn script() -> Script {
     Arc::new(|message, tx| {
         let Some(method) = message["method"].as_str() else {

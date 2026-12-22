@@ -61,7 +61,7 @@ pub enum CallKind {
 }
 
 impl CallKind {
-    /// Column value.
+    /// Returns the column value.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Tool => "tool",
@@ -70,7 +70,7 @@ impl CallKind {
         }
     }
 
-    /// Parse a column value.
+    /// Parses a column value.
     pub fn parse(text: &str) -> Option<Self> {
         match text {
             "tool" => Some(Self::Tool),
@@ -94,7 +94,7 @@ pub enum CallStatus {
 }
 
 impl CallStatus {
-    /// Column value.
+    /// Returns the column value.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Ok => "ok",
@@ -103,7 +103,7 @@ impl CallStatus {
         }
     }
 
-    /// Parse a column value.
+    /// Parses a column value.
     pub fn parse(text: &str) -> Option<Self> {
         match text {
             "ok" => Some(Self::Ok),
@@ -133,8 +133,9 @@ pub struct NewCall {
     pub error: Option<String>,
     /// Round-trip time in milliseconds.
     pub elapsed_ms: u64,
-    /// The agent that made the call through the gateway, by the name it
-    /// gave; `None` for a call made in Coco or from the command line.
+    /// The agent that made the call through the gateway, by the name it gave.
+    ///
+    /// `None` for a call made in Coco or from the command line.
     pub agent: Option<String>,
 }
 
@@ -162,8 +163,9 @@ pub struct CallRecord {
     /// When the call was made.
     #[serde(with = "time::serde::rfc3339")]
     pub at: OffsetDateTime,
-    /// The agent that made the call through the gateway, by the name it
-    /// gave; `None` for a call made in Coco or from the command line.
+    /// The agent that made the call through the gateway, by the name it gave.
+    ///
+    /// `None` for a call made in Coco or from the command line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
 }

@@ -89,8 +89,9 @@ async fn schemas_differ() {
     assert!(required(&after).contains(&"precision".to_string()));
 }
 
-/// A server whose resources are broken and which never implemented templates
-/// still gives a snapshot, and its tools still work.
+/// Checks a server whose resources are broken and templates never implemented.
+///
+/// It still gives a snapshot, and its tools still work.
 #[tokio::test]
 async fn a_failing_list_does_not_fail_the_snapshot() {
     let faults = Faults {
@@ -144,8 +145,10 @@ async fn a_failing_list_does_not_fail_the_snapshot() {
     assert_eq!(snap.digest(), healthy.digest());
 }
 
-/// A list that never answers costs the snapshot one timeout, not one per
-/// list: the lists after it are not requested, and the ones before it stay.
+/// Checks that a list that never answers costs the snapshot one timeout.
+///
+/// It does not cost one per list: the lists after it are not requested, and the
+/// ones before it stay.
 #[tokio::test]
 async fn a_list_that_times_out_is_the_last_one_requested() {
     let timeout = Duration::from_secs(1);

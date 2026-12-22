@@ -55,11 +55,15 @@ pub(super) enum NotStarted {
 /// The running gateway, and what it was started with.
 #[derive(Default)]
 pub struct Running {
-    /// The access token, once it was read or made. A credential: never printed.
+    /// The access token, once it was read or made.
+    ///
+    /// A credential: never printed.
     pub(super) token: Option<String>,
     handle: Option<Arc<Gateway>>,
-    /// How each path is opened, kept while its server is unchanged so that
-    /// changing another server does not end the agents connected to this one.
+    /// How each path is opened.
+    ///
+    /// Kept while its server is unchanged, so that changing another server does
+    /// not end the agents connected to this one.
     connectors: HashMap<String, (ServerSpec, Arc<dyn Connector>)>,
     /// What the running gateway was last told, to see when it needs telling.
     applied: Vec<(String, ServerSpec)>,
@@ -115,7 +119,7 @@ impl Running {
     }
 }
 
-/// What the gateway answers for, to compare with what it was told.
+/// Returns what the gateway answers for, to compare with what it was told.
 fn plan_of(settings: &GatewaySettings, servers: &[ServerRecord]) -> Vec<(String, ServerSpec)> {
     servers
         .iter()
@@ -165,7 +169,9 @@ async fn follow(
 }
 
 impl AppState {
-    /// Replace the access token. Agents using the old one are turned away.
+    /// Replaces the access token.
+    ///
+    /// Agents using the old one are turned away.
     pub fn gateway_regenerate_token(&mut self, cx: &mut Context<Self>) {
         let secrets = self.secrets.clone();
         let token = new_token();
@@ -189,8 +195,9 @@ impl AppState {
         );
     }
 
-    /// Tell a running gateway when the servers it answers for changed: one
-    /// edited, removed or added, or its path or inclusion chosen.
+    /// Tells a running gateway when the servers it answers for changed.
+    ///
+    /// One was edited, removed or added, or its path or inclusion was chosen.
     pub fn gateway_sync(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.gateway.status, GatewayStatus::Running(_)) {
             return;
@@ -202,7 +209,7 @@ impl AppState {
         }
     }
 
-    /// Change the servers a running gateway answers for.
+    /// Changes the servers a running gateway answers for.
     pub(super) fn gateway_refresh(&mut self, cx: &mut Context<Self>) {
         let handle = self.gateway.running.handle.clone();
         let (Some(handle), Some(bridge)) = (handle, self.bridge.clone()) else {
@@ -234,8 +241,10 @@ impl AppState {
             .servers_for(&gateway.settings, &records, &self.secrets)
     }
 
-    /// Let go of the running gateway without stopping it yet: the model
-    /// reads as off from here, and the handle is returned to be stopped.
+    /// Lets go of the running gateway without stopping it yet.
+    ///
+    /// The model reads as off from here, and the handle is returned to be
+    /// stopped.
     fn gateway_detach(&mut self) -> Option<Arc<Gateway>> {
         self.gateway.running.run += 1;
         self.gateway.status = GatewayStatus::Off;
@@ -243,7 +252,7 @@ impl AppState {
         self.gateway.running.handle.take()
     }
 
-    /// Stop `handle` in the background.
+    /// Stops `handle` in the background.
     fn gateway_halt(&self, handle: Arc<Gateway>, cx: &mut Context<Self>) {
         if let Some(bridge) = self.bridge.clone() {
             let task = bridge.run(async move { handle.stop().await });
@@ -254,14 +263,14 @@ impl AppState {
         }
     }
 
-    /// Stop the gateway; every agent is disconnected.
+    /// Stops the gateway; every agent is disconnected.
     pub fn gateway_stop(&mut self, cx: &mut Context<Self>) {
         if let Some(handle) = self.gateway_detach() {
             self.gateway_halt(handle, cx);
         }
     }
 
-    /// Start the gateway on the chosen port, replacing one that is running.
+    /// Starts the gateway on the chosen port, replacing one that is running.
     pub fn gateway_start(&mut self, cx: &mut Context<Self>) {
         // The one that is running is stopped before the next binds its port:
         // it holds the port until its agents are let go.
@@ -296,7 +305,9 @@ impl AppState {
         .detach();
     }
 
-    /// Takes the answer of start `run`. Returns whether that one now runs.
+    /// Takes the answer of start `run`.
+    ///
+    /// Returns whether that one now runs.
     fn gateway_started(
         &mut self,
         run: u64,

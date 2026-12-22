@@ -31,9 +31,11 @@ pub struct SnapshotDiff {
     pub compatible: usize,
     /// Number of cosmetic changes.
     pub cosmetic: usize,
-    /// Lists left out of the comparison because they failed on either side,
-    /// by method (`resources/list`). Their items are unknown, not unchanged.
-    /// Absent from the JSON when every list was compared.
+    /// Lists left out of the comparison because they failed on either side, by
+    /// method (`resources/list`).
+    ///
+    /// Their items are unknown, not unchanged. Absent from the JSON when every
+    /// list was compared.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skipped: Vec<String>,
 }
@@ -44,7 +46,7 @@ impl SnapshotDiff {
         self.breaking > 0
     }
 
-    /// The changes, if any.
+    /// Returns the changes, if any.
     pub fn changes(&self) -> &[Change] {
         match &self.outcome {
             Outcome::Changed { changes } => changes,
@@ -52,9 +54,11 @@ impl SnapshotDiff {
         }
     }
 
-    /// One-line summary such as `2 breaking · 1 compatible · 3 cosmetic`,
-    /// ending in [`Self::not_compared`] when a list was skipped, so no
-    /// summary reads as a clean pass while a list went unread.
+    /// Returns a one-line summary such as `2 breaking · 1 compatible · 3
+    /// cosmetic`.
+    ///
+    /// It ends in [`Self::not_compared`] when a list was skipped, so no summary
+    /// reads as a clean pass while a list went unread.
     pub fn summary(&self) -> String {
         let head = match &self.outcome {
             Outcome::First => "first snapshot".into(),
@@ -79,7 +83,7 @@ impl SnapshotDiff {
         }
     }
 
-    /// `resources/list not compared` when a list was skipped.
+    /// Returns `resources/list not compared` when a list was skipped.
     pub fn not_compared(&self) -> Option<String> {
         (!self.skipped.is_empty()).then(|| format!("{} not compared", self.skipped.join(", ")))
     }

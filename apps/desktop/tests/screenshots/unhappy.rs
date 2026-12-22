@@ -1,7 +1,10 @@
-//! Headless flows for what goes wrong: a call the server refuses, a server
-//! that dies mid-session, server requests that are cancelled, declined,
-//! queued behind each other or sent in URL mode, and replaying the reads and
-//! prompts History recorded.
+//! Headless flows for what goes wrong.
+//!
+//! - A call the server refuses.
+//! - A server that dies mid-session.
+//! - Server requests that are cancelled, declined, queued behind each other or
+//!   sent in URL mode.
+//! - Replaying the reads and prompts History recorded.
 
 use std::collections::BTreeMap;
 
@@ -13,7 +16,7 @@ use serde_json::{Map, Value, json};
 use crate::harness::{item_index, snap, wait_for_request};
 use crate::protocol::{Live, live};
 
-/// The finished response of tool `name`, whether or not it is selected.
+/// Returns the finished response of tool `name`, whether or not it is selected.
 fn finished(live: &mut Live, name: &str) -> (ResponseStatus, Value) {
     let id = live
         .cx
@@ -39,7 +42,7 @@ fn text(raw: &Value) -> String {
         .to_owned()
 }
 
-/// A request the server refuses shows why in place of a result.
+/// Checks that a request the server refuses shows why in place of a result.
 pub(crate) fn failed_call_flow() {
     let mut live = live(&["--schema", "v1"], None);
     // A URI the server does not have: it answers resource not found, a
@@ -69,8 +72,9 @@ pub(crate) fn failed_call_flow() {
     live.ui(|window, _| assert!(window.try_find("call-error").is_none()));
 }
 
-/// A server process that exits mid-session leaves its log, says the server
-/// ended the session, and connects again.
+/// Drives a server process that exits mid-session.
+///
+/// It leaves its log, says the server ended the session, and connects again.
 pub(crate) fn crash_mid_session_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("stderr", json!({"lines": ["about to exit"]}));
@@ -212,9 +216,11 @@ fn reconnect_after_the_crash(live: &mut Live) {
     assert_eq!(live.text(), "back");
 }
 
-/// The edit form's button says what saving will do to the session as it is
-/// now: Save & reconnect while connected, Connect once the row's plug has
-/// disconnected the server under the open form, and back again.
+/// Checks that the edit form's button says what saving will do.
+///
+/// It speaks of the session as it is now: Save & reconnect while connected.
+/// Once the row's plug has disconnected the server under the open form it says
+/// Connect, and back again.
 pub(crate) fn edit_form_follows_the_session_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.cx
@@ -245,9 +251,12 @@ pub(crate) fn edit_form_follows_the_session_flow() {
     });
 }
 
-/// Server requests the user does not simply accept: Esc cancels, Decline
-/// declines, a second request waits for the first, roots can be sent empty,
-/// and a URL elicitation shows the URL it would open.
+/// Drives server requests the user does not simply accept.
+///
+/// - Esc cancels, and Decline declines.
+/// - A second request waits for the first.
+/// - Roots can be sent empty.
+/// - A URL elicitation shows the URL it would open.
 pub(crate) fn request_outcomes_flow() {
     let mut live = live(&["--schema", "v1"], None);
 
@@ -330,7 +339,7 @@ pub(crate) fn request_outcomes_flow() {
     assert_eq!(live.text(), "declined");
 }
 
-/// A resource read and a prompt get are recorded, and History replays both.
+/// Checks that a resource read and a prompt get are recorded and replayed.
 pub(crate) fn replay_reads_and_prompts_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Resources, "mock://text/hello");
@@ -371,9 +380,10 @@ pub(crate) fn replay_reads_and_prompts_flow() {
     );
 }
 
-/// A window on the `n`th HTTP server ([`crate::harness::http_addr`]), which
-/// wants `expected` as its bearer token, with `held` saved as the token to
-/// send.
+/// Returns a window on the `n`th HTTP server ([`crate::harness::http_addr`]).
+///
+/// The server wants `expected` as its bearer token, and `held` is saved as the
+/// token to send.
 fn bearer_live(n: u16, expected: &str, held: &str) -> (mcp_mockserver::http::HttpServer, Live) {
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let auth = mcp_mockserver::http::HttpAuth::Bearer(expected.into());
@@ -400,7 +410,7 @@ fn bearer_live(n: u16, expected: &str, held: &str) -> (mcp_mockserver::http::Htt
     (server, live)
 }
 
-/// The failure text of the selected server.
+/// Returns the failure text of the selected server.
 fn failure(live: &mut Live) -> String {
     live.cx
         .update(|cx| match &live.state.read(cx).servers[0].status {
@@ -409,8 +419,9 @@ fn failure(live: &mut Live) -> String {
         })
 }
 
-/// A bearer token the server refuses is named as the problem, in a
-/// sentence, under the fields of the settings the pane shows.
+/// Checks that a bearer token the server refuses is named as the problem.
+///
+/// A sentence says so, under the fields of the settings the pane shows.
 pub(crate) fn refused_token_flow() {
     let (_server, mut live) = bearer_live(2, "s3cret", "expired");
     live.cx
@@ -441,9 +452,10 @@ pub(crate) fn refused_token_flow() {
     });
 }
 
-/// A token the server stops accepting mid-session fails the next call in
-/// the same words, so the pane points at the setting rather than at the
-/// transport.
+/// Checks that a token the server stops accepting fails the next call.
+///
+/// It does so mid-session in the same words, so the pane points at the setting
+/// rather than at the transport.
 pub(crate) fn expired_token_flow() {
     let (server, mut live) = bearer_live(3, "s3cret", "s3cret");
     live.cx
@@ -463,8 +475,10 @@ pub(crate) fn expired_token_flow() {
     snap(&mut live.cx, live.handle, "68-token-expired");
 }
 
-/// A server that cannot be reached is named by its address, in a sentence,
-/// with the transport's reason after it and none of its type paths.
+/// Checks that a server that cannot be reached is named by its address.
+///
+/// It is named in a sentence, with the transport's reason after it and none of
+/// its type paths.
 pub(crate) fn unreachable_server_flow() {
     let mut model = AppState::new(Some(coco_mcp::bridge::Bridge::new().unwrap()), None);
     model.add_demo_server(
@@ -522,9 +536,9 @@ pub(crate) fn unreachable_server_flow() {
         );
     });
 
-    // The status bar leaves out a reason written under the fields, and
-    // gives it whenever it is not on screen: the form showing its own
-    // error, or the zoomed log covering the pane.
+    // The status bar leaves out a reason written under the fields. It gives the
+    // reason whenever it is not on screen: the form shows its own error, or the
+    // zoomed log covers the pane.
     let reason = "connection refused";
     let status = |live: &mut Live| {
         let mut text = String::new();
@@ -576,9 +590,10 @@ pub(crate) fn unreachable_server_flow() {
     );
 }
 
-/// A server saved from the form is connected with the form kept open: a
-/// command that cannot start leaves the form there with the failure under
-/// its fields, and once the command is fixed and connects, the form closes.
+/// Checks that a server saved from the form connects with the form kept open.
+///
+/// A command that cannot start leaves the form there with the failure under its
+/// fields. Once the command is fixed and connects, the form closes.
 pub(crate) fn form_stays_until_connected_flow() {
     let store = mcp_store::Store::open_in_memory().unwrap();
     let model = AppState::new(

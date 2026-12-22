@@ -36,8 +36,9 @@ pub(super) struct HttpFields {
 /// The bearer token's input, and what the keyring says of it.
 pub(super) struct TokenField {
     pub(super) input: Entity<InputState>,
-    /// The edited server's token as stored, once read: the form holds the
-    /// saved settings while its field still says this.
+    /// The edited server's token as stored, once read.
+    ///
+    /// The form holds the saved settings while its field still says this.
     pub(super) stored: Option<String>,
     /// Whether the stored token is still being read from the keyring.
     is_pending: bool,

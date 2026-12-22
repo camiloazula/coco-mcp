@@ -15,12 +15,15 @@ use super::{AppState, Gone};
 use crate::failure::Failure;
 use crate::persistence;
 
-/// How far a server's stored history has been read. It is read the first
-/// time its History is shown, not at startup: every server's calls carry
-/// their full arguments and results.
+/// How far a server's stored history has been read.
+///
+/// It is read the first time its History is shown, not at startup: every
+/// server's calls carry their full arguments and results.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum HistoryLoad {
-    /// Not read yet. Calls recorded this session are listed already.
+    /// Not read yet.
+    ///
+    /// Calls recorded this session are listed already.
     Unread,
     /// Being read off the GPUI thread.
     Loading,
@@ -35,7 +38,9 @@ pub const MAX_HISTORY: usize = 500;
 /// The recorded calls of one server.
 #[derive(Debug, Default)]
 pub struct CallHistory {
-    /// The calls, newest first. Private so that every change bumps `rev`.
+    /// The calls, newest first.
+    ///
+    /// Private so that every change bumps `rev`.
     calls: Vec<CallRecord>,
     /// Whether the stored calls are in `calls` yet.
     pub(super) load: HistoryLoad,
@@ -56,13 +61,14 @@ impl CallHistory {
         self.load
     }
 
-    /// Recorded calls, newest first.
+    /// Returns the recorded calls, newest first.
     pub fn calls(&self) -> &[CallRecord] {
         &self.calls
     }
 
-    /// The History rows, each carrying the text the filter matches. The
-    /// text is built once per call and kept until the call leaves.
+    /// Returns the History rows, each carrying the text the filter matches.
+    ///
+    /// The text is built once per call and kept until the call leaves.
     pub(super) fn items(&self) -> Vec<Item> {
         let mut texts = self.search_text.borrow_mut();
         if texts.len() > self.calls.len() {
@@ -81,9 +87,11 @@ impl CallHistory {
             .collect()
     }
 
-    /// Put a recorded call at the top of the history, keeping
-    /// [`MAX_HISTORY`] rows. A call already listed stays listed once: the
-    /// stored history may have been read after the call was written.
+    /// Puts a recorded call at the top of the history, keeping [`MAX_HISTORY`]
+    /// rows.
+    ///
+    /// A call already listed stays listed once: the stored history may have
+    /// been read after the call was written.
     pub fn push(&mut self, record: CallRecord) {
         if self.calls.iter().any(|call| call.id == record.id) {
             return;
@@ -93,7 +101,7 @@ impl CallHistory {
         self.rev += 1;
     }
 
-    /// Replace the recorded calls, newest first.
+    /// Replaces the recorded calls, newest first.
     pub(crate) fn set(&mut self, calls: Vec<CallRecord>) {
         self.calls = calls;
         self.rev += 1;
@@ -115,8 +123,10 @@ impl AppState {
                 .is_some_and(|server| server.history.load != HistoryLoad::Read)
     }
 
-    /// Start reading the selected server's stored calls when its History is
-    /// on screen and they have not been read.
+    /// Starts reading the selected server's stored calls.
+    ///
+    /// It does so when the server's History is on screen and they have not been
+    /// read.
     pub(crate) fn show_history(&mut self, cx: &mut Context<Self>) {
         if self.listing.mode == Mode::History
             && let Some(index) = self.selected_server
@@ -125,8 +135,10 @@ impl AppState {
         }
     }
 
-    /// Resolves once server `index`'s stored calls are listed, reading them when
-    /// no one has yet. Dropped unresolved when the server is deleted first.
+    /// Resolves once server `index`'s stored calls are listed, reading them
+    /// when no one has yet.
+    ///
+    /// Dropped unresolved when the server is deleted first.
     pub fn history_ready(&mut self, index: usize, cx: &mut Context<Self>) -> oneshot::Receiver<()> {
         let (done, ready) = oneshot::channel();
         if let Some(entry) = self.servers.get_mut(index) {
@@ -140,7 +152,7 @@ impl AppState {
         ready
     }
 
-    /// Read server `index`'s stored calls on the blocking pool, once.
+    /// Reads server `index`'s stored calls on the blocking pool, once.
     fn read_history(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(entry) = self.servers.get_mut(index) else {
             return;
@@ -166,8 +178,10 @@ impl AppState {
         );
     }
 
-    /// List the stored calls of server `id` beside the calls recorded while
-    /// they were read. A failed read is reported and not tried again.
+    /// Lists the stored calls of server `id` beside the calls recorded while
+    /// they were read.
+    ///
+    /// A failed read is reported and not tried again.
     pub(super) fn finish_history_load(
         &mut self,
         id: &str,
@@ -205,8 +219,9 @@ impl AppState {
         }
     }
 
-    /// Remember a recorded call at the top of the server's history. The
-    /// selected history row stays selected even though the rows shift.
+    /// Remembers a recorded call at the top of the server's history.
+    ///
+    /// The selected history row stays selected even though the rows shift.
     pub(crate) fn push_history(&mut self, record: CallRecord) {
         let selected = (self.listing.mode == Mode::History)
             .then(|| self.selected_name())
@@ -219,7 +234,7 @@ impl AppState {
         }
     }
 
-    /// Selected history row.
+    /// Returns the selected history row.
     pub fn selected_call(&self) -> Option<&CallRecord> {
         let id = self.selected_name()?;
         self.server()?
@@ -229,16 +244,20 @@ impl AppState {
             .find(|call| call.id == id)
     }
 
-    /// Delete the selected call of the History on screen. One record is
-    /// small and the row names it, so no confirmation, unlike clearing all.
+    /// Deletes the selected call of the History on screen.
+    ///
+    /// One record is small and the row names it, so no confirmation, unlike
+    /// clearing all.
     pub fn delete_selected_call(&mut self, cx: &mut Context<Self>) {
         if let Some(call) = self.selected_call().map(|call| call.id.clone()) {
             self.delete_call(call, cx);
         }
     }
 
-    /// Delete one recorded call of the selected server: the database row
-    /// off the GPUI thread, then the row on screen and what was kept for it.
+    /// Deletes one recorded call of the selected server.
+    ///
+    /// The database row goes first, off the GPUI thread. Then the row on screen
+    /// goes, and what was kept for it.
     pub fn delete_call(&mut self, call_id: String, cx: &mut Context<Self>) {
         let Some(entry) = self
             .selected_server
@@ -290,9 +309,10 @@ impl AppState {
         );
     }
 
-    /// Delete server `index`'s recorded calls: the rows first, off the GPUI
-    /// thread, and the History list once they are gone, so a clear the
-    /// database refused does not look done.
+    /// Deletes server `index`'s recorded calls.
+    ///
+    /// The rows go first, off the GPUI thread, and the History list once they
+    /// are gone. A clear the database refused then does not look done.
     pub fn clear_history(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(entry) = self.servers.get(index) else {
             return;
@@ -352,13 +372,16 @@ pub(super) fn history_item(call: &CallRecord, text: Rc<str>) -> Item {
     }
 }
 
-/// Bytes of a call's searchable text kept: a result of many megabytes is
-/// matched on its head, so a long history costs a bounded amount to filter.
+/// Bytes of a call's searchable text kept.
+///
+/// A result of many megabytes is matched on its head, so a long history costs a
+/// bounded amount to filter.
 pub const SEARCH_TEXT_LIMIT: usize = 256 * 1024;
 
-/// Everything of a call the History filter matches, lowercased: its kind,
-/// name, outcome, error, arguments and result, in that order, so what is
-/// cut at [`SEARCH_TEXT_LIMIT`] is the tail of the result.
+/// Returns everything of a call the History filter matches, lowercased.
+///
+/// In order: its kind, name, outcome, error, arguments and result. What is cut
+/// at [`SEARCH_TEXT_LIMIT`] is therefore the tail of the result.
 pub(super) fn search_text(call: &CallRecord) -> String {
     let mut text = String::new();
     let mut push = |piece: &str| {

@@ -1,6 +1,8 @@
-//! Where the messages for an agent go: the stream of each request it made,
-//! the stream it opened for what the server says on its own, and a few
-//! messages kept for one that is not open yet.
+//! Where the messages for an agent go.
+//!
+//! - The stream of each request it made.
+//! - The stream it opened for what the server says on its own.
+//! - A few messages kept for a stream that is not open yet.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
@@ -39,15 +41,17 @@ impl Streams {
         streams
     }
 
-    /// Note that the agent did something.
+    /// Notes that the agent did something.
     pub(crate) fn touch(&self) {
         if let Ok(mut state) = self.state.lock() {
             state.last_active = Some(Instant::now());
         }
     }
 
-    /// Whether the agent has done nothing for `limit`, has no stream open and
-    /// waits for nothing: a connection nobody is using.
+    /// Whether nobody is using the connection.
+    ///
+    /// The agent has then done nothing for `limit`, has no stream open and
+    /// waits for nothing.
     pub(crate) fn is_idle(&self, limit: Duration) -> bool {
         self.state.lock().is_ok_and(|state| {
             let listening = state
@@ -62,8 +66,10 @@ impl Streams {
         })
     }
 
-    /// A request is waiting for its response under `key`; its messages come
-    /// out of the receiver, which ends when the response has been sent.
+    /// Records that a request is waiting for its response under `key`.
+    ///
+    /// Its messages come out of the receiver, which ends when the response has
+    /// been sent.
     pub(crate) fn register(&self, key: &str) -> mpsc::Receiver<Value> {
         let (tx, rx) = mpsc::channel(STREAM);
         if let Ok(mut state) = self.state.lock() {
@@ -91,7 +97,7 @@ impl Streams {
         }
     }
 
-    /// Drop the request waiting under `key`, whose message was never sent.
+    /// Drops the request waiting under `key`, whose message was never sent.
     pub(crate) fn forget(&self, key: &str) {
         if let Ok(mut state) = self.state.lock() {
             state.waiting.remove(key);
@@ -99,8 +105,10 @@ impl Streams {
         }
     }
 
-    /// Place a message that answers nothing: on the agent's stream, else on
-    /// the latest request still waiting, else keep it for a stream.
+    /// Places a message that answers nothing.
+    ///
+    /// It goes on the agent's stream, else on the latest request still waiting,
+    /// else it is kept for a stream.
     pub(crate) async fn unsolicited(&self, message: Value) {
         let target = self.state.lock().ok().and_then(|state| {
             state
@@ -128,7 +136,7 @@ impl Streams {
         }
     }
 
-    /// Open the agent's stream. `None` when one is open already.
+    /// Opens the agent's stream. `None` when one is open already.
     pub(crate) fn listen(&self) -> Option<mpsc::Receiver<Value>> {
         self.touch();
         let (tx, rx) = mpsc::channel(STREAM);
@@ -149,7 +157,7 @@ impl Streams {
         Some(rx)
     }
 
-    /// End every stream.
+    /// Ends every stream.
     pub(crate) fn clear(&self) {
         if let Ok(mut state) = self.state.lock() {
             state.waiting.clear();

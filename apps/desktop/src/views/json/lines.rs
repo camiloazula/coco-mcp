@@ -14,7 +14,9 @@ use super::plan::{Kind, Plan};
 use super::{LINE_HEIGHT, Run, Toggle, chevron, copy_menu, styled};
 use crate::theme::tokens;
 
-/// One line as a row: its lead (a chevron or its space) and its runs.
+/// Returns one line as a row: its lead and its runs.
+///
+/// The lead is a chevron or its space.
 fn row(indent: u16, lead: Option<AnyElement>, runs: Vec<Run>) -> Div {
     h_flex()
         .h(px(LINE_HEIGHT))
@@ -24,14 +26,16 @@ fn row(indent: u16, lead: Option<AnyElement>, runs: Vec<Run>) -> Div {
         .child(styled(runs))
 }
 
-/// `text` as a JSON string literal: quoted, with line breaks, tabs, control
-/// characters, quotes and backslashes escaped. A row is one line tall, so
-/// a string that kept its line breaks would spill over its neighbours.
+/// Returns `text` as a JSON string literal.
+///
+/// It is quoted, with line breaks, tabs, control characters, quotes and
+/// backslashes escaped. A row is one line tall, so a string that kept its line
+/// breaks would spill over its neighbours.
 fn quoted(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_default()
 }
 
-/// The leaf `value` as text, in its colour.
+/// Returns the leaf `value` as text, in its colour.
 fn leaf(value: &Value, cx: &App) -> Run {
     let theme = *tokens(cx);
     let (text, color) = match value {
@@ -45,7 +49,7 @@ fn leaf(value: &Value, cx: &App) -> Run {
     Run(SharedString::from(text), color)
 }
 
-/// Line `index` of `plan`, drawn from `root`.
+/// Returns line `index` of `plan`, drawn from `root`.
 pub(super) fn line_element(
     plan: &Plan,
     index: usize,

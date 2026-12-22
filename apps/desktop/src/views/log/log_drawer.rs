@@ -1,9 +1,11 @@
-//! Bottom log drawer: 28px header always visible, 260px body when open, or
-//! the whole space between the title bar and the status bar when zoomed.
-//! Rows: `90 | 20 | 200 | 1fr | 60`, gap 12, height 24, mono 12px.
+//! Bottom log drawer.
 //!
-//! The rows that pass the filter are indexed once per frame; each row drawn
-//! is borrowed from the model, and its copy menu is built when it opens.
+//! Its 28px header is always visible. Its body is 260px when open, or the whole
+//! space between the title bar and the status bar when zoomed. Rows: `90 | 20 |
+//! 200 | 1fr | 60`, gap 12, height 24, mono 12px.
+//!
+//! The rows that pass the filter are indexed once per frame; each row drawn is
+//! borrowed from the model, and its copy menu is built when it opens.
 
 mod header;
 mod level_select;
@@ -65,7 +67,7 @@ impl LogDrawer {
     }
 }
 
-/// The scrollable body (only rendered when open).
+/// Returns the scrollable body (only rendered when open).
 pub(crate) fn body(
     workspace: &mut Workspace,
     _window: &mut Window,

@@ -1,7 +1,8 @@
-//! rmcp `CredentialStore` over a [`SecretStore`]: the whole credential set
-//! (client id, tokens, scopes, issuer) is one JSON secret under the server's
-//! keyring id. Keyring calls can block on a system prompt, so they run on
-//! the blocking pool.
+//! The rmcp `CredentialStore` over a [`SecretStore`].
+//!
+//! The whole credential set (client id, tokens, scopes, issuer) is one JSON
+//! secret under the server's keyring id. Keyring calls can block on a system
+//! prompt, so they run on the blocking pool.
 
 use std::sync::Arc;
 
@@ -26,7 +27,7 @@ impl std::fmt::Debug for KeyringCredentialStore {
 }
 
 impl KeyringCredentialStore {
-    /// Store under `key` (the spec's `keyring_id`).
+    /// Creates a store under `key` (the spec's `keyring_id`).
     pub fn new(secrets: Arc<dyn SecretStore>, key: impl Into<String>) -> Self {
         Self {
             secrets,

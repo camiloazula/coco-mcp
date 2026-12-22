@@ -1,6 +1,8 @@
-//! Renders the design screens headlessly (macOS/Metal) and writes
-//! PNGs to `target/screenshots/` for design review. Also asserts the frame
-//! renders and that key elements exist. Skipped on other platforms.
+//! Renders the design screens headlessly (macOS/Metal) and writes PNGs to
+//! `target/screenshots/` for design review.
+//!
+//! Also asserts the frame renders and that key elements exist. Skipped on other
+//! platforms.
 
 #![expect(
     clippy::unwrap_used,

@@ -22,11 +22,15 @@ mod tests;
 pub struct TreeFolds {
     /// The folded nodes: a tree's prefix plus the node's path.
     pub collapsed: HashSet<String>,
-    /// Bumped on every fold, so a tree plans its lines again and the log
-    /// drawer's list re-measures the row whose payload changed height.
+    /// Bumped on every fold.
+    ///
+    /// A tree then plans its lines again, and the log drawer's list re-measures
+    /// the row whose payload changed height.
     pub(crate) revision: u64,
-    /// The scroll position of every tree, so it keeps its place across
-    /// renders and takes the wheel while it can move.
+    /// The scroll position of every tree.
+    ///
+    /// A tree then keeps its place across renders and takes the wheel while it
+    /// can move.
     scrolls: TreeScrolls,
 }
 
@@ -58,7 +62,7 @@ impl TreeFolds {
 }
 
 impl Workspace {
-    /// Toggle callback shared by every JSON tree in the window.
+    /// Returns the toggle callback shared by every JSON tree in the window.
     pub fn collapse_toggle(&self, cx: &Context<Self>) -> Toggle {
         let this = cx.entity();
         Rc::new(move |key: String, open: bool, _window, cx| {
@@ -69,16 +73,19 @@ impl Workspace {
         })
     }
 
-    /// The window's fold sets with `toggle`, for a tree drawn while nothing
-    /// else of the workspace is borrowed mutably.
+    /// Returns the window's fold sets with `toggle`.
+    ///
+    /// They are for a tree drawn while nothing else of the workspace is
+    /// borrowed mutably.
     pub fn folds<'a>(&'a self, toggle: &'a Toggle) -> Folds<'a> {
         self.tree_folds.with(toggle)
     }
 
-    /// Id of the selected server. Tree keys that are only unique within one
-    /// server (log row ids, tool names) are namespaced with it, so folds from
-    /// one server never apply to another's payloads, and a deleted server's
-    /// keys can be found and dropped.
+    /// Returns the id of the selected server, to namespace tree keys with.
+    ///
+    /// Some tree keys are only unique within one server (log row ids, tool
+    /// names). Namespaced, folds from one server never apply to another's
+    /// payloads, and a deleted server's keys can be found and dropped.
     pub fn server_scope(&self, cx: &Context<Self>) -> String {
         self.state
             .read(cx)
@@ -86,8 +93,10 @@ impl Workspace {
             .map_or_else(|| "none".to_owned(), |server| server.record.id.clone())
     }
 
-    /// Tree prefix of the response under the current selection. Keyed by the
-    /// selection rather than by call number, so folds survive a re-run.
+    /// Returns the tree prefix of the response under the current selection.
+    ///
+    /// Keyed by the selection rather than by call number, so folds survive a
+    /// re-run.
     pub fn response_prefix(&self, cx: &App) -> String {
         match self.state.read(cx).response_key() {
             Some((server, mode, name)) => format!("resp:{server}:{mode:?}:{name}"),
@@ -96,14 +105,16 @@ impl Workspace {
     }
 }
 
-/// Keep only the keys that do not belong to what `gone` names.
+/// Keeps only the keys that do not belong to what `gone` names.
 ///
-/// A key belongs to a server when the server's id sits between colons in it,
-/// the way every server-scoped prefix spells it (`log:`, `schema:`, `resp:`
-/// and the rest), and to one of its recorded calls when `hist:` or `args:` is
-/// followed by the call's id. Content trees append letters straight after the
-/// id (`s`, `c0`, `m1`), so the id is matched as a prefix; a call id is a
-/// fixed-length uuid, so no other call's key starts with it.
+/// A key belongs to a server when the server's id sits between colons in it.
+/// Every server-scoped prefix spells it so (`log:`, `schema:`, `resp:` and the
+/// rest). It belongs to one of its recorded calls when `hist:` or `args:` is
+/// followed by the call's id.
+///
+/// Content trees append letters straight after the id (`s`, `c0`, `m1`), so the
+/// id is matched as a prefix. A call id is a fixed-length uuid, so no other
+/// call's key starts with it.
 fn retain_live(keys: &mut HashSet<String>, gone: &Gone) {
     match gone {
         Gone::LogRows { server_id, before } => keys.retain(|key| {

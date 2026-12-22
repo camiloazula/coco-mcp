@@ -1,6 +1,7 @@
-//! What the app says when a server advertised a list and could not deliver
-//! it: the session is kept, the list is empty, and the reason is shown where
-//! its items would have been.
+//! What the app says when a server could not deliver a list it advertised.
+//!
+//! The session is kept, the list is empty, and the reason is shown where its
+//! items would have been.
 
 use gpui_kit::component::v_flex;
 use gpui_kit::{
@@ -11,7 +12,8 @@ use mcp_core::ListFailure;
 
 use crate::theme::tokens;
 
-/// A notice at the top of the list column, one entry per failed list.
+/// Returns a notice at the top of the list column, one entry per failed list.
+///
 /// `None` when every list behind the mode was read.
 pub(super) fn list_notice(failures: &[ListFailure], cx: &App) -> Option<AnyElement> {
     if failures.is_empty() {
@@ -45,9 +47,10 @@ pub(super) fn list_notice(failures: &[ListFailure], cx: &App) -> Option<AnyEleme
     )
 }
 
-/// The detail pane of a mode a failed list left with no items: why there is
-/// nothing to select. Same layout as the pane of a server that is not
-/// connected.
+/// Returns the detail pane of a mode a failed list left with no items.
+///
+/// It says why there is nothing to select. It has the same layout as the pane
+/// of a server that is not connected.
 pub(crate) fn detail_note(noun: &str, failures: &[ListFailure], cx: &App) -> AnyElement {
     let theme = tokens(cx);
     v_flex()

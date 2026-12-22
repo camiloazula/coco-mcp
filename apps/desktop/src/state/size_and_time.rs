@@ -1,6 +1,6 @@
 //! How the sizes and times of the model are written.
 
-/// Human size of a JSON payload.
+/// Returns the human size of a JSON payload.
 pub fn size_label(bytes: usize) -> String {
     if bytes < 1024 {
         format!("{bytes} B")
@@ -11,9 +11,10 @@ pub fn size_label(bytes: usize) -> String {
     }
 }
 
-/// A History row's time, in local time: the time of day for a call made
-/// today, with the date for an older one, so calls from different days never
-/// read as out of order.
+/// Returns a History row's time, in local time.
+///
+/// A call made today shows the time of day, an older one the date too. Calls
+/// from different days then never read as out of order.
 pub(crate) fn when_listed(at: time::OffsetDateTime, now: time::OffsetDateTime) -> String {
     let offset = crate::clock::offset();
     listed_label(
@@ -22,7 +23,7 @@ pub(crate) fn when_listed(at: time::OffsetDateTime, now: time::OffsetDateTime) -
     )
 }
 
-/// [`when_listed`] for two times already in the same offset.
+/// Returns the time [`when_listed`] does, for two times already in one offset.
 pub(super) fn listed_label(at: time::OffsetDateTime, now: time::OffsetDateTime) -> String {
     let formatted = if at.date() == now.date() {
         at.format(time::macros::format_description!(
@@ -40,7 +41,7 @@ pub(super) fn listed_label(at: time::OffsetDateTime, now: time::OffsetDateTime) 
     formatted.unwrap_or_default()
 }
 
-/// `HH:MM:SS.mmm` in the local zone.
+/// Returns `HH:MM:SS.mmm` in the local zone.
 pub(crate) fn time_label(at: time::OffsetDateTime) -> String {
     let local = crate::clock::at(at).to_offset(crate::clock::offset());
     let format = time::macros::format_description!("[hour]:[minute]:[second].[subsecond digits:3]");

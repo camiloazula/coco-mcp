@@ -1,24 +1,28 @@
-//! The names `coco --db` saves live servers under, and the way back from a
-//! name to its server.
+//! The names `coco --db` saves live servers under.
+//!
+//! It also finds the way back from a name to its server.
 //!
 //! A live server is saved under its label, the command line the `Connecting`
 //! line prints, with each word that needs it quoted (`srv '--port=3000'`).
-//! Nobody should have to type that quoting back, so a name given to
-//! `saved:`, `history --server` or `export-config --server` that no server
-//! is saved under is read as a command line: any spelling a shell splits
-//! into the same words finds the server.
+//! Nobody should have to type that quoting back. A name given to `saved:`,
+//! `history --server` or `export-config --server` may be one that no server is
+//! saved under. It is then read as a command line, so any spelling a shell
+//! splits into the same words finds the server.
 
 use mcp_core::{ProtocolMode, ServerRequestPolicy, ServerSpec};
 use mcp_store::{ServerRecord, Store};
 
 use crate::failure::Failure;
 
-/// The saved server a live source is recorded under, if there is one: the
-/// server saved under its label. A stdio label quotes the arguments that
-/// need it, but a database written before it did holds such a server under
-/// its words joined by spaces; that row is kept, so its history and its
-/// `saved:` name carry on, as long as it was saved for the same words (the
-/// joined name cannot tell `srv 'a b'` from `srv a b`).
+/// Returns the saved server a live source is recorded under, if there is one.
+///
+/// It is the server saved under its label. A stdio label quotes the arguments
+/// that need it, but a database written before it did holds such a server under
+/// its words joined by spaces.
+///
+/// That row is kept, so its history and its `saved:` name carry on. It must
+/// have been saved for the same words, because the joined name cannot tell `srv
+/// 'a b'` from `srv a b`.
 pub(crate) fn existing_for(
     store: &Store,
     spec: &ServerSpec,
@@ -45,8 +49,10 @@ pub(crate) fn existing_for(
     Ok(None)
 }
 
-/// [`existing_for`], or a new server saved under the label, connected in
-/// `protocol`.
+/// Returns the saved server of a live source, saving it when there is none.
+///
+/// A new one is saved under the label, connected in `protocol`. An old one is
+/// found by [`existing_for`].
 pub(crate) fn server_for(
     store: &Store,
     spec: &ServerSpec,
@@ -63,11 +69,13 @@ pub(crate) fn server_for(
     }
 }
 
-/// The saved server `name` names: the one saved under exactly that name, or
-/// else the stdio server whose command and arguments are the words of `name`
-/// read as a command line. Of several such servers, the one saved under the
-/// label of those words is the one [`server_for`] records under; any other
-/// tie is refused rather than guessed.
+/// Returns the saved server `name` names.
+///
+/// It is the one saved under exactly that name. Else it is the stdio server
+/// whose command and arguments are the words of `name` read as a command line.
+/// Of several such servers, the one saved under the label of those words is the
+/// one [`server_for`] records under. Any other tie is refused rather than
+/// guessed.
 pub(crate) fn find(store: &Store, name: &str) -> Result<ServerRecord, Failure> {
     if let Some(server) = store.find_server_by_name(name)? {
         return Ok(server);

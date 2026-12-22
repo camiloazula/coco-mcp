@@ -1,10 +1,15 @@
-//! The command-line mode of Coco MCP, `coco-mcp --cli …`, built on the same
-//! core crates as the desktop mode. Everything after `--cli` is the command
-//! line, as it is.
+//! The command-line mode of Coco MCP, `coco-mcp --cli …`.
 //!
-//! Exit codes: 0 ok, 1 breaking change (`diff`), 2 operational failure
-//! (cannot connect, JSON-RPC error, tool returned `isError`, a list `diff`
-//! could not compare because one side failed to read it).
+//! It is built on the same core crates as the desktop mode. Everything after
+//! `--cli` is the command line, as it is.
+//!
+//! Exit codes:
+//!
+//! - 0: ok.
+//! - 1: a breaking change (`diff`).
+//! - 2: an operational failure. It cannot connect, met a JSON-RPC error, or a
+//!   tool returned `isError`. A list `diff` could not compare, because one side
+//!   failed to read it, is one too.
 
 #![forbid(unsafe_code)]
 #![expect(clippy::print_stdout, reason = "a command line prints")]
@@ -30,8 +35,9 @@ const EXIT_OK: u8 = 0;
 const EXIT_BREAKING: u8 = 1;
 const EXIT_FAILURE: u8 = 2;
 
-/// Run the command line in `args`, the words after `--cli`, and return the
-/// process exit code. The words are parsed as they are; `--color` is read
+/// Runs the command line in `args` and returns the process exit code.
+///
+/// `args` are the words after `--cli`, parsed as they are. `--color` is read
 /// from the process arguments first so even the help obeys it.
 pub fn run_cli<I, T>(args: I) -> ExitCode
 where

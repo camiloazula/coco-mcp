@@ -1,13 +1,14 @@
 //! A stdio server's command and arguments as one line of text.
 //!
-//! The line is what a POSIX shell would split back into the same words:
-//! single and double quotes group, a backslash escapes, and an unquoted word
-//! that starts with `#` begins a comment, as in a shell. Nothing is expanded;
-//! `$HOME` and `~` stay as written, because the process is spawned directly
-//! and never sees a shell.
+//! The line is what a POSIX shell would split back into the same words. Single
+//! and double quotes group, and a backslash escapes. An unquoted word that
+//! starts with `#` begins a comment, as in a shell. Nothing is expanded:
+//! `$HOME` and `~` stay as written, because the process is spawned directly and
+//! never sees a shell.
 
-/// Join `words` into one line, quoting each word that needs it, so that
-/// [`split_command_line`] gives the same words back.
+/// Joins `words` into one line, quoting each word that needs it.
+///
+/// Read by [`split_command_line`], the line gives the same words back.
 pub fn command_line<'a>(words: impl IntoIterator<Item = &'a str>) -> String {
     let words: Vec<&str> = words.into_iter().collect();
     // The only quoting error is a NUL byte, which no process argument can
@@ -20,7 +21,7 @@ pub fn command_line<'a>(words: impl IntoIterator<Item = &'a str>) -> String {
 #[error("the command line has an unclosed quote or a trailing backslash")]
 pub struct UnfinishedCommandLine;
 
-/// Split a typed command line into the program and its arguments.
+/// Splits a typed command line into the program and its arguments.
 pub fn split_command_line(text: &str) -> Result<Vec<String>, UnfinishedCommandLine> {
     shlex::split(text).ok_or(UnfinishedCommandLine)
 }

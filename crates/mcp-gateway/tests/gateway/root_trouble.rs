@@ -261,8 +261,9 @@ async fn a_server_that_cannot_open_leaves_a_trace_in_its_log() {
     harness.gateway.stop().await;
 }
 
-/// A server that answers every POST with an event stream that carries a
-/// notification and ends: it never answers the request.
+/// Returns a server that answers every POST without answering the request.
+///
+/// Its event stream carries a notification and ends.
 async fn unanswering_sse_server() -> String {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

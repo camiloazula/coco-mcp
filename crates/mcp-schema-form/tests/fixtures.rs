@@ -1,6 +1,10 @@
-//! Every fixture schema must (1) build a model without panicking, (2) produce
-//! a default value that validates against the original schema, and
-//! (3) round-trip that value through `state_from_value`.
+//! Every fixture schema gives a form that works.
+//!
+//! It must:
+//!
+//! 1. build a model without panicking;
+//! 2. produce a default value that validates against the original schema;
+//! 3. round-trip that value through `state_from_value`.
 
 #![expect(
     clippy::unwrap_used,
@@ -27,7 +31,7 @@ fn fixture(name: &str) -> Vec<(String, Value)> {
         .collect()
 }
 
-/// `path` (`$.a.b`) names a required text field with `minLength >= 1`.
+/// Whether `path` (`$.a.b`) names a required text field with `minLength >= 1`.
 fn is_empty_min_length(model: &FormModel, path: &str) -> bool {
     let mut current = model;
     for segment in path
@@ -53,9 +57,9 @@ fn check_all(name: &str) -> Vec<(String, FormModel)> {
             model.kind()
         );
         let value = model.default_json();
-        // A fresh form starts every string empty on purpose; a required
-        // string with `minLength` is therefore the one violation the initial
-        // state is allowed to carry (the UI shows it as a validation error).
+        // A fresh form starts every string empty on purpose. A required string
+        // with `minLength` is therefore the one violation the initial state is
+        // allowed to carry (the UI shows it as a validation error).
         let issues: Vec<_> = validate(&schema, &value)
             .into_iter()
             .filter(|i| !is_empty_min_length(&model, &i.path))

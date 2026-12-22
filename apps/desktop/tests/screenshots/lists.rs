@@ -18,7 +18,7 @@ use crate::harness::{
 };
 use crate::protocol::{Live, open};
 
-/// ⌘K: open, filter, confirm (dispatches the item's action), Esc closes.
+/// Drives ⌘K: open, filter, confirm (dispatches the item's action), Esc closes.
 pub(crate) fn palette_flow(
     cx: &mut HeadlessAppContext,
     handle: gpui_kit::WindowHandle<Root>,
@@ -79,7 +79,7 @@ pub(crate) fn palette_flow(
     .unwrap();
 }
 
-/// History mode: rows, detail, replay and "Open in form".
+/// Drives History mode: rows, detail, replay and "Open in form".
 pub(crate) fn history_flow(
     cx: &mut HeadlessAppContext,
     handle: gpui_kit::WindowHandle<Root>,
@@ -150,8 +150,9 @@ pub(crate) fn history_flow(
     assert_eq!(value, json!(5.5), "the loaded arguments were resent");
 }
 
-/// Connect to schema v1 of the mock with a stored v2 snapshot:
-/// the banner reports the classified changes.
+/// Connects to schema v1 of the mock with a stored v2 snapshot.
+///
+/// The banner reports the classified changes.
 pub(crate) fn diff_banner_flow() {
     let mock = mock_binary();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
@@ -425,9 +426,10 @@ fn store_with_calls() -> mcp_store::Store {
     store
 }
 
-/// A saved server's recorded calls are not read at startup. History says
-/// it is reading them, they arrive off the UI thread newest first, and an
-/// export asked for from another mode waits for them.
+/// Checks that a saved server's recorded calls are not read at startup.
+///
+/// History says it is reading them, they arrive off the UI thread newest first,
+/// and an export asked for from another mode waits for them.
 pub(crate) fn lazy_history_flow() {
     let store = store_with_calls();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
@@ -477,9 +479,10 @@ fn history_says_it_is_reading(live: &mut Live, weather: usize) {
             assert_eq!(state.servers[weather].history.load(), HistoryLoad::Loading);
             assert_eq!(state.count(Mode::History), None);
 
-            // A call recorded while the stored ones are read (here the newest
-            // of them, which the read then lists once) stays out of sight:
-            // no count, no key selects it, and no detail is drawn for it.
+            // A call recorded while the stored ones are read stays out of
+            // sight: no count, no key selects it, and no detail is drawn for
+            // it. Here it is the newest of them, which the read then lists
+            // once.
             let id = state.servers[weather].record.id.clone();
             let newest = live.store.list_calls(Some(&id), 1).unwrap().remove(0);
             live.state.update(cx, |state, cx| {
@@ -597,10 +600,12 @@ fn export_waits_for_the_read(live: &mut Live, weather: usize, files: usize) {
     );
 }
 
-/// A server with three thousand tools: the list builds only the rows in
-/// view, a wheel brings later rows in, and a key that moves the selection
-/// past the bottom edge scrolls it back into view. A recorded call opened
-/// in the form selects its tool far down the list and scrolls it into view.
+/// Drives a server with three thousand tools.
+///
+/// The list builds only the rows in view, and a wheel brings later rows in. A
+/// key that moves the selection past the bottom edge scrolls it back into view.
+/// A recorded call opened in the form selects its tool far down the list and
+/// scrolls it into view.
 pub(crate) fn long_list_flow() {
     let mut model = demo_state(true);
     let tools: Vec<_> = (0..3_000)
@@ -684,9 +689,10 @@ pub(crate) fn long_list_flow() {
     .unwrap();
 }
 
-/// History, with calls agents made through the gateway beside one made
-/// in Coco: the agent's name in the list, and whose call it was in the
-/// detail, where it can be replayed.
+/// Draws History with calls agents made through the gateway.
+///
+/// They are beside one made in Coco. The agent's name is in the list, and whose
+/// call it was in the detail, where it can be replayed.
 pub(crate) fn history_agent_calls() {
     use mcp_store::{CallKind, CallRecord, CallStatus};
     let mut state = demo_state(true);

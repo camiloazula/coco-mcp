@@ -1,5 +1,7 @@
-//! Reproducing a request outside Coco MCP: as a JSON-RPC message, or as
-//! a `curl` command for a streamable HTTP server.
+//! Reproducing a request outside Coco MCP.
+//!
+//! It is written as a JSON-RPC message, or as a `curl` command for a streamable
+//! HTTP server.
 
 use std::collections::BTreeMap;
 
@@ -22,17 +24,19 @@ pub enum Frame {
     Error,
 }
 
-/// The JSON-RPC 2.0 message Coco MCP would send. The id is always `1`:
-/// the copy is a standalone request, not a message from a live session.
+/// Returns the JSON-RPC 2.0 message Coco MCP would send.
+///
+/// The id is always `1`: the copy is a standalone request, not a message from a
+/// live session.
 pub fn json_rpc(method: &str, params: &Value) -> Value {
     wire_message(Frame::Request, Some(&json!(1)), method, params)
 }
 
-/// Rebuild a message from the parts the log keeps.
+/// Rebuilds a message from the parts the log keeps.
 ///
-/// The log drawer shows one field of each frame, because that is what a
-/// person reads; copying a row should still give the frame that went over
-/// the wire, which is what a bug report or a replay needs.
+/// The log drawer shows one field of each frame, because that is what a person
+/// reads. Copying a row should still give the frame that went over the wire,
+/// which is what a bug report or a replay needs.
 pub fn wire_message(frame: Frame, id: Option<&Value>, method: &str, payload: &Value) -> Value {
     let id = id.cloned().unwrap_or(Value::Null);
     match frame {
@@ -68,7 +72,7 @@ pub struct Curl<'a> {
     pub body: &'a Value,
 }
 
-/// A `curl` command that posts `body` to the server.
+/// Returns a `curl` command that posts `body` to the server.
 ///
 /// The two MCP headers are always present: a streamable HTTP endpoint answers
 /// either JSON or an event stream, and rejects a request that does not accept
@@ -99,8 +103,9 @@ pub fn curl(request: Curl<'_>) -> String {
     format!("{}\n", lines.join(" \\\n"))
 }
 
-/// The `Authorization` header, or `None` for an unauthenticated server. The
-/// token is the placeholder, double-quoted so the shell expands it.
+/// Returns the `Authorization` header, or `None` for an unauthenticated server.
+///
+/// The token is the placeholder, double-quoted so the shell expands it.
 fn authorization(request: &Curl<'_>) -> Option<String> {
     match request.auth {
         AuthRef::None => None,
@@ -108,7 +113,7 @@ fn authorization(request: &Curl<'_>) -> Option<String> {
     }
 }
 
-/// Single-quote for a POSIX shell: `it's` becomes `'it'\''s'`.
+/// Quotes `text` for a POSIX shell: `it's` becomes `'it'\''s'`.
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }

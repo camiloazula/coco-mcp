@@ -8,14 +8,16 @@ use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, HeadlessAppContext, point, px, size};
 
-/// The row the app files for `event`, from a borrowed event.
+/// Returns the row the app files for `event`, from a borrowed event.
 pub(crate) fn log_row(event: &mcp_core::Event) -> Option<LogRow> {
     coco_mcp::state::incoming(event.clone()).row
 }
 
-/// The address of the `n`th HTTP mock the flows start: a fixed port,
-/// since the URL is on screen and a render must read the same on every
-/// run, and one per server, so none waits for another to let go.
+/// Returns the address of the `n`th HTTP mock the flows start.
+///
+/// Its port is fixed, since the URL is on screen and a render must read the
+/// same on every run. There is one per server, so none waits for another to let
+/// go.
 pub(crate) fn http_addr(n: u16) -> String {
     format!("127.0.0.1:{}", 47_800 + n)
 }
@@ -68,13 +70,14 @@ pub(crate) fn capture(name: &str, state: AppState, dark: bool) {
     eprintln!("wrote {}", path.display());
 }
 
-/// Index of the list row whose label is `name` in the current mode.
-/// The mock server binary the live flows spawn. A flow that needs it
-/// fails when it was not built rather than passing without running.
+/// Returns the mock server binary the live flows spawn.
 ///
-/// The command is on screen, so the flows reach the binary through a
-/// link at [`MOCK_LINK`]: a render must read the same in every checkout
-/// and on every machine, whatever the path to the workspace.
+/// A flow that needs it fails when it was not built rather than passing without
+/// running.
+///
+/// The command is on screen, so the flows reach the binary through a link at
+/// [`MOCK_LINK`]. A render must read the same in every checkout and on every
+/// machine, whatever the path to the workspace.
 pub(crate) fn mock_binary() -> PathBuf {
     static LINK: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     LINK.get_or_init(|| {
@@ -98,6 +101,7 @@ pub(crate) fn mock_binary() -> PathBuf {
 /// Where [`mock_binary`] links the mock server from.
 const MOCK_LINK: &str = "/tmp/coco-mcp-flows/mcp-mockserver";
 
+/// Returns the index of the list row whose label is `name` in the current mode.
 pub(crate) fn item_index(
     cx: &mut HeadlessAppContext,
     state: &gpui_kit::Entity<AppState>,
@@ -113,9 +117,10 @@ pub(crate) fn item_index(
     })
 }
 
-/// Click row `index` of the item list, scrolled to it first: a list drawn
-/// above the log drawer shows fewer rows than the mock server lists, and
-/// a row out of view is not built.
+/// Clicks row `index` of the item list, scrolled to it first.
+///
+/// A list drawn above the log drawer shows fewer rows than the mock server
+/// lists, and a row out of view is not built.
 pub(crate) fn click_item(window: &mut gpui_kit::Window, index: usize, cx: &mut gpui_kit::App) {
     if window.try_find(("item", index)).is_none() {
         let down = point(px(0.), px(-28. * index as f32));
@@ -125,7 +130,7 @@ pub(crate) fn click_item(window: &mut gpui_kit::Window, index: usize, cx: &mut g
     window.click(("item", index), cx);
 }
 
-/// Wait until the server has asked something (a dialog is open).
+/// Waits until the server has asked something (a dialog is open).
 pub(crate) fn wait_for_request(
     cx: &mut HeadlessAppContext,
     handle: gpui_kit::WindowHandle<Root>,
@@ -159,8 +164,10 @@ pub(crate) fn response_text(
     })
 }
 
-/// Wait until server 0 has failed to start and the log holds, from row
-/// `from` on, both its failure and the reason it wrote to stderr.
+/// Waits until server 0 has failed to start and the log says so.
+///
+/// From row `from` on, the log holds both its failure and the reason it wrote
+/// to stderr.
 pub(crate) fn wait_for_failed_start(
     cx: &mut HeadlessAppContext,
     state: &gpui_kit::Entity<AppState>,
@@ -187,14 +194,14 @@ pub(crate) fn wait_for_failed_start(
     panic!("the server did not fail with its reason in the log");
 }
 
-/// What identifies a log row across renders: its clock, method and body.
+/// Returns what identifies a log row across renders: its clock, method and body.
 pub(crate) fn log_lines(log: &[LogRow]) -> Vec<(String, String, String)> {
     log.iter()
         .map(|row| (row.time.clone(), row.method.clone(), row.body.clone()))
         .collect()
 }
 
-/// Wait until the current selection has a finished response.
+/// Waits until the current selection has a finished response.
 pub(crate) fn wait_for_response(
     cx: &mut HeadlessAppContext,
     handle: gpui_kit::WindowHandle<Root>,
@@ -230,12 +237,12 @@ pub(crate) fn snap(cx: &mut HeadlessAppContext, handle: gpui_kit::WindowHandle<R
         .unwrap();
 }
 
-/// What is on the clipboard right now.
+/// Returns what is on the clipboard right now.
 pub(crate) fn clipboard(cx: &mut HeadlessAppContext) -> Option<String> {
     cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
 }
 
-/// Press `keys` in `main`, then let what it started run.
+/// Presses `keys` in `main`, then lets what it started run.
 pub(crate) fn press_in(
     cx: &mut HeadlessAppContext,
     main: gpui_kit::WindowHandle<Root>,

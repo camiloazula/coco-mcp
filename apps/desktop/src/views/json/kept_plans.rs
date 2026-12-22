@@ -9,23 +9,26 @@ use serde_json::Value;
 use super::Folds;
 use super::plan::{Plan, plan};
 
-/// Tree root keys, each with the value and the fold revision its plan was
-/// made under.
+/// Tree root keys, each with its plan.
+///
+/// The value and the fold revision the plan was made under are kept with it.
 type Plans = HashMap<String, (Weak<Value>, u64, Rc<Plan>)>;
 
 thread_local! {
-    /// The line plan of each tree, by its root key. A plan walks the whole
-    /// value, so a tree drawn on every frame from one value, such as a
-    /// response's text parsed once in `Decoded`, plans it once per fold. A
-    /// value built afresh for each render (the one clone `json_tree` makes)
-    /// plans again, costing what that clone already costs. Plans of values
-    /// since dropped are let go.
+    /// The line plan of each tree, by its root key.
+    ///
+    /// A plan walks the whole value, so a tree drawn on every frame from one
+    /// value, such as a response's text parsed once in `Decoded`, plans it once
+    /// per fold. A value built afresh for each render (the one clone
+    /// `json_tree` makes) plans again, costing what that clone already costs.
+    /// Plans of values since dropped are let go.
     static PLANS: RefCell<Plans> = RefCell::new(HashMap::new());
 }
 
-/// The plan of the tree keyed `key` over `root` under `folds`, planned only
-/// when `root` is not the value it was last planned from or the folds have
-/// changed since.
+/// Returns the plan of the tree keyed `key` over `root` under `folds`.
+///
+/// It is planned only when `root` is not the value it was last planned from or
+/// the folds have changed since.
 pub(super) fn planned(root: &Rc<Value>, key: &str, folds: &Folds<'_>) -> Rc<Plan> {
     PLANS.with(|plans| {
         let mut plans = plans.borrow_mut();

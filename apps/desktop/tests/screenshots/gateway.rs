@@ -1,6 +1,8 @@
-//! Headless flow for the gateway: an agent reaches the mock server through
-//! it, what it sends and gets back lands in the server's log under its name,
-//! and what is changed in Settings reaches the running gateway.
+//! Headless flow for the gateway.
+//!
+//! An agent reaches the mock server through it. What it sends and gets back
+//! lands in the server's log under its name, and what is changed in Settings
+//! reaches the running gateway.
 
 use std::time::Duration;
 

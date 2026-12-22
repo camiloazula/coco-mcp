@@ -14,8 +14,9 @@ use crate::demo::demo_state;
 use crate::harness::{clipboard, log_row, snap};
 use crate::protocol::{Live, open};
 
-/// Copying and exporting: the two ways data leaves the app. Drives
-/// the clipboard through the real UI and the exports through the payload
+/// Drives copying and exporting, the two ways data leaves the app.
+///
+/// The clipboard goes through the real UI. The exports go through the payload
 /// builders the menu bar and the palette also call.
 pub(crate) fn copy_and_export_flow() {
     use mcp_core::AuthRef;
@@ -392,8 +393,9 @@ fn tree_node_copies(live: &mut Live, remote: usize) {
     );
 }
 
-/// Read a small client configuration, the way the File menu does once
-/// the open panel has handed back a file.
+/// Reads a small client configuration, the way the File menu does.
+///
+/// The menu does so once the open panel has handed back a file.
 pub(crate) fn import_small_config(workspace: &gpui_kit::Entity<Workspace>, cx: &mut gpui_kit::App) {
     workspace.update(cx, |workspace, cx| {
         import_config(

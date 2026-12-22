@@ -56,9 +56,9 @@ impl Ctx {
                 }
             });
         }
-        // A terminal has no dialog to answer server requests, and with
-        // `--events` the sink has a listener, so the asking default would
-        // wait out its timeout: refuse, decline and advertise no roots.
+        // A terminal has no dialog to answer server requests. With `--events`
+        // the sink has a listener, so the asking default would wait out its
+        // timeout. Refuse, decline and advertise no roots instead.
         let policy = ServerRequestPolicy {
             sampling: SamplingPolicy::Reject,
             elicitation: ElicitationPolicy::Decline,
@@ -80,9 +80,10 @@ impl Ctx {
         Ok(Session::connect(spec, options).await?)
     }
 
-    /// Resolve a source to a snapshot: read a file, look one up in the
-    /// database, or connect and take one (storing it when `--db` is set and
-    /// every list was read).
+    /// Resolves a source to a snapshot.
+    ///
+    /// It reads a file, looks one up in the database, or connects and takes
+    /// one. One taken is stored when `--db` is set and every list was read.
     pub(crate) async fn load_snapshot(
         &self,
         source: &SourceArgs,
@@ -107,9 +108,9 @@ impl Ctx {
             Source::Server(spec) => {
                 let session = self.connect(spec.clone(), source).await?;
                 let snapshot = session.snapshot().await?;
-                // The other lists are still worth printing, but the store
-                // keeps no snapshot with a list that failed (the app follows
-                // the same rule), so a `saved:` baseline has every list.
+                // The other lists are still worth printing, but the store keeps
+                // no snapshot with a list that failed. The app follows the same
+                // rule, so a `saved:` baseline has every list.
                 if let Some(id) = self.server_id(&spec, source)?
                     && let Some(store) = &self.store
                     && store.add_snapshot(&id, &snapshot)?.is_none()
@@ -124,8 +125,10 @@ impl Ctx {
         }
     }
 
-    /// The era to connect `spec` in: `--protocol` when given, else the mode
-    /// the server is saved with in `--db`, else legacy.
+    /// Returns the era to connect `spec` in.
+    ///
+    /// It is `--protocol` when given, else the mode the server is saved with in
+    /// `--db`, else legacy.
     fn protocol(&self, spec: &ServerSpec, source: &SourceArgs) -> Result<ProtocolMode, Failure> {
         if let Some(mode) = &source.protocol {
             return ProtocolMode::parse(mode).ok_or_else(|| Failure::UnknownProtocol(mode.clone()));
@@ -137,8 +140,10 @@ impl Ctx {
         Ok(saved.map(|server| server.protocol).unwrap_or_default())
     }
 
-    /// Persist the server under a name derived from its spec, in the mode it
-    /// was connected in, and return its id.
+    /// Persists the server under a name derived from its spec, and returns its
+    /// id.
+    ///
+    /// It is saved in the mode it was connected in.
     pub(crate) fn server_id(
         &self,
         spec: &ServerSpec,

@@ -11,7 +11,7 @@ pub struct DocFile {
     pub contents: String,
 }
 
-/// A folder name for a server's docs: `weather-docs`.
+/// Returns a folder name for a server's docs: `weather-docs`.
 pub fn folder_name(server: &str) -> String {
     let mut stem = String::new();
     for ch in server.chars() {
@@ -29,7 +29,7 @@ pub fn folder_name(server: &str) -> String {
     }
 }
 
-/// Which of `names` already exist in `dir`, and would be replaced.
+/// Returns which of `names` already exist in `dir`, and would be replaced.
 pub fn existing(dir: &Path, names: &[&'static str]) -> Vec<&'static str> {
     names
         .iter()
@@ -38,8 +38,10 @@ pub fn existing(dir: &Path, names: &[&'static str]) -> Vec<&'static str> {
         .collect()
 }
 
-/// Write `files` into `dir`, creating it when missing. Only these files are
-/// written; nothing else in the folder is touched. Blocking.
+/// Writes `files` into `dir`, creating it when missing.
+///
+/// Only these files are written; nothing else in the folder is touched.
+/// Blocking.
 pub fn write(dir: &Path, files: &[DocFile]) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     for file in files {

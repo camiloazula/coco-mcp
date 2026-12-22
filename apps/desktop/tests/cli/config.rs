@@ -79,8 +79,9 @@ fn export_config_prints_saved_servers_without_secrets() {
     let _ = std::fs::remove_file(&db);
 }
 
-/// A file with an entry the store refuses lands nowhere: the servers
-/// before it are not left behind for a rerun to skip.
+/// Checks that a file with an entry the store refuses lands nowhere.
+///
+/// The servers before it are not left behind for a rerun to skip.
 #[test]
 fn import_config_saves_a_file_whole_or_not_at_all() {
     let db = temp_path("import-whole.db");

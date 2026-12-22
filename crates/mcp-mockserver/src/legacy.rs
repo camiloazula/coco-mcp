@@ -1,11 +1,12 @@
-//! A transport that answers `server/discover` itself, the way a server that
-//! only knows the `initialize` handshake does.
+//! A transport that answers `server/discover` itself.
+//!
+//! A server that only knows the `initialize` handshake does the same.
 //!
 //! Hand-written because refusing discovery inside the handler is not enough
-//! over stdio: once `rmcp`'s server has seen a request other than
-//! `initialize` first, it keeps requiring per-request metadata, and so turns
-//! away the handshake client that falls back after the refusal. Answering
-//! before the server sees the request leaves it a plain legacy server.
+//! over stdio. Once `rmcp`'s server has seen a request other than `initialize`
+//! first, it keeps requiring per-request metadata. It would then turn away the
+//! handshake client that falls back after the refusal. Answering before the
+//! server sees the request leaves it a plain legacy server.
 
 use rmcp::RoleServer;
 use rmcp::model::{
@@ -22,7 +23,7 @@ pub struct RefuseDiscover<T> {
 }
 
 impl<T> RefuseDiscover<T> {
-    /// Wrap `inner`.
+    /// Wraps `inner`.
     pub fn new(inner: T) -> Self {
         Self { inner }
     }

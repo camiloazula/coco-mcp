@@ -23,13 +23,16 @@ pub(super) struct UnansweredCall {
 /// An agent that never has its requests answered
 /// cannot grow the table without end. The oldest go first.
 pub(super) const MAX_UNANSWERED: usize = 4096;
-/// Calls kept in History for each server's agents: older ones are deleted,
-/// the History list shows no more than this many anyway.
+/// Calls kept in History for each server's agents.
+///
+/// Older ones are deleted: the History list shows no more than this many
+/// anyway.
 const MAX_AGENT_CALLS: usize = 500;
 
-/// What an agent's request is, when it is a call that History keeps: a tool
-/// call, a resource read or a prompt. The same shapes Coco records for its
-/// own calls, so a replay of one is the same request.
+/// Returns what an agent's request is, when History keeps such a call.
+///
+/// It keeps a tool call, a resource read or a prompt. The shapes are those Coco
+/// records for its own calls, so a replay of one is the same request.
 pub(super) fn call_of(method: &str, params: Option<&Value>) -> Option<UnansweredCall> {
     let params = params?;
     let name = |field: &str| params.get(field)?.as_str().map(str::to_owned);
@@ -69,10 +72,14 @@ pub(super) struct Answer {
     pub(super) elapsed: Option<std::time::Duration>,
 }
 
-/// The id a message answers and how, when it is a server's answer: a result
-/// (a tool's own error is one, recorded as such) or a JSON-RPC error, which
-/// is written as Coco writes its own: the code and message as the error, and
-/// the structured `data` as the result only when the server sent some.
+/// Returns the id a message answers and how, when it is a server's answer.
+///
+/// An answer is a result or a JSON-RPC error. A tool's own error is a result,
+/// recorded as such.
+///
+/// A JSON-RPC error is written as Coco writes its own. Its code and message are
+/// the error, and the structured `data` is the result only when the server sent
+/// some.
 pub(super) fn answer_of(kind: &EventKind) -> Option<(&Value, Answer)> {
     match kind {
         EventKind::Response {
@@ -120,15 +127,18 @@ pub(super) fn answer_of(kind: &EventKind) -> Option<(&Value, Answer)> {
     }
 }
 
-/// How a request is told from another of the same agent's: its connection
-/// and its id.
+/// Returns how a request is told from another of the same agent's.
+///
+/// The key is its connection and its id.
 pub(super) fn pending_key(agent: &str, id: &Value) -> String {
     format!("{agent}#{id}")
 }
 
 impl AppState {
-    /// Keep a call an agent made in History: its request is remembered, and
-    /// when its answer comes the pair is recorded under the agent's name.
+    /// Keeps a call an agent made in History.
+    ///
+    /// Its request is remembered, and when its answer comes the pair is
+    /// recorded under the agent's name.
     pub(super) fn relay_call(&mut self, key: &str, kind: &EventKind, cx: &mut Context<Self>) {
         match kind {
             EventKind::Request {
@@ -164,7 +174,7 @@ impl AppState {
         }
     }
 
-    /// Record a call an agent made, once its answer is in.
+    /// Records a call an agent made, once its answer is in.
     fn record_agent_call(
         &mut self,
         key: &str,

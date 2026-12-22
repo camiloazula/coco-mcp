@@ -16,7 +16,7 @@ pub enum Dir {
 }
 
 impl Dir {
-    /// The glyph of the arrow column, which a copied line repeats.
+    /// Returns the glyph of the arrow column, which a copied line repeats.
     pub fn arrow(self) -> &'static str {
         match self {
             Self::Out => "→",
@@ -29,8 +29,10 @@ impl Dir {
 /// One row of the log drawer.
 #[derive(Debug, Clone)]
 pub struct LogRow {
-    /// When the event was observed. Kept alongside `time` because the
-    /// drawer shows a local clock while an export writes RFC 3339.
+    /// When the event was observed.
+    ///
+    /// Kept alongside `time` because the drawer shows a local clock while an
+    /// export writes RFC 3339.
     pub at: time::OffsetDateTime,
     /// `HH:MM:SS.mmm`.
     pub time: String,
@@ -42,52 +44,65 @@ pub struct LogRow {
     pub body: String,
     /// Size of the payload the event carried, `212 B` / `2.1 KB`.
     pub size: String,
-    /// Full payload for the expanded view, or the marker that stands in for
-    /// one over [`LOG_PAYLOAD_LIMIT`].
+    /// Full payload for the expanded view.
+    ///
+    /// One over [`LOG_PAYLOAD_LIMIT`] is replaced by the marker that stands in
+    /// for it.
     pub payload: Value,
     /// Which JSON-RPC frame the row is, for rebuilding the wire message.
+    ///
     /// `None` for a row that was never one (stderr, a state change).
     pub frame: Option<mcp_exchange::Frame>,
     /// The frame's JSON-RPC id, when it had one.
     pub id: Option<Value>,
-    /// Whether this row is a JSON-RPC error, a failure, or a server log
-    /// message at `error` or above.
+    /// Whether this row is an error.
+    ///
+    /// It is one for a JSON-RPC error, a failure, or a server log message at
+    /// `error` or above.
     pub is_error: bool,
     /// The level of a server log message (`notifications/message`).
     pub level: Option<String>,
-    /// Whether this row marks where a new session starts; the rows before it
-    /// belong to the connection that ended.
+    /// Whether this row marks where a new session starts.
+    ///
+    /// The rows before it belong to the connection that ended.
     pub session_break: bool,
-    /// Compact bytes of the payload the event carried, when that was over
-    /// [`LOG_PAYLOAD_LIMIT`] and `payload` keeps only its head.
+    /// Compact bytes of the payload the event carried, when some were left out.
+    ///
+    /// The payload was then over [`LOG_PAYLOAD_LIMIT`], and `payload` keeps
+    /// only its head.
     pub truncated: Option<usize>,
-    /// Serialized bytes of what the row keeps (its payload or marker as
-    /// compact JSON, its body and its method), counted against
-    /// [`LOG_BYTE_BUDGET`](crate::state::LOG_BYTE_BUDGET). The parsed payload
-    /// can take a few times that.
+    /// Serialized bytes of what the row keeps.
+    ///
+    /// They are its payload or marker as compact JSON, its body and its method,
+    /// counted against [`LOG_BYTE_BUDGET`](crate::state::LOG_BYTE_BUDGET). The
+    /// parsed payload can take a few times that.
     pub(crate) bytes: usize,
-    /// The agent whose traffic through the gateway this row is, by the name
-    /// it gave; `None` for what Coco itself sent and heard.
+    /// The agent whose traffic through the gateway this row is.
+    ///
+    /// It is the name the agent gave; `None` for what Coco itself sent and
+    /// heard.
     pub agent: Option<String>,
-    /// [`Self::text`] lowercased ([`crate::find::lower`]), which the
-    /// drawer's text filter is looked for in: built once with the row, so a
-    /// keystroke costs one pass over strings already made. Not counted in
-    /// `bytes`.
+    /// The row's [`Self::text`] lowercased, for the drawer's text filter.
+    ///
+    /// It is built once with the row ([`crate::find::lower`]), so a keystroke
+    /// costs one pass over strings already made. Not counted in `bytes`.
     pub(crate) search: String,
-    /// The row's id in its server's log, handed out in order by
-    /// [`ServerLog::push`](crate::state::ServerLog::push) (not the
-    /// JSON-RPC `id`). An index shifts when older rows leave; this does not,
-    /// so folds, list measurements, the copy menu and the expanded row key on
-    /// it.
+    /// The row's id in its server's log (not the JSON-RPC `id`).
+    ///
+    /// It is handed out in order by
+    /// [`ServerLog::push`](crate::state::ServerLog::push). An index shifts when
+    /// older rows leave; this does not. So folds, list measurements, the copy
+    /// menu and the expanded row key on it.
     pub row_id: u64,
 }
 
 impl LogRow {
-    /// A row carrying `payload`, printed once for both its size and its body.
+    /// Returns a row carrying `payload`, printed once for both its size and its
+    /// body.
     ///
-    /// A payload over [`LOG_PAYLOAD_LIMIT`] is replaced by a marker holding
-    /// its head and its original size, so the row, its copy menu and a log
-    /// export all say what was left out.
+    /// A payload over [`LOG_PAYLOAD_LIMIT`] is replaced by a marker holding its
+    /// head and its original size. The row, its copy menu and a log export then
+    /// all say what was left out.
     pub(crate) fn new(
         at: time::OffsetDateTime,
         dir: Dir,
@@ -141,9 +156,11 @@ impl LogRow {
         }
     }
 
-    /// The payload as the text filter reads it, in its own case: a string's
-    /// own text, the kept head of a payload over [`LOG_PAYLOAD_LIMIT`], and
-    /// anything else as the compact JSON the row's preview starts.
+    /// Returns the payload as the text filter reads it, in its own case.
+    ///
+    /// - A string is its own text.
+    /// - A payload over [`LOG_PAYLOAD_LIMIT`] is its kept head.
+    /// - Anything else is the compact JSON the row's preview starts.
     pub(crate) fn text(&self) -> std::borrow::Cow<'_, str> {
         use std::borrow::Cow;
         match &self.payload {
@@ -156,8 +173,10 @@ impl LogRow {
         }
     }
 
-    /// Whether the text filter `needle`, lowercase, is in the row's method,
-    /// its agent's name or its payload, whatever their case.
+    /// Whether the row has the text filter `needle`, lowercase, in it.
+    ///
+    /// It is looked for in the row's method, its agent's name and its payload,
+    /// whatever their case.
     pub(crate) fn matches(&self, needle: &str) -> bool {
         let named = |text: &str| crate::find::find(text, needle).is_some();
         named(&self.method)
@@ -165,8 +184,10 @@ impl LogRow {
             || self.search.contains(needle)
     }
 
-    /// The separator a reconnect leaves between the previous session's rows
-    /// and the new ones. It is a note, so an export writes it as one.
+    /// Returns the separator a reconnect leaves between the previous session's
+    /// rows and the new ones.
+    ///
+    /// It is a note, so an export writes it as one.
     pub fn session_break(at: time::OffsetDateTime) -> Self {
         let payload =
             Value::String("new session · earlier rows are from the previous connection".into());
@@ -176,7 +197,7 @@ impl LogRow {
         }
     }
 
-    /// The message as it went over the wire, for a row that was one.
+    /// Returns the message as it went over the wire, for a row that was one.
     pub fn message(&self) -> Option<Value> {
         Some(mcp_exchange::wire_message(
             self.frame?,
@@ -187,12 +208,16 @@ impl LogRow {
     }
 }
 
-/// Payload bytes one log row keeps: a row is for reading a message's shape,
-/// and a call's whole result stays in its response pane.
+/// Payload bytes one log row keeps.
+///
+/// A row is for reading a message's shape, and a call's whole result stays in
+/// its response pane.
 pub const LOG_PAYLOAD_LIMIT: usize = 64 * 1024;
 
-/// The one-line body of a row: a string payload's own text, anything else
-/// the compact JSON `head` already printed for it.
+/// Returns the one-line body of a row.
+///
+/// It is a string payload's own text. For anything else it is the compact JSON
+/// `head` already printed for it.
 fn preview(value: &Value, head: &str) -> String {
     let text = match value {
         Value::Null => "",

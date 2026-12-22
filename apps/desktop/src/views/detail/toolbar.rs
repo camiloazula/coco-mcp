@@ -21,7 +21,7 @@ pub(super) enum Tabs {
     Declared,
 }
 
-/// Toolbar: the tabs at left, `⌘⏎` + action button at right.
+/// Returns the toolbar: the tabs at left, `⌘⏎` and the action button at right.
 pub(super) fn toolbar(
     workspace: &Workspace,
     cx: &mut Context<Workspace>,

@@ -1,12 +1,16 @@
-//! Export Docs: static documentation of the selected server, as a sheet over
-//! the main window drawn like Settings. It writes `index.html` and
-//! `spec.json` (see `mcp-docs`) into a folder chosen with the system's folder
-//! picker and remembered per server, previews the page in the browser
-//! without touching that folder, and says before anything is written what
-//! the page will hold and what a reader would miss.
+//! Export Docs: static documentation of the selected server.
+//!
+//! It is a sheet over the main window, drawn like Settings.
+//!
+//! - It writes `index.html` and `spec.json` (see `mcp-docs`) into a folder
+//!   chosen with the system's folder picker and remembered per server.
+//! - It previews the page in the browser without touching that folder.
+//! - It says, before anything is written, what the page will hold and what a
+//!   reader would miss.
 //!
 //! The window cannot show the page itself: Coco draws no web content
-//! (GUIDELINES.md, "No web engine"), so the preview is the real page in the browser.
+//! (GUIDELINES.md, "No web engine"), so the preview is the real page in the
+//! browser.
 
 use std::sync::Arc;
 
@@ -40,8 +44,10 @@ mod writing;
 /// The largest the sheet grows to; a smaller window gives it less.
 const MAX: (f32, f32) = (720., 660.);
 
-/// The sheet's contents. It emits [`DismissEvent`] when it asks to close;
-/// the window that holds it drops it.
+/// The sheet's contents.
+///
+/// It emits [`DismissEvent`] when it asks to close; the window that holds it
+/// drops it.
 pub struct ExportDocs {
     focus: FocusHandle,
     store: Option<Store>,
@@ -75,7 +81,7 @@ pub struct Target {
 }
 
 impl Target {
-    /// The selected server, or `None` when it has no snapshot to document.
+    /// Returns the selected server, or `None` when it has no snapshot to document.
     pub fn of(state: &AppState) -> Option<Self> {
         let server = state.server()?;
         Some(Self {
@@ -88,7 +94,7 @@ impl Target {
 }
 
 impl ExportDocs {
-    /// The sheet for `target`.
+    /// Returns the sheet for `target`.
     pub fn new(target: Target, cx: &mut Context<Self>) -> Self {
         let Target {
             store,
@@ -113,7 +119,7 @@ impl ExportDocs {
         sheet
     }
 
-    /// Read what the page will hold and what the folder has again, after a
+    /// Reads what the page will hold and what the folder has again, after a
     /// change.
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
         self.ready = mcp_docs::readiness(&self.snapshot, self.choices.options.sections);
@@ -216,7 +222,7 @@ impl Render for ExportDocs {
     }
 }
 
-/// The sheet over the window, on the dimmed backdrop Settings uses.
+/// Returns the sheet over the window, on the dimmed backdrop Settings uses.
 pub fn overlay(sheet: &Entity<ExportDocs>) -> AnyElement {
     super::settings::overlay_of("export-docs-overlay", sheet.clone())
 }

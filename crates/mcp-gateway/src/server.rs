@@ -34,7 +34,9 @@ const STOP_AFTER: Duration = Duration::from_secs(3);
 /// A server the gateway answers for.
 #[derive(Clone)]
 pub struct RelayServer {
-    /// The path it answers on: `/<namespace>`. See [`valid_namespace`].
+    /// The path it answers on: `/<namespace>`.
+    ///
+    /// See [`valid_namespace`].
     pub namespace: String,
     /// How to open it for an agent.
     pub connector: Arc<dyn Connector>,
@@ -223,7 +225,7 @@ impl Gateway {
         self.shared.connections.open().len()
     }
 
-    /// Stops: ends every agent connection and the servers behind them.
+    /// Ends every agent connection and the servers behind them.
     ///
     /// Stopping a gateway that has stopped does nothing.
     pub async fn stop(&self) {

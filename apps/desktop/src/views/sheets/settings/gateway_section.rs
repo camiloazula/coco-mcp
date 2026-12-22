@@ -1,5 +1,7 @@
-//! The Gateway section: whether it runs, where it listens, the access token,
-//! and which servers it answers for under which paths.
+//! The Gateway section.
+//!
+//! It says whether the gateway runs, where it listens, the access token, and
+//! which servers it answers for under which paths.
 
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{h_flex, v_flex};
@@ -15,7 +17,7 @@ use crate::state::AppState;
 use crate::theme::tokens;
 use crate::views::muted;
 
-/// The port input, with its error when the last entry was refused.
+/// Returns the port input, with its error when the last entry was refused.
 fn port_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let theme = *tokens(cx);
     let mut description = vec![note(cx, "Press Enter to apply.")];
@@ -39,7 +41,7 @@ fn port_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     row("Port", description, field, cx)
 }
 
-/// The access token: its end, and what can be done with it.
+/// Returns the access token: its end, and what can be done with it.
 fn token_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let theme = *tokens(cx);
     let hint = sheet.state.read(cx).gateway.token_hint();
@@ -84,7 +86,7 @@ fn token_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     row("Access token", description, control, cx)
 }
 
-/// An address, in the row's description.
+/// Returns an address, in the row's description.
 fn address(url: String, on: bool, cx: &App) -> AnyElement {
     let theme = *tokens(cx);
     div()
@@ -105,7 +107,7 @@ fn copy_standing(answers: bool) -> Standing {
     }
 }
 
-/// The address that is every included server at once, and the config for it.
+/// Returns the address that is every included server at once, and the config for it.
 fn root_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let (url, any) = {
         let state = sheet.state.read(cx);
@@ -143,7 +145,7 @@ fn root_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     row("All servers", description, copy, cx)
 }
 
-/// The Gateway row's note: whether it is up, and who is connected.
+/// Returns the Gateway row's note: whether it is up, and who is connected.
 fn status_note(sheet: &Settings, cx: &App) -> (String, bool) {
     let state = sheet.state.read(cx);
     match &state.gateway.status {
@@ -165,7 +167,7 @@ fn status_note(sheet: &Settings, cx: &App) -> (String, bool) {
     }
 }
 
-/// The Gateway section.
+/// Returns the Gateway section.
 pub(super) fn gateway_section(
     sheet: &mut Settings,
     window: &mut Window,
@@ -200,8 +202,10 @@ pub(super) fn gateway_section(
         .into_any_element()
 }
 
-/// One row per server: its name and address at the left; its path, the
-/// config to paste into an agent and whether it is included at the right.
+/// Returns one row per server.
+///
+/// Its name and address are at the left. Its path, the config to paste into an
+/// agent and whether it is included are at the right.
 fn servers_table(
     sheet: &mut Settings,
     window: &mut Window,

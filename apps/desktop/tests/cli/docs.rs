@@ -2,8 +2,7 @@
 
 use crate::harness::{cli, run, stderr, temp_path};
 
-/// A list the server cannot deliver is a warning, not a failed command, and
-/// the commands that never list are untouched by it.
+/// Checks that `docs` writes the page, the Markdown and the spec.
 #[test]
 fn docs_writes_the_page_and_its_spec() {
     let dir = temp_path("docs");

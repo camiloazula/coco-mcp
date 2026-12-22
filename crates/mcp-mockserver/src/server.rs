@@ -60,12 +60,12 @@ pub struct MockServer {
 }
 
 impl MockServer {
-    /// Build a server for `schema`.
+    /// Builds a server for `schema`.
     pub fn new(schema: Schema) -> Self {
         Self::with_faults(schema, Faults::default())
     }
 
-    /// Build a server for `schema` whose lists misbehave as `faults` says.
+    /// Builds a server for `schema` whose lists misbehave as `faults` says.
     pub fn with_faults(schema: Schema, faults: Faults) -> Self {
         let tool_router = match schema {
             Schema::V1 => Self::common_tools() + Self::v1_tools(),
@@ -86,7 +86,7 @@ impl MockServer {
         }
     }
 
-    /// Serve over the process's stdin/stdout until the client disconnects.
+    /// Serves over the process's stdin/stdout until the client disconnects.
     pub async fn serve_stdio(schema: Schema, faults: Faults) -> anyhow::Result<()> {
         let server = Self {
             standalone: true,
@@ -103,12 +103,13 @@ impl MockServer {
         Ok(())
     }
 
-    /// Serve over an in-process duplex stream; returns the client end.
+    /// Serves over an in-process duplex stream; returns the client end.
     pub fn serve_duplex(schema: Schema) -> tokio::io::DuplexStream {
         Self::serve_duplex_with(schema, Faults::default())
     }
 
-    /// [`Self::serve_duplex`] with lists that misbehave as `faults` says.
+    /// Serves as [`Self::serve_duplex`] does, with lists that misbehave as
+    /// `faults` says.
     pub fn serve_duplex_with(schema: Schema, faults: Faults) -> tokio::io::DuplexStream {
         let (server_side, client_side) = tokio::io::duplex(64 * 1024);
         tokio::spawn(async move {
@@ -129,7 +130,7 @@ impl MockServer {
         client_side
     }
 
-    /// The subscription streams open on the server.
+    /// Returns the subscription streams open on the server.
     fn listening(&self) -> Vec<SubscriptionSink> {
         self.listeners
             .lock()
@@ -225,9 +226,10 @@ impl MockServer {
 
 #[tool_router(router = common_tools)]
 impl MockServer {
-    /// Write each of `lines` to the process's stderr, as a server logging
-    /// outside the protocol does.
-    #[tool]
+    #[tool(
+        description = "Write each of `lines` to the process's stderr, as a server logging\n\
+          outside the protocol does."
+    )]
     fn stderr(&self, Parameters(args): Parameters<StderrArgs>) -> String {
         use std::io::Write as _;
         let mut err = std::io::stderr().lock();
@@ -240,10 +242,11 @@ impl MockServer {
         format!("wrote {written} lines")
     }
 
-    /// Answer, then end the process with `code`, as a server that crashes
-    /// mid-session. Only a server serving its own process over stdio exits;
-    /// one in a test's process refuses.
-    #[tool]
+    #[tool(
+        description = "Answer, then end the process with `code`, as a server that crashes\n\
+          mid-session. Only a server serving its own process over stdio exits;\n\
+          one in a test's process refuses."
+    )]
     fn exit(&self, Parameters(args): Parameters<ExitArgs>) -> CallToolResult {
         if !self.standalone {
             return CallToolResult::error(vec![ContentBlock::text(
@@ -262,14 +265,12 @@ impl MockServer {
         ))])
     }
 
-    /// Return an error result (`isError: true`) with the given message.
-    #[tool]
+    #[tool(description = "Return an error result (`isError: true`) with the given message.")]
     fn fail(&self, Parameters(args): Parameters<FailArgs>) -> CallToolResult {
         CallToolResult::error(vec![ContentBlock::text(args.message)])
     }
 
-    /// Exercise nested objects, arrays, enums and optional fields.
-    #[tool]
+    #[tool(description = "Exercise nested objects, arrays, enums and optional fields.")]
     fn complex(&self, Parameters(args): Parameters<ComplexArgs>) -> String {
         format!(
             "user={} role={:?} tags={} address={} metadata={}",
@@ -281,10 +282,11 @@ impl MockServer {
         )
     }
 
-    /// Take one argument of every type a form can draw, and the mixed cases:
-    /// nullable, string or number, tagged shapes, lists, maps, pairs and
-    /// free JSON. Answers with what it understood.
-    #[tool]
+    #[tool(
+        description = "Take one argument of every type a form can draw, and the mixed cases:\n\
+          nullable, string or number, tagged shapes, lists, maps, pairs and\n\
+          free JSON. Answers with what it understood."
+    )]
     fn kinds(&self, Parameters(args): Parameters<KindsArgs>) -> String {
         format!(
             "text={} word={} email={} link={} count={} ratio={} flag={} role={:?} nickname={:?} \
@@ -312,10 +314,11 @@ impl MockServer {
         )
     }
 
-    /// Increment the counter resource and tell whoever subscribed to it: the
-    /// subscription streams open on the server, and a legacy client that
-    /// asked with `resources/subscribe`.
-    #[tool]
+    #[tool(
+        description = "Increment the counter resource and tell whoever subscribed to it: the\n\
+          subscription streams open on the server, and a legacy client that\n\
+          asked with `resources/subscribe`."
+    )]
     async fn bump(&self, context: RequestContext<RoleServer>) -> String {
         let value = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         for stream in self.listening() {
@@ -334,8 +337,7 @@ impl MockServer {
         value.to_string()
     }
 
-    /// Send a `notifications/message` log entry to the client, `count` times.
-    #[tool]
+    #[tool(description = "Send a `notifications/message` log entry to the client, `count` times.")]
     async fn log(
         &self,
         context: RequestContext<RoleServer>,
@@ -375,9 +377,10 @@ impl MockServer {
         format!("logged={sent}")
     }
 
-    /// Return `count` rows as one JSON text block, so a client can be tested
-    /// against a result too large to draw at once.
-    #[tool]
+    #[tool(
+        description = "Return `count` rows as one JSON text block, so a client can be tested\n\
+          against a result too large to draw at once."
+    )]
     fn rows(&self, Parameters(args): Parameters<RowsArgs>) -> String {
         let rows = (0..args.count.min(MAX_ROWS))
             .map(|id| serde_json::json!({"id": id, "ok": true}))
@@ -385,16 +388,18 @@ impl MockServer {
         serde_json::Value::Array(rows).to_string()
     }
 
-    /// Return about `kilobytes` of plain text as one text block, so a client
-    /// can be tested against a long answer that is not JSON.
-    #[tool]
+    #[tool(
+        description = "Return about `kilobytes` of plain text as one text block, so a client\n\
+          can be tested against a long answer that is not JSON."
+    )]
     fn text(&self, Parameters(args): Parameters<ProseArgs>) -> String {
         prose(prose_bytes(&args))
     }
 
-    /// Return about `kilobytes` of Markdown as an embedded `text/markdown`
-    /// resource, so a client can be tested against a long rendered answer.
-    #[tool]
+    #[tool(
+        description = "Return about `kilobytes` of Markdown as an embedded `text/markdown`\n\
+          resource, so a client can be tested against a long rendered answer."
+    )]
     fn markdown(&self, Parameters(args): Parameters<ProseArgs>) -> CallToolResult {
         CallToolResult::success(vec![ContentBlock::resource(
             ResourceContents::TextResourceContents {
@@ -406,10 +411,11 @@ impl MockServer {
         )])
     }
 
-    /// Report `steps` progress notifications against the request's progress
-    /// token, one every `delay_ms`, then answer. Stops early when the client
-    /// cancels the request.
-    #[tool]
+    #[tool(
+        description = "Report `steps` progress notifications against the request's progress\n\
+          token, one every `delay_ms`, then answer. Stops early when the client\n\
+          cancels the request."
+    )]
     async fn progress(
         &self,
         context: RequestContext<RoleServer>,
@@ -437,9 +443,10 @@ impl MockServer {
         format!("done {steps} steps")
     }
 
-    /// Add a resource named `name` and tell the client its resource list
-    /// changed.
-    #[tool]
+    #[tool(
+        description = "Add a resource named `name` and tell the client its resource list\n\
+          changed."
+    )]
     async fn add_resource(
         &self,
         context: RequestContext<RoleServer>,
@@ -459,18 +466,20 @@ impl MockServer {
         format!("{EXTRA_PREFIX}{}", args.name)
     }
 
-    /// Return `structuredContent` whose `value` is text, although the tool
-    /// declares a number, so a client can be tested on a result that breaks
-    /// its own output schema.
-    #[tool(output_schema = number_value_schema())]
+    #[tool(
+        output_schema = number_value_schema(),
+        description = "Return `structuredContent` whose `value` is text, although the tool\n\
+          declares a number, so a client can be tested on a result that breaks\n\
+          its own output schema."
+    )]
     fn mistyped(&self) -> CallToolResult {
         CallToolResult::structured(serde_json::json!({"value": "three"}))
     }
 
-    /// Declare everything a tool can beside its input: a long output
-    /// schema, annotations and `_meta`, so a client's schema view is tested
-    /// on several blocks at once.
     #[tool(
+        description = "Declare everything a tool can beside its input: a long output\n\
+          schema, annotations and `_meta`, so a client's schema view is tested\n\
+          on several blocks at once.",
         output_schema = declared_schema(),
         annotations(title = "Declared", read_only_hint = true, idempotent_hint = true),
         meta = declared_meta()
@@ -486,10 +495,11 @@ impl MockServer {
         }))
     }
 
-    /// Ask the client to answer a question: with `elicitation/create` on a
-    /// legacy request, as an input request of a round trip on a 2026-07-28
-    /// one.
-    #[tool]
+    #[tool(
+        description = "Ask the client to answer a question: with `elicitation/create` on a\n\
+          legacy request, as an input request of a round trip on a 2026-07-28\n\
+          one."
+    )]
     async fn elicit(
         &self,
         context: RequestContext<RoleServer>,
@@ -503,9 +513,10 @@ impl MockServer {
         text_result(elicit_over(&context.peer, args).await)
     }
 
-    /// Ask the client to complete a prompt: with `sampling/createMessage` on
-    /// a legacy request, as an input request on a 2026-07-28 one.
-    #[tool]
+    #[tool(
+        description = "Ask the client to complete a prompt: with `sampling/createMessage` on\n\
+          a legacy request, as an input request on a 2026-07-28 one."
+    )]
     async fn sample(
         &self,
         context: RequestContext<RoleServer>,
@@ -542,10 +553,11 @@ impl MockServer {
         })
     }
 
-    /// Ask the client for its roots and return them as JSON: with
-    /// `roots/list` on a legacy request, as an input request on a 2026-07-28
-    /// one.
-    #[tool]
+    #[tool(
+        description = "Ask the client for its roots and return them as JSON: with\n\
+          `roots/list` on a legacy request, as an input request on a 2026-07-28\n\
+          one."
+    )]
     async fn roots(
         &self,
         context: RequestContext<RoleServer>,
@@ -569,22 +581,19 @@ impl MockServer {
 
 #[tool_router(router = v1_tools)]
 impl MockServer {
-    /// Echo the text back.
-    #[tool]
+    #[tool(description = "Echo the text back.")]
     fn echo(&self, Parameters(args): Parameters<EchoArgs>) -> String {
         args.text
     }
 
-    /// Add two numbers.
-    #[tool]
+    #[tool(description = "Add two numbers.")]
     fn add(&self, Parameters(args): Parameters<AddArgs>) -> Json<ArithmeticResult> {
         Json(ArithmeticResult {
             value: args.left + args.right,
         })
     }
 
-    /// Wait for the given number of milliseconds.
-    #[tool]
+    #[tool(description = "Wait for the given number of milliseconds.")]
     async fn sleep(&self, Parameters(args): Parameters<SleepArgs>) -> String {
         tokio::time::sleep(std::time::Duration::from_millis(args.millis.min(10_000))).await;
         format!("slept {}ms", args.millis)
@@ -593,8 +602,10 @@ impl MockServer {
 
 #[tool_router(router = v2_tools)]
 impl MockServer {
-    /// Add two numbers, rounded to `precision` decimals.
-    #[tool(name = "add")]
+    #[tool(
+        name = "add",
+        description = "Add two numbers, rounded to `precision` decimals."
+    )]
     fn add_v2(&self, Parameters(args): Parameters<AddArgsV2>) -> Json<ArithmeticResult> {
         let factor = 10f64.powi(i32::try_from(args.precision).unwrap_or(i32::MAX));
         Json(ArithmeticResult {
@@ -602,16 +613,17 @@ impl MockServer {
         })
     }
 
-    /// Multiply two numbers.
-    #[tool]
+    #[tool(description = "Multiply two numbers.")]
     fn multiply(&self, Parameters(args): Parameters<MultiplyArgs>) -> Json<ArithmeticResult> {
         Json(ArithmeticResult {
             value: args.left * args.right,
         })
     }
 
-    /// Pause for the given number of milliseconds (capped at ten seconds).
-    #[tool(name = "sleep")]
+    #[tool(
+        name = "sleep",
+        description = "Pause for the given number of milliseconds (capped at ten seconds)."
+    )]
     async fn sleep_v2(&self, Parameters(args): Parameters<SleepArgs>) -> String {
         tokio::time::sleep(std::time::Duration::from_millis(args.millis.min(10_000))).await;
         format!("slept {}ms", args.millis)
@@ -624,8 +636,7 @@ impl MockServer {
 )]
 #[prompt_router]
 impl MockServer {
-    /// Greet someone by name.
-    #[prompt]
+    #[prompt(description = "Greet someone by name.")]
     fn greet(&self, Parameters(args): Parameters<GreetArgs>) -> Vec<PromptMessage> {
         vec![PromptMessage::new_text(
             Role::User,
@@ -633,8 +644,7 @@ impl MockServer {
         )]
     }
 
-    /// Summarize a piece of text.
-    #[prompt]
+    #[prompt(description = "Summarize a piece of text.")]
     fn summarize(&self, Parameters(args): Parameters<SummarizeArgs>) -> Vec<PromptMessage> {
         let style = args.style.unwrap_or_else(|| "brief".into());
         vec![
@@ -646,9 +656,10 @@ impl MockServer {
         ]
     }
 
-    /// One message of about `kilobytes` of `kind` (`json`, `text` or
-    /// `markdown`), to try a large prompt.
-    #[prompt]
+    #[prompt(
+        description = "One message of about `kilobytes` of `kind` (`json`, `text` or\n\
+          `markdown`), to try a large prompt."
+    )]
     fn long(&self, Parameters(args): Parameters<LongArgs>) -> Vec<PromptMessage> {
         let kilobytes = args
             .kilobytes
@@ -667,16 +678,18 @@ impl MockServer {
     }
 }
 
-/// Whether `context` is a 2026-07-28 request, which is asked for input inside
-/// its round trip and hears changes on a subscription stream, rather than
-/// through requests and notifications of the server's own.
+/// Whether `context` is a 2026-07-28 request.
+///
+/// One is asked for input inside its round trip and hears changes on a
+/// subscription stream. An older one does so through requests and notifications
+/// of the server's own.
 fn is_modern(context: &RequestContext<RoleServer>) -> bool {
     context
         .protocol_version()
         .is_some_and(|version| version.as_str() >= ProtocolVersion::V_2026_07_28.as_str())
 }
 
-/// Position of `level` in the protocol's order, `debug` first.
+/// Returns the position of `level` in the protocol's order, `debug` first.
 pub(crate) fn level_rank(level: LoggingLevel) -> usize {
     const ORDER: [&str; 8] = [
         "debug",

@@ -1,5 +1,7 @@
-//! Tool calls, resource reads and prompt gets: responses are kept per
-//! selection so switching items and back shows the last result.
+//! Tool calls, resource reads and prompt gets.
+//!
+//! Responses are kept per selection, so switching items and back shows the last
+//! result.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -42,7 +44,7 @@ pub struct Progress {
 }
 
 impl Progress {
-    /// The fields in a few words, as the log drawer words them.
+    /// Returns the fields in a few words, as the log drawer words them.
     pub fn label(&self) -> String {
         mcp_core::event::progress_label(self.progress, self.total, self.message.as_deref())
     }
@@ -75,14 +77,18 @@ pub struct Response {
     pub status: ResponseStatus,
     /// Round-trip time.
     pub elapsed: Duration,
-    /// Where `structuredContent` breaks the output schema the tool declared,
-    /// checked on the runtime thread when the answer arrived.
+    /// Where `structuredContent` breaks the output schema the tool declared.
+    ///
+    /// Checked on the runtime thread when the answer arrived.
     pub issues: Vec<String>,
-    /// The stamp of the request this answers: a response run again is another
-    /// answer, even when its text is the same length at the same address.
+    /// The stamp of the request this answers.
+    ///
+    /// A response run again is another answer, even when its text is the same
+    /// length at the same address.
     pub answer: u64,
-    /// The server refused the credentials the request went with, and the
-    /// challenge it sent with the refusal, if any.
+    /// Set when the server refused the credentials the request went with.
+    ///
+    /// It holds the challenge the server sent with the refusal, if any.
     pub refused: Option<Option<String>>,
 }
 
@@ -91,10 +97,10 @@ pub type ResponseKey = (String, Mode, String);
 
 /// Per-selection responses.
 ///
-/// One request per key at a time: a second press while the first is in
-/// flight is refused. Each request also carries a stamp, and only the answer
-/// to the stamp a key is waiting for is written, so an answer that arrives
-/// late can never overwrite a newer one.
+/// One request per key at a time: a second press while the first is in flight
+/// is refused. Each request also carries a stamp, and only the answer to the
+/// stamp a key is waiting for is written. An answer that arrives late can
+/// therefore never overwrite a newer one.
 #[derive(Debug, Default)]
 pub struct Responses {
     map: HashMap<ResponseKey, Response>,
@@ -105,7 +111,7 @@ pub struct Responses {
 }
 
 impl Responses {
-    /// Look up the response for a key.
+    /// Looks up the response for a key.
     pub fn get(&self, key: &ResponseKey) -> Option<&Response> {
         self.map.get(key)
     }
@@ -115,14 +121,15 @@ impl Responses {
         self.waiting.contains_key(key)
     }
 
-    /// The request under `key` that is still in flight.
+    /// Returns the request under `key` that is still in flight.
     pub fn waiting(&self, key: &ResponseKey) -> Option<&Waiting> {
         self.waiting.get(key)
     }
 
-    /// Show `key` as pending and hand out the stamp its answer must carry,
-    /// with the control that stops it. `None` while an earlier request under
-    /// `key` has not been answered.
+    /// Shows `key` as pending and hands out the stamp its answer must carry.
+    ///
+    /// The control that stops the request comes with it. `None` while an
+    /// earlier request under `key` has not been answered.
     pub(crate) fn begin(
         &mut self,
         key: ResponseKey,
@@ -165,8 +172,10 @@ impl Responses {
             .is_some_and(|waiting| waiting.stamp == stamp)
     }
 
-    /// Stop the request under `key`. Its answer arrives as
-    /// [`ResponseStatus::Cancelled`]. Returns whether one was in flight.
+    /// Stops the request under `key`.
+    ///
+    /// Its answer arrives as [`ResponseStatus::Cancelled`]. Returns whether one
+    /// was in flight.
     pub fn cancel(&mut self, key: &ResponseKey) -> bool {
         match self.waiting.get(key) {
             Some(waiting) => {
@@ -177,8 +186,9 @@ impl Responses {
         }
     }
 
-    /// File `update` under the request sent with its token. Returns whether
-    /// one was waiting for it.
+    /// Files `update` under the request sent with its token.
+    ///
+    /// Returns whether one was waiting for it.
     pub fn progress(&mut self, update: Progress) -> bool {
         let found = self
             .waiting
@@ -193,8 +203,10 @@ impl Responses {
         }
     }
 
-    /// Write the answer to `stamp`. Returns false, and drops the answer, when
-    /// `key` is not waiting for that request.
+    /// Writes the answer to `stamp`.
+    ///
+    /// Returns false, and drops the answer, when `key` is not waiting for that
+    /// request.
     fn finish(&mut self, key: &ResponseKey, stamp: u64, mut response: Response) -> bool {
         if !self.is_current(key, stamp) {
             return false;
@@ -205,8 +217,10 @@ impl Responses {
         true
     }
 
-    /// Drop server `id`'s responses in `mode`, whose items are gone (History,
-    /// once cleared), and stop the requests they wait for.
+    /// Drops server `id`'s responses in `mode`, and stops the requests they
+    /// wait for.
+    ///
+    /// The mode's items are gone: History, once cleared.
     pub(crate) fn forget_mode(&mut self, id: &str, mode: Mode) {
         self.map
             .retain(|(server, other, _), _| !(server == id && *other == mode));
@@ -219,9 +233,7 @@ impl Responses {
         });
     }
 
-    /// Drop every response of server `id`, which was deleted, and every
-    /// request it was waiting for, so an answer still on its way is refused.
-    /// Drop what is kept for one recorded call of server `id`.
+    /// Drops what is kept for one recorded call of server `id`.
     pub(crate) fn forget_call(&mut self, id: &str, call: &str) {
         let of_call = |(server, mode, name): &ResponseKey| {
             server == id && *mode == Mode::History && name == call
@@ -236,6 +248,10 @@ impl Responses {
         });
     }
 
+    /// Drops every response of server `id`, which was deleted.
+    ///
+    /// The requests it was waiting for are stopped, so an answer still on its
+    /// way is refused.
     pub(crate) fn forget_server(&mut self, id: &str) {
         self.map.retain(|(server, _, _), _| server != id);
         self.waiting.retain(|(server, _, _), waiting| {
@@ -254,11 +270,12 @@ type Answer = Result<(Value, Duration, bool), mcp_core::Error>;
 /// Result of a bridge-executed request.
 type CallResult = Option<Result<(Value, Duration, bool), mcp_core::Error>>;
 
-/// `future`, a `method` request, settled where it runs, on the runtime: the
-/// response it shows, checked against `output_schema` when the tool declared
-/// one, and, when `record` and there is anything to record, the copy of its
-/// result the history row keeps. A large result is never cloned or validated
-/// on the UI thread.
+/// Returns `future`, a `method` request, settled where it runs: on the runtime.
+///
+/// It gives the response it shows, checked against `output_schema` when the
+/// tool declared one. When `record`, and there is anything to record, it also
+/// gives the copy of its result the history row keeps. A large result is never
+/// cloned or validated on the UI thread.
 async fn settled(
     method: &'static str,
     record: bool,
@@ -279,8 +296,9 @@ async fn settled(
     (response, result)
 }
 
-/// Where a tool result breaks the output schema the tool declared: no
-/// `structuredContent` at all, or content the schema rejects.
+/// Returns where a tool result breaks the output schema the tool declared.
+///
+/// It has no `structuredContent` at all, or content the schema rejects.
 fn output_issues(schema: &Value, raw: &Value) -> Vec<String> {
     match raw.get("structuredContent") {
         None => vec!["no structuredContent, though the tool declares an outputSchema".to_owned()],
@@ -291,8 +309,9 @@ fn output_issues(schema: &Value, raw: &Value) -> Vec<String> {
     }
 }
 
-/// The response a finished request shows; `spec` is the server asked, for
-/// the wording of a failure.
+/// Returns the response a finished request shows.
+///
+/// `spec` is the server asked, for the wording of a failure.
 fn outcome(method: &'static str, result: CallResult, spec: Option<&ServerSpec>) -> Response {
     let refused = match &result {
         Some(Err(mcp_core::Error::AuthRequired { challenge })) => Some(challenge.clone()),
@@ -359,8 +378,10 @@ struct Request {
     kind: CallKind,
     name: String,
     args: Value,
-    /// Whether the call is written to history: not for a read the app made
-    /// by itself, such as refreshing a subscribed resource.
+    /// Whether the call is written to history.
+    ///
+    /// A read the app made by itself, such as refreshing a subscribed resource,
+    /// is not.
     record: bool,
     /// The tool's declared output schema, which its result is checked against.
     output_schema: Option<Value>,
@@ -379,7 +400,7 @@ fn resource_read(name: String, uri: String) -> Request {
 }
 
 impl AppState {
-    /// Key of the current selection.
+    /// Returns the key of the current selection.
     pub fn response_key(&self) -> Option<ResponseKey> {
         let server = self.server()?;
         Some((
@@ -389,26 +410,28 @@ impl AppState {
         ))
     }
 
-    /// Response for the current selection.
+    /// Returns the response for the current selection.
     pub fn response(&self) -> Option<&Response> {
         let key = self.response_key()?;
         self.responses.get(&key)
     }
 
-    /// Whether the current selection's request is still in flight; the call
-    /// controls are disabled until it is answered.
+    /// Whether the current selection's request is still in flight.
+    ///
+    /// The call controls are disabled until it is answered.
     pub fn response_pending(&self) -> bool {
         self.response_key()
             .is_some_and(|key| self.responses.is_pending(&key))
     }
 
-    /// The current selection's request while it is in flight.
+    /// Returns the current selection's request while it is in flight.
     pub fn response_waiting(&self) -> Option<&Waiting> {
         self.responses.waiting(&self.response_key()?)
     }
 
-    /// Stop the current selection's request; the server is told, and the
-    /// response reads as cancelled once the session gives the call up.
+    /// Stops the current selection's request, and tells the server.
+    ///
+    /// The response reads as cancelled once the session gives the call up.
     pub fn cancel_response(&mut self, cx: &mut Context<Self>) {
         if let Some(key) = self.response_key()
             && self.responses.cancel(&key)
@@ -421,13 +444,14 @@ impl AppState {
         self.server().and_then(|server| server.session.clone())
     }
 
-    /// Key under which a request for `name` in the current mode is shown.
+    /// Returns the key under which a request for `name` is shown, in the
+    /// current mode.
     fn key_for(&self, name: &str) -> Option<ResponseKey> {
         let server = self.server()?;
         Some((server.record.id.clone(), self.listing.mode, name.to_owned()))
     }
 
-    /// `tools/call`.
+    /// Sends `tools/call` for `name`.
     pub fn call_tool(&mut self, name: String, args: Value, cx: &mut Context<Self>) {
         if let Some(key) = self.key_for(&name) {
             self.call_tool_as(key, name, args, cx);
@@ -470,7 +494,9 @@ impl AppState {
         );
     }
 
-    /// `resources/read`. `name` is the list entry (URI or template); `uri` is what is read.
+    /// Sends `resources/read` for `uri`.
+    ///
+    /// `name` is the list entry: a URI, or a template that `uri` came from.
     pub fn read_resource(&mut self, name: String, uri: String, cx: &mut Context<Self>) {
         if let Some(key) = self.key_for(&name) {
             self.read_resource_as(key, name, uri, cx);
@@ -491,9 +517,11 @@ impl AppState {
         self.start_read(session, key, read, cx);
     }
 
-    /// Read server `server_id`'s resource `uri` again, when a response for it
-    /// is on record and not waiting: the server said the subscribed resource
-    /// changed. Nobody asked for the read, so it is not recorded in history.
+    /// Reads server `server_id`'s resource `uri` again.
+    ///
+    /// The server said the subscribed resource changed. It is read only when a
+    /// response for it is on record and not waiting. Nobody asked for the read,
+    /// so it is not recorded in history.
     pub(crate) fn reread_resource(&mut self, server_id: &str, uri: &str, cx: &mut Context<Self>) {
         let key: ResponseKey = (server_id.to_owned(), Mode::Resources, uri.to_owned());
         if self.responses.get(&key).is_none() || self.responses.is_pending(&key) {
@@ -533,7 +561,7 @@ impl AppState {
         );
     }
 
-    /// `prompts/get`.
+    /// Sends `prompts/get` for `name`.
     pub fn get_prompt(&mut self, name: String, args: Map<String, Value>, cx: &mut Context<Self>) {
         if let Some(key) = self.key_for(&name) {
             self.get_prompt_as(key, name, args, cx);
@@ -572,8 +600,10 @@ impl AppState {
         );
     }
 
-    /// Send a recorded call again. The new response is shown under the
-    /// history row and the call is recorded like any other.
+    /// Sends a recorded call again.
+    ///
+    /// The new response is shown under the history row and the call is recorded
+    /// like any other.
     pub fn replay(&mut self, record: &CallRecord, cx: &mut Context<Self>) {
         let Some(server) = self.server() else {
             return;
@@ -618,8 +648,10 @@ impl AppState {
         .detach();
     }
 
-    /// Send the request `send` builds with the control that stops it, show it
-    /// as pending under `key` with a running clock, and file its answer.
+    /// Sends the request `send` builds, and files its answer.
+    ///
+    /// `send` is given the control that stops the request. Until the answer
+    /// comes, the request shows as pending under `key` with a running clock.
     fn start<F>(
         &mut self,
         request: Request,

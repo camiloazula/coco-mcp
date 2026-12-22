@@ -6,13 +6,13 @@ use rmcp::transport::streamable_http_client::{
     AuthRequiredError, InsufficientScopeError, StreamableHttpError,
 };
 
-/// A transport's failure as `rmcp` hands it over, with `error` as its
+/// Returns a transport's failure as `rmcp` hands it over, with `error` as its
 /// cause.
 fn transport(error: impl std::error::Error + Send + Sync + 'static) -> DynamicTransportError {
     DynamicTransportError::from_parts("test", std::any::TypeId::of::<()>(), Box::new(error))
 }
 
-/// The HTTP transport's refusal of a request, as it reports a `401`.
+/// Returns the HTTP transport's refusal of a request, as it reports a `401`.
 fn unauthorized(header: &str) -> DynamicTransportError {
     transport(StreamableHttpError::<reqwest::Error>::AuthRequired(
         AuthRequiredError::new(header.into()),

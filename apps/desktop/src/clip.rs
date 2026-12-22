@@ -25,20 +25,22 @@ use crate::theme::tokens;
 
 /// How long a confirmation stays in the status bar.
 const SHOWN_FOR: Duration = Duration::from_secs(3);
-/// How long a confirmation with a folder to open stays: long enough to
-/// reach for its links.
+/// How long a confirmation with a folder to open stays.
+///
+/// It is long enough to reach for its links.
 const WRITTEN_SHOWN_FOR: Duration = Duration::from_secs(12);
 
 /// The last copy or save, until it expires.
 ///
-/// A global rather than workspace state: a copy button only needs `&mut App`,
-/// which keeps every one of them a plain element that any view can build,
+/// It is a global rather than workspace state, because a copy button only needs
+/// `&mut App`. Every such button stays a plain element that any view can build,
 /// including the ones that render without a `Context<Workspace>`.
 #[derive(Debug, Default)]
 pub struct Copied {
     note: Option<SharedString>,
-    /// The folder the last save wrote, and the page in it to open, while the
-    /// note says so.
+    /// The folder the last save wrote, and the page in it to open.
+    ///
+    /// Kept while the note says so.
     written: Option<(PathBuf, Option<PathBuf>)>,
     /// Bumped on every announcement so a stale timer cannot clear a newer one.
     generation: u64,
@@ -46,13 +48,13 @@ pub struct Copied {
 
 impl Global for Copied {}
 
-/// The confirmation the status bar should show, if any.
+/// Returns the confirmation the status bar should show, if any.
 pub fn note(cx: &App) -> Option<SharedString> {
     cx.try_global::<Copied>()
         .and_then(|copied| copied.note.clone())
 }
 
-/// Put `text` on the clipboard and confirm it in the status bar.
+/// Puts `text` on the clipboard and confirms it in the status bar.
 pub fn copy(text: impl Into<String>, what: impl std::fmt::Display, cx: &mut App) {
     let text = text.into();
     let note = format!("copied {what} · {}", size_label(text.len()));
@@ -60,7 +62,7 @@ pub fn copy(text: impl Into<String>, what: impl std::fmt::Display, cx: &mut App)
     announce(note, cx);
 }
 
-/// Ask for a path, then write `contents` there off the UI thread.
+/// Asks for a path, then writes `contents` there off the UI thread.
 pub fn save(suggested_name: impl Into<String>, contents: Vec<u8>, cx: &mut App) {
     let suggested_name = suggested_name.into();
     let directory = directories::UserDirs::new()
@@ -90,9 +92,11 @@ pub fn save(suggested_name: impl Into<String>, contents: Vec<u8>, cx: &mut App) 
     .detach();
 }
 
-/// A muted icon button with a hover caption, the shape the sidebar's actions
-/// already use. Public so a view can attach its own handler; the two
-/// buttons below cover everything that needs no view state.
+/// Returns a muted icon button with a hover caption.
+///
+/// The sidebar's actions already have this shape. Public so a view can attach
+/// its own handler; the two buttons below cover everything that needs no view
+/// state.
 pub fn icon_button(
     cx: &App,
     id: impl Into<ElementId>,
@@ -112,8 +116,9 @@ pub fn icon_button(
         .child(Icon::new(icon).with_size(px(12.)).text_color(theme.muted))
 }
 
-/// A button that copies `text`. `what` names it in the confirmation. The
-/// text is shared with whatever else draws it and copied only when pressed.
+/// Returns a button that copies `text`. `what` names it in the confirmation.
+///
+/// The text is shared with whatever else draws it and copied only when pressed.
 pub fn copy_button(
     cx: &App,
     id: impl Into<ElementId>,
@@ -128,8 +133,10 @@ pub fn copy_button(
         .test_support()
 }
 
-/// A button that copies `value` as indented JSON. The text is built when the
-/// button is pressed, not on every frame that draws it.
+/// Returns a button that copies `value` as indented JSON.
+///
+/// The text is built when the button is pressed, not on every frame that draws
+/// it.
 pub fn copy_value_button(
     cx: &App,
     id: impl Into<ElementId>,
@@ -143,8 +150,10 @@ pub fn copy_value_button(
         .test_support()
 }
 
-/// A button that saves `contents` under a suggested name. The bytes are
-/// shared with whatever else draws them and copied only when pressed.
+/// Returns a button that saves `contents` under a suggested name.
+///
+/// The bytes are shared with whatever else draws them and copied only when
+/// pressed.
 pub fn save_button(
     cx: &App,
     id: impl Into<ElementId>,
@@ -157,8 +166,9 @@ pub fn save_button(
         .test_support()
 }
 
-/// One entry of the copy menu: what it says, what it copies, what the
-/// confirmation calls it.
+/// One entry of the copy menu.
+///
+/// What it says, what it copies, and what the confirmation calls it.
 #[derive(Debug, Clone)]
 pub struct MenuEntry {
     /// Menu label.
@@ -170,7 +180,7 @@ pub struct MenuEntry {
 }
 
 impl MenuEntry {
-    /// An entry labelled `label` that copies `text`, named `what` afterwards.
+    /// Returns an entry labelled `label` that copies `text`, named `what` afterwards.
     pub fn new(label: &'static str, what: &'static str, text: String) -> Self {
         Self {
             label: label.into(),
@@ -182,11 +192,11 @@ impl MenuEntry {
 
 /// The copy menu, while one is open.
 ///
-/// Hand-written rather than gpui-component's `ContextMenu`: that component
+/// Hand-written rather than gpui-component's `ContextMenu`. That component
 /// keeps its popup entity in a shared cell that a dismiss subscription also
-/// captures, so every open leaks one entity, and the headless tests refuse to
-/// exit with a leaked handle. The overlay below is a few dozen lines, and the
-/// app already draws its dialogs and its palette the same way.
+/// captures. Every open leaks one entity, and the headless tests refuse to exit
+/// with a leaked handle. The overlay below is a few dozen lines, and the app
+/// already draws its dialogs and its palette the same way.
 #[derive(Debug, Default)]
 pub struct CopyMenu {
     entries: Vec<MenuEntry>,
@@ -195,13 +205,13 @@ pub struct CopyMenu {
 
 impl Global for CopyMenu {}
 
-/// Open the copy menu at `position` with `entries`.
+/// Opens the copy menu at `position` with `entries`.
 pub fn open_menu(entries: Vec<MenuEntry>, position: Point<Pixels>, cx: &mut App) {
     cx.set_global(CopyMenu { entries, position });
     cx.refresh_windows();
 }
 
-/// Close it, if it is open.
+/// Closes it, if it is open.
 pub fn close_menu(cx: &mut App) {
     if cx
         .try_global::<CopyMenu>()
@@ -212,31 +222,33 @@ pub fn close_menu(cx: &mut App) {
     }
 }
 
-/// The open menu's entries and where to draw them.
+/// Returns the open menu's entries and where to draw them.
 pub fn menu(cx: &App) -> Option<(Vec<MenuEntry>, Point<Pixels>)> {
     let menu = cx.try_global::<CopyMenu>()?;
     (!menu.entries.is_empty()).then(|| (menu.entries.clone(), menu.position))
 }
 
-/// Say in the status bar why an action produced nothing. Silence would read
-/// as a copy that worked.
+/// Says in the status bar why an action produced nothing.
+///
+/// Silence would read as a copy that worked.
 pub fn announce_nothing(reason: impl Into<SharedString>, cx: &mut App) {
     announce(reason, cx);
 }
 
-/// The folder the note in the status bar is about, and the page in it.
+/// Returns the folder the note in the status bar is about, with its page.
 pub fn written(cx: &App) -> Option<(PathBuf, Option<PathBuf>)> {
     cx.try_global::<Copied>()
         .and_then(|copied| copied.written.clone())
 }
 
-/// Say `note` in the status bar for a few seconds.
+/// Says `note` in the status bar for a few seconds.
 pub fn announce(note: impl Into<SharedString>, cx: &mut App) {
     announce_for(note.into(), None, SHOWN_FOR, cx);
 }
 
-/// Say that files were written to `folder`, with links in the status bar
-/// that open `page` and show the folder.
+/// Says that files were written to `folder`.
+///
+/// Links in the status bar open `page` and show the folder.
 pub fn announce_written(
     note: impl Into<SharedString>,
     folder: PathBuf,

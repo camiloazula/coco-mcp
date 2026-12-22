@@ -50,8 +50,10 @@ pub enum FormState {
 }
 
 impl FormState {
-    /// The state a fresh form starts with: schema defaults where present,
-    /// otherwise the type's zero value. Optional object fields start omitted.
+    /// Returns the state a fresh form starts with.
+    ///
+    /// It holds schema defaults where present, otherwise the type's zero value.
+    /// Optional object fields start omitted.
     pub fn initial(model: &FormModel) -> Self {
         if let Some(default) = &model.meta().default
             && let Some(state) = Self::from_value(model, default)
@@ -61,9 +63,10 @@ impl FormState {
         Self::blank(model)
     }
 
-    /// The type's zero value, whatever the schema default: what a nullable
-    /// node holds once the user turns its `null` into a value, and what an
-    /// optional field whose default is `null` gets when it is set.
+    /// Returns the type's zero value, whatever the schema default.
+    ///
+    /// A nullable node holds it once the user turns its `null` into a value. An
+    /// optional field whose default is `null` gets it when it is set.
     pub fn blank(model: &FormModel) -> Self {
         match model {
             FormModel::Text { .. } => Self::Text(String::new()),
@@ -95,7 +98,8 @@ impl FormState {
         }
     }
 
-    /// Build a state that reproduces `value` (used for defaults and replay).
+    /// Builds a state that reproduces `value` (used for defaults and replay).
+    ///
     /// Returns `None` when the value does not fit the model.
     pub fn from_value(model: &FormModel, value: &Value) -> Option<Self> {
         if value.is_null() {

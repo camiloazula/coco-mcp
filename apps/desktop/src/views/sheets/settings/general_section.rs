@@ -8,12 +8,12 @@ use super::setting_row::{Standing, choice, note, row};
 use super::switch::{Toggle, switch};
 use crate::update;
 
-/// Two or more options side by side, the row's control.
+/// Returns two or more options side by side, the row's control.
 fn choices(options: Vec<AnyElement>) -> AnyElement {
     h_flex().gap(px(16.)).children(options).into_any_element()
 }
 
-/// Theme, list names and update checks.
+/// Returns the rows for the theme, the list names and the update checks.
 pub(super) fn general_section(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let (dark, names) = {
         let state = sheet.state.read(cx);

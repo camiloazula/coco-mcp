@@ -12,8 +12,10 @@ use mcp_core::ProtocolMode;
 use super::AddServerForm;
 use crate::views::muted;
 
-/// A protocol era as a row of the menu: its name, and beside it what choosing
-/// it does. The closed field shows the name alone.
+/// A protocol era as a row of the menu.
+///
+/// It shows the era's name, and beside it what choosing it does. The closed
+/// field shows the name alone.
 #[derive(Clone)]
 pub(super) struct ProtocolChoice(ProtocolMode);
 

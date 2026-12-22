@@ -1,7 +1,9 @@
-//! End-to-end auth against the mock server's HTTP mode: bearer headers,
-//! the full OAuth flow with a test opener standing in for the browser,
-//! credential reuse, and token refresh; and a server that refuses a
-//! token's scope.
+//! End-to-end auth against the mock server's HTTP mode.
+//!
+//! - Bearer headers.
+//! - The full OAuth flow, with a test opener standing in for the browser.
+//! - Credential reuse and token refresh.
+//! - A server that refuses a token's scope.
 
 #![expect(
     clippy::unwrap_used,
@@ -211,8 +213,9 @@ async fn short_lived_tokens_are_refreshed_transparently() {
     );
 }
 
-/// An HTTP endpoint that answers every request with `403` and the
-/// challenge of a token without the scope it wants.
+/// Returns an HTTP endpoint that answers every request with `403`.
+///
+/// `challenge` is that of a token without the scope it wants.
 async fn scope_refusing_server(challenge: &'static str) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

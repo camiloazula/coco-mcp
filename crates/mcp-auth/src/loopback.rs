@@ -1,5 +1,7 @@
 //! Loopback redirect listener on `127.0.0.1:<random>` for the OAuth
-//! authorization code. Serves one callback, then shuts down.
+//! authorization code.
+//!
+//! Serves one callback, then shuts down.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -26,8 +28,10 @@ pub struct Callback {
 
 type Slot = Arc<Mutex<Option<oneshot::Sender<Result<Callback, AuthError>>>>>;
 
-/// What the handler shares with the listener: the one-shot answer, and the
-/// `state` the redirect must carry once it is known.
+/// What the handler shares with the listener.
+///
+/// The one-shot answer, and the `state` the redirect must carry once it is
+/// known.
 #[derive(Clone)]
 struct Shared {
     slot: Slot,
@@ -55,9 +59,9 @@ async fn callback(
     State(shared): State<Shared>,
     Query(query): Query<HashMap<String, String>>,
 ) -> (StatusCode, Html<&'static str>) {
-    // The port is guessable and any local page can send a GET here: a
-    // request without the state this flow issued is turned away without
-    // consuming the one answer, so the real redirect still finds a listener.
+    // The port is guessable and any local page can send a GET here. A request
+    // without the state this flow issued is turned away without consuming the
+    // one answer, so the real redirect still finds a listener.
     let expected = shared
         .expected
         .lock()
@@ -97,7 +101,7 @@ async fn callback(
 }
 
 impl Loopback {
-    /// Bind a random loopback port and start serving `/callback`.
+    /// Binds a random loopback port and starts serving `/callback`.
     pub async fn bind() -> std::io::Result<Self> {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let port = listener.local_addr()?.port();
@@ -125,16 +129,17 @@ impl Loopback {
         })
     }
 
-    /// The `state` the redirect must carry. Known only once the
-    /// authorization URL is built, which needs this listener's address
-    /// first; until it is set, any redirect is taken.
+    /// Sets the `state` the redirect must carry.
+    ///
+    /// It is known only once the authorization URL is built, which needs this
+    /// listener's address first. Until it is set, any redirect is taken.
     pub fn expect_state(&self, state: String) {
         if let Ok(mut expected) = self.expected.lock() {
             *expected = Some(state);
         }
     }
 
-    /// Wait for the redirect, at most `timeout`.
+    /// Waits for the redirect, at most `timeout`.
     pub async fn wait(mut self, timeout: std::time::Duration) -> crate::Result<Callback> {
         let Some(rx) = self.rx.take() else {
             return Err(AuthError::InternalError("listener already consumed".into()).into());

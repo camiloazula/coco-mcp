@@ -17,7 +17,7 @@ pub(crate) enum Kind {
     Other,
 }
 
-/// Classify one message.
+/// Classifies one message.
 pub(crate) fn kind(message: &Value) -> Kind {
     let Some(object) = message.as_object() else {
         return Kind::Other;
@@ -37,13 +37,14 @@ pub(crate) fn kind(message: &Value) -> Kind {
     }
 }
 
-/// The key a request and its response are matched by: the id as JSON, so
-/// `1` and `"1"` stay different ids.
+/// Returns the key a request and its response are matched by.
+///
+/// It is the id as JSON, so `1` and `"1"` stay different ids.
 pub(crate) fn id_key(id: &Value) -> String {
     id.to_string()
 }
 
-/// Who is connecting, from an `initialize` request.
+/// Returns who is connecting, from an `initialize` request.
 pub(crate) fn client_info(message: &Value) -> Option<ClientInfo> {
     if message.get("method")?.as_str()? != "initialize" {
         return None;

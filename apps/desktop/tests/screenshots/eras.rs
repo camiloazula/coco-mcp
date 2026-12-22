@@ -1,7 +1,12 @@
-//! Headless flows for the protocol eras: a server reached with 2026-07-28,
-//! one that only knows the handshake reached through Auto, the server form's
-//! Protocol tabs, and a control that cannot run saying why. Each drives the
-//! real UI, against the mock server binary where a server is live.
+//! Headless flows for the protocol eras.
+//!
+//! - A server reached with 2026-07-28.
+//! - One that only knows the handshake, reached through Auto.
+//! - The server form's Protocol tabs.
+//! - A control that cannot run, saying why.
+//!
+//! Each drives the real UI, against the mock server binary where a server is
+//! live.
 
 use std::collections::BTreeMap;
 
@@ -15,7 +20,7 @@ use serde_json::json;
 use crate::harness::{mock_binary, snap, wait_for_request};
 use crate::protocol::{Live, live_in, open};
 
-/// The version the selected server's last session agreed on.
+/// Returns the version the selected server's last session agreed on.
 fn agreed(live: &mut Live) -> String {
     live.cx.update(|cx| {
         live.state
@@ -26,9 +31,11 @@ fn agreed(live: &mut Live) -> String {
     })
 }
 
-/// A 2026-07-28 session: the Server view names the era, a request that needs
-/// input opens the usual dialog, changes arrive on the stream, the log level
-/// travels with each request, and saved roots send no notice.
+/// Drives a 2026-07-28 session.
+///
+/// The Server view names the era. A request that needs input opens the usual
+/// dialog, and changes arrive on the stream. The log level travels with each
+/// request, and saved roots send no notice.
 pub(crate) fn modern_session_flow() {
     let mut live = live_in(ProtocolMode::Modern, &["--schema", "v1"], None);
     assert_eq!(agreed(&mut live), MODERN_VERSION);
@@ -129,8 +136,9 @@ pub(crate) fn modern_session_flow() {
     assert!(!live.logged("notifications/roots/list_changed"));
 }
 
-/// Auto on a server that only knows the handshake: discovery is tried, the
-/// handshake follows, and the session is a legacy one.
+/// Drives Auto on a server that only knows the handshake.
+///
+/// Discovery is tried, the handshake follows, and the session is a legacy one.
 pub(crate) fn auto_fallback_flow() {
     let mut live = live_in(
         ProtocolMode::Auto,
@@ -144,8 +152,10 @@ pub(crate) fn auto_fallback_flow() {
     assert_eq!(live.text(), "after the handshake");
 }
 
-/// The server form's Protocol menu chooses the era a server is saved and
-/// connected in, and editing starts from the saved one.
+/// Drives the server form's Protocol menu.
+///
+/// It chooses the era a server is saved and connected in, and editing starts
+/// from the saved one.
 pub(crate) fn protocol_select_flow() {
     let mock = mock_binary();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
@@ -208,8 +218,10 @@ pub(crate) fn protocol_select_flow() {
     );
 }
 
-/// A control that cannot run for the selected server stays on screen, dimmed,
-/// and pressing it puts the reason in the status bar.
+/// Drives a control that cannot run for the selected server.
+///
+/// It stays on screen, dimmed, and pressing it puts the reason in the status
+/// bar.
 pub(crate) fn disabled_control_flow() {
     let mut model = AppState::new(None, None);
     let spec = ServerSpec::Stdio {

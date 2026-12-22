@@ -1,13 +1,14 @@
-//! A text block of a response as a read-only text area. The text lives in
-//! a rope and only the lines in view are laid out, so a block of any length
-//! costs a frame the same; the text can be selected, searched with the
-//! keyboard and copied. Nothing is parsed or converted: the text is shown as
-//! the server sent it.
+//! A text block of a response as a read-only text area.
 //!
-//! The text area is created the first time its block is drawn and kept for
-//! as long as the block stays on screen, keyed by the block's element id;
-//! the text is set again only when the block shows another text (the
-//! `stamp` from `kept::Decoded`).
+//! The text lives in a rope and only the lines in view are laid out, so a block
+//! of any length costs a frame the same. The text can be selected, searched
+//! with the keyboard and copied. Nothing is parsed or converted: the text is
+//! shown as the server sent it.
+//!
+//! The text area is created the first time its block is drawn, and kept for as
+//! long as the block stays on screen, keyed by the block's element id. The text
+//! is set again only when the block shows another text (the `stamp` from
+//! `kept::Decoded`).
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
@@ -16,8 +17,9 @@ use gpui_kit::{
     App, AppContext as _, Entity, IntoElement, RenderOnce, SharedString, Styled, Window, px,
 };
 
-/// Rows a text block takes at most when drawn beside other blocks: about
-/// half a tall window. The block scrolls inside for the rest.
+/// Rows a text block takes at most when drawn beside other blocks.
+///
+/// It is about half a tall window. The block scrolls inside for the rest.
 pub(super) const MAX_ROWS: usize = 30;
 
 /// A response's text, as the text area under `id`.
@@ -29,8 +31,9 @@ pub(super) struct PlainText {
     fill: bool,
 }
 
-/// What is kept between frames: the text area and the stamp of the text it
-/// holds.
+/// What is kept between frames.
+///
+/// The text area, and the stamp of the text it holds.
 struct KeptEditor {
     editor: Entity<TextareaState>,
     stamp: u64,
@@ -38,8 +41,10 @@ struct KeptEditor {
 }
 
 impl PlainText {
-    /// `text`, drawn as `id`; `stamp` tells one text from another under the
-    /// same id without comparing them.
+    /// Returns `text`, drawn as `id`.
+    ///
+    /// `stamp` tells one text from another under the same id without comparing
+    /// them.
     pub(super) fn new(id: impl Into<SharedString>, text: SharedString, stamp: u64) -> Self {
         Self {
             id: id.into(),
@@ -49,15 +54,17 @@ impl PlainText {
         }
     }
 
-    /// Fill the height given rather than take the rows the text needs: for
-    /// the one block of a response, which has the whole response panel.
+    /// Fills the height given rather than take the rows the text needs.
+    ///
+    /// It is for the one block of a response, which has the whole response
+    /// panel.
     pub(super) fn fill(mut self, fill: bool) -> Self {
         self.fill = fill;
         self
     }
 }
 
-/// Lines in `text`, one at least.
+/// Returns the lines in `text`, one at least.
 fn rows_of(text: &str) -> usize {
     text.lines().count().max(1)
 }

@@ -19,9 +19,11 @@ use crate::demo::demo_state;
 use crate::harness::{capture, context, log_row, mock_binary, wait_for_request};
 use crate::protocol::{Live, open};
 
-/// A server that sends a burst: everything already queued is filed in one
-/// change. Clear lets go of the folds of the rows it removed, and deleting
-/// the server lets go of everything kept for it.
+/// Drives a server that sends a burst.
+///
+/// Everything already queued is filed in one change. Clear lets go of the folds
+/// of the rows it removed, and deleting the server lets go of everything kept
+/// for it.
 pub(crate) fn chatty_server_flow() {
     let mock = mock_binary();
     let stdio = |command: String, args: Vec<String>| ServerSpec::Stdio {
@@ -239,7 +241,7 @@ fn delete_lets_go_of_the_server(live: &mut Live, id: &str, quiet: &str) {
         .unwrap();
 }
 
-/// An agent's traffic through the gateway, in the log, under its name.
+/// Draws an agent's traffic through the gateway, in the log, under its name.
 pub(crate) fn log_agent_rows() {
     let mut state = demo_state(true);
     let sink = EventSink::new(64);
@@ -269,9 +271,10 @@ pub(crate) fn log_agent_rows() {
     capture("76-log-agent", state, true);
 }
 
-/// At the window's smallest the drawer's text filter gives way, the
-/// header keeps its buttons, and on a server whose level is deprecated
-/// the note makes room for the field.
+/// Drives the drawer's header at the window's smallest.
+///
+/// The text filter gives way and the header keeps its buttons. On a server
+/// whose level is deprecated the note makes room for the field.
 pub(crate) fn narrow_log_header_flow() {
     let modern = |state: &mut AppState| {
         let mut snapshot = serde_json::to_value(state.servers[0].snapshot().unwrap()).unwrap();

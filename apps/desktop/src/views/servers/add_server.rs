@@ -1,6 +1,7 @@
-//! The "Add server" form (design screen 04), also used to edit an existing
-//! server: opened for one, it is prefilled and saves in place instead of
-//! adding. Lives in the detail pane, where it is also what a saved server
+//! The "Add server" form (design screen 04), also used to edit a server.
+//!
+//! Opened for an existing one, it is prefilled and saves in place instead of
+//! adding. It lives in the detail pane, where it is also what a saved server
 //! that is not connected shows, ready to connect.
 
 use gpui_kit::component::h_flex;
@@ -28,9 +29,10 @@ mod view;
 /// Form state: one entity so its inputs keep focus across re-renders.
 pub struct AddServerForm {
     state: Entity<AppState>,
-    /// The id of the server being edited; `None` adds one. Looked up when
-    /// the form acts ([`Self::edited`]), so a server deleted, or moved in
-    /// the list, is never mistaken for the one that took its place.
+    /// The id of the server being edited; `None` adds one.
+    ///
+    /// Looked up when the form acts ([`Self::edited`]), so a server deleted, or
+    /// moved in the list, is never mistaken for the one that took its place.
     editing: Option<String>,
     name: Entity<InputState>,
     /// Whether the server is started over stdio, rather than reached by HTTP.
@@ -104,8 +106,9 @@ impl AddServerForm {
         self.name.update(cx, |input, cx| input.focus(window, cx));
     }
 
-    /// Move the keyboard to the field most likely to need a change: the
-    /// token of a server that refused it, otherwise the name.
+    /// Moves the keyboard to the field most likely to need a change.
+    ///
+    /// It is the token of a server that refused it, otherwise the name.
     pub fn focus_fix(&self, window: &mut Window, cx: &mut Context<Self>) {
         let refused = self
             .edited(cx)
@@ -120,8 +123,10 @@ impl AddServerForm {
         }
     }
 
-    /// The server whose failed connect this form writes under its fields
-    /// now; `None` while it shows its own error instead, or no failure.
+    /// Returns the server whose failed connect this form writes under its
+    /// fields.
+    ///
+    /// `None` while it shows its own error instead, or no failure.
     pub fn failure_shown(&self, cx: &App) -> Option<usize> {
         let index = self.edited(cx)?;
         let failed = matches!(self.state.read(cx).servers[index].status, Status::Error(_));

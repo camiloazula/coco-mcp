@@ -1,6 +1,7 @@
-//! What merging several servers into one takes that needs no I/O: the names
-//! an agent sees, which server a name or a URI belongs to, and the
-//! capabilities of the whole.
+//! What merging several servers into one takes that needs no I/O.
+//!
+//! It holds the names an agent sees, which server a name or a URI belongs to,
+//! and the capabilities of the whole.
 
 use std::collections::HashMap;
 
@@ -11,15 +12,16 @@ pub(crate) const SEPARATOR: &str = "__";
 /// The longest tool name the protocol allows; a longer merged one is left out.
 pub(crate) const MAX_NAME: usize = 128;
 
-/// `namespace__name`, or `None` when that is longer than a name may be.
+/// Returns `namespace__name`, or `None` when that is longer than a name may be.
 pub(crate) fn prefixed(namespace: &str, name: &str) -> Option<String> {
     let merged = format!("{namespace}{SEPARATOR}{name}");
     (merged.len() <= MAX_NAME).then_some(merged)
 }
 
-/// Which namespace a merged name belongs to, and the name there. A namespace
-/// may hold `_` and a name `__`, so every namespace is tried and the longest
-/// that fits wins: `a_b__t` is `t` of `a_b`, not `b__t` of `a`.
+/// Returns which namespace a merged name belongs to, and the name there.
+///
+/// A namespace may hold `_` and a name `__`, so every namespace is tried and
+/// the longest that fits wins: `a_b__t` is `t` of `a_b`, not `b__t` of `a`.
 pub(crate) fn split<'a>(
     merged: &'a str,
     namespaces: impl IntoIterator<Item = &'a str>,
@@ -33,9 +35,10 @@ pub(crate) fn split<'a>(
         .max_by_key(|(namespace, _)| namespace.len())
 }
 
-/// The protocol version the root tells the agent: the one it asked for when
-/// every server agreed to it, else the oldest any server settled on, which
-/// every one of them speaks.
+/// Returns the protocol version the root tells the agent.
+///
+/// It is the one the agent asked for when every server agreed to it. Else it is
+/// the oldest any server settled on, which every one of them speaks.
 pub(crate) fn negotiated(requested: &str, servers: &[&str]) -> String {
     if servers.iter().all(|version| *version == requested) {
         return requested.to_owned();
@@ -84,8 +87,10 @@ pub(crate) fn template_matches(template: &str, uri: &str) -> bool {
     false
 }
 
-/// The resource URIs a tool result points at: `resource_link` blocks and
-/// embedded `resource` blocks, which the server will serve reads of.
+/// Returns the resource URIs a tool result points at.
+///
+/// They are in `resource_link` blocks and embedded `resource` blocks. The
+/// server will serve reads of them.
 pub(crate) fn uris_in_result(result: &Value) -> Vec<String> {
     let mut found = Vec::new();
     let blocks = result
@@ -115,8 +120,9 @@ pub(crate) fn uris_in_result(result: &Value) -> Vec<String> {
     found
 }
 
-/// What the gateway tells an agent it can do: what any server can, with a
-/// flag set when any server sets it.
+/// Returns what the gateway tells an agent it can do.
+///
+/// It can do what any server can, with a flag set when any server sets it.
 pub(crate) fn capabilities<'a>(servers: impl IntoIterator<Item = &'a Value>) -> Value {
     let mut merged: Map<String, Value> = Map::new();
     for capabilities in servers {
@@ -150,16 +156,18 @@ const MAX_LINKED: usize = 4096;
 pub(crate) struct Owners {
     /// A listed URI, by the namespaces that listed it.
     uris: HashMap<String, Vec<String>>,
-    /// A URI a tool result pointed at, oldest first, with the namespace of
-    /// the tool. Apart from the listed ones: listing again does not forget
-    /// what a result linked.
+    /// A URI a tool result pointed at, oldest first, with the namespace of the
+    /// tool.
+    ///
+    /// Apart from the listed ones: listing again does not forget what a result
+    /// linked.
     linked: std::collections::VecDeque<(String, String)>,
     /// A listed template, by the namespace that served it.
     templates: Vec<(String, String)>,
 }
 
 impl Owners {
-    /// A concrete resource of `namespace`.
+    /// Records a concrete resource of `namespace`.
     pub(crate) fn uri(&mut self, namespace: &str, uri: &str) {
         let owners = self.uris.entry(uri.to_owned()).or_default();
         if !owners.iter().any(|n| n == namespace) {
@@ -167,7 +175,7 @@ impl Owners {
         }
     }
 
-    /// A resource a tool of `namespace` pointed at in a result.
+    /// Records a resource a tool of `namespace` pointed at in a result.
     pub(crate) fn link(&mut self, namespace: &str, uri: &str) {
         let entry = (namespace.to_owned(), uri.to_owned());
         if self.linked.contains(&entry) {
@@ -179,7 +187,7 @@ impl Owners {
         self.linked.push_back(entry);
     }
 
-    /// A resource template of `namespace`.
+    /// Records a resource template of `namespace`.
     pub(crate) fn template(&mut self, namespace: &str, template: &str) {
         let entry = (namespace.to_owned(), template.to_owned());
         if !self.templates.contains(&entry) {
@@ -187,7 +195,7 @@ impl Owners {
         }
     }
 
-    /// Forget the resources `namespace` listed, before it lists them again.
+    /// Forgets the resources `namespace` listed, before it lists them again.
     pub(crate) fn forget_uris(&mut self, namespace: &str) {
         for owners in self.uris.values_mut() {
             owners.retain(|owner| owner != namespace);
@@ -195,14 +203,16 @@ impl Owners {
         self.uris.retain(|_, owners| !owners.is_empty());
     }
 
-    /// Forget the templates `namespace` listed, before it lists them again.
+    /// Forgets the templates `namespace` listed, before it lists them again.
     pub(crate) fn forget_templates(&mut self, namespace: &str) {
         self.templates.retain(|(owner, _)| owner != namespace);
     }
 
-    /// The namespace that serves `uri`: the one that listed it or linked to
-    /// it, else the first whose template it matches. `order` is the order
-    /// servers are tried in, which is how a URI two servers hold is settled.
+    /// Returns the namespace that serves `uri`.
+    ///
+    /// It is the one that listed it or linked to it, else the first whose
+    /// template it matches. A URI two servers hold is settled by `order`, the
+    /// order servers are tried in.
     pub(crate) fn owner<'a>(&'a self, uri: &str, order: &[&'a str]) -> Option<&'a str> {
         if let Some(owners) = self.uris.get(uri)
             && let Some(first) = order
@@ -226,8 +236,11 @@ impl Owners {
         })
     }
 
-    /// For each URI more than one server lists, the servers after the first
-    /// to list it: the ones that do not serve it, to be told so.
+    /// Returns each URI more than one server lists, with a server that loses
+    /// it.
+    ///
+    /// A URI has one pair for each server after the first to list it. Those do
+    /// not serve it, and are to be told so.
     pub(crate) fn clashes(listed: &[(String, Vec<String>)]) -> Vec<(String, String)> {
         let mut first: HashMap<&str, &str> = HashMap::new();
         let mut clashes = Vec::new();

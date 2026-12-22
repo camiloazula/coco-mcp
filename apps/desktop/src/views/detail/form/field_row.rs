@@ -14,7 +14,7 @@ pub(super) fn kind_label(model: &FormModel) -> &'static str {
     model.kind_label()
 }
 
-/// One form row: 140px mono label with required marker, then the control.
+/// Returns one form row: 140px mono label with required marker, then the control.
 pub(super) fn row(
     cx: &Context<ToolForm>,
     field: &Field,
@@ -66,8 +66,9 @@ pub(super) fn row(
         .into_any_element()
 }
 
-/// What a field accepts beyond its type: format, lengths, pattern, bounds,
-/// examples, deprecation, as the schema states them.
+/// Returns what a field accepts beyond its type, as the schema states it.
+///
+/// Its format, lengths, pattern, bounds, examples and deprecation.
 pub(super) fn hints(model: &FormModel) -> String {
     let mut parts = Vec::new();
     match model {
@@ -118,7 +119,7 @@ pub(super) fn hints(model: &FormModel) -> String {
     parts.join(" · ")
 }
 
-/// Why the form drew a schema as raw JSON rather than as fields.
+/// Returns why the form drew a schema as raw JSON rather than as fields.
 pub(super) fn unknown_reason(schema: &Value) -> String {
     const CONSTRUCTS: [&str; 9] = [
         "allOf",

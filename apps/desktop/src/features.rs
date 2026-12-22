@@ -1,10 +1,12 @@
-//! What a server can do now: one table, worked out from the protocol era it
-//! agreed on, the capabilities it declared and whether it is connected.
+//! What a server can do now, as one table.
 //!
-//! Every view, menu item and palette entry that offers one of these asks
-//! here rather than reading capabilities itself, so a feature is enabled
-//! only where the agreed version and the server support it, and a control
-//! that cannot run says why.
+//! It is worked out from the protocol era the server agreed on, the
+//! capabilities it declared and whether it is connected.
+//!
+//! Every view, menu item and palette entry that offers one of these asks here
+//! rather than reading capabilities itself. A feature is then enabled only
+//! where the agreed version and the server support it, and a control that
+//! cannot run says why.
 
 use mcp_core::Era;
 use serde_json::Value;
@@ -66,7 +68,7 @@ impl Availability {
         !matches!(self, Self::Unavailable(_))
     }
 
-    /// Why it cannot run.
+    /// Returns why it cannot run.
     pub fn reason(&self) -> Option<&'static str> {
         match self {
             Self::Unavailable(reason) => Some(reason),
@@ -79,7 +81,7 @@ impl Availability {
         matches!(self, Self::Deprecated(_))
     }
 
-    /// How it works in this era, when that is not how it always has.
+    /// Returns how it works in this era, when that is not how it always has.
     pub fn mechanism(&self) -> Option<&'static str> {
         match self {
             Self::AvailableAs(how) | Self::Deprecated(how) => Some(how),
@@ -98,8 +100,9 @@ pub struct Features {
 }
 
 impl Features {
-    /// The table for a server in `status`, whose session agreed on a version
-    /// of `era` and declared `capabilities`.
+    /// Returns the table for a server in `status`.
+    ///
+    /// Its session agreed on a version of `era` and declared `capabilities`.
     pub fn of(status: &Status, era: Option<Era>, capabilities: &Value) -> Self {
         Self {
             connected: *status == Status::Connected,
@@ -108,7 +111,7 @@ impl Features {
         }
     }
 
-    /// The era the table was worked out for.
+    /// Returns the era the table was worked out for.
     pub fn era(&self) -> Option<Era> {
         self.era
     }

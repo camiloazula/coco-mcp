@@ -1,22 +1,24 @@
-//! Collapsible JSON tree in the design's colours: keys `fg`, strings
-//! `str`, numbers `number`, punctuation `muted`, chevrons 10px muted in a 14px
-//! box, 16px indent per level; collapsed containers show `… N items`.
+//! Collapsible JSON tree in the design's colours.
 //!
-//! Every tree in the app is interactive. A node's key is its `prefix` plus
-//! its JSON path (`log:{server}:{row id}$.tools[0]`), which is both the
-//! element id and the entry in the workspace's fold set, so two trees on
-//! screen at once never share folds.
+//! Keys are `fg`, strings `str`, numbers `number` and punctuation `muted`.
+//! Chevrons are 10px muted in a 14px box, and each level is indented 16px.
+//! Collapsed containers show `… N items`.
 //!
-//! A tree is a list of its lines. The value is walked once into a plan of
-//! lines for the folds in force (`lines.rs`), kept until the value or the
-//! folds change, and a uniform list builds only the lines in view from it.
-//! So a tree of a hundred thousand rows costs a frame what a tree of ten
-//! does, and every container starts open.
+//! Every tree in the app is interactive. A node's key is its `prefix` plus its
+//! JSON path (`log:{server}:{row id}$.tools[0]`). It is both the element id and
+//! the entry in the workspace's fold set, so two trees on screen at once never
+//! share folds.
+//!
+//! A tree is a list of its lines. The value is walked once into a plan of lines
+//! for the folds in force (`lines.rs`), kept until the value or the folds
+//! change. A uniform list builds only the lines in view from it. So a tree of a
+//! hundred thousand rows costs a frame what a tree of ten does, and every
+//! container starts open.
 //!
 //! Every node is also copyable: right-clicking a line offers its value, its
-//! path and its key. The menu addresses a node by the steps taken from the
-//! root rather than by the printed path, because a key may itself contain
-//! `.` or `[`; the path is only ever produced for a person to read.
+//! path and its key. The menu addresses a node by the steps taken from the root
+//! rather than by the printed path, because a key may itself contain `.` or
+//! `[`. The path is only ever produced for a person to read.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -45,16 +47,20 @@ pub(crate) mod tree_scrolls;
 /// Height of one line: mono 12px at line height 1.6.
 pub const LINE_HEIGHT: f32 = 19.2;
 
-/// Rows a tree takes at most when it is not given a height: about half a
-/// tall window. A longer tree scrolls inside.
+/// Rows a tree takes at most when it is not given a height.
+///
+/// It is about half a tall window. A longer tree scrolls inside.
 pub const MAX_TREE_ROWS: usize = 30;
 
-/// Called with the key of the chevron that was clicked and whether its node
-/// was open at the time.
+/// Called with the key of the chevron that was clicked.
+///
+/// It is also told whether the node was open at the time.
 pub type Toggle = Rc<dyn Fn(String, bool, &mut Window, &mut App)>;
 
-/// What every tree reads to decide which nodes are folded, the callback
-/// that changes it, and where the trees keep their scroll positions.
+/// What every tree reads to decide which nodes are folded.
+///
+/// It also holds the callback that changes it, and where the trees keep their
+/// scroll positions.
 pub struct Folds<'a> {
     /// Nodes folded by the user or by code.
     pub collapsed: &'a HashSet<String>,
@@ -78,15 +84,19 @@ impl std::fmt::Debug for Folds<'_> {
 /// How a tree takes its height.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fit {
-    /// As many rows as it has, up to [`MAX_TREE_ROWS`], scrolling inside
-    /// past that: a tree beside other things.
+    /// As many rows as it has, up to [`MAX_TREE_ROWS`], scrolling inside past
+    /// that.
+    ///
+    /// It suits a tree beside other things.
     Rows,
     /// The height it is given, scrolling inside: the one block of a response.
     Fill,
 }
 
-/// Fold key of a child: `{parent}.{key}` for a member, `{parent}[{i}]` for an
-/// element. The plan and the chevrons both spell keys through this.
+/// Folds key of a child: `{parent}.{key}` for a member, `{parent}[{i}]` for an
+/// element.
+///
+/// The plan and the chevrons both spell keys through this.
 pub fn child_key(parent: &str, segment: &Segment) -> String {
     match segment {
         Segment::Key(key) => format!("{parent}.{key}"),
@@ -117,7 +127,7 @@ fn chevron(open: bool, key: String, toggle: &Toggle, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// What right-clicking one node offers.
+/// Returns what right-clicking one node offers.
 fn entries(root: &Value, path: &[Segment]) -> Vec<clip::MenuEntry> {
     let value = resolve(root, path);
     let mut entries = vec![
@@ -139,7 +149,7 @@ fn entries(root: &Value, path: &[Segment]) -> Vec<clip::MenuEntry> {
     entries
 }
 
-/// Attach the copy menu to one node's line.
+/// Attaches the copy menu to one node's line.
 ///
 /// Observed first: a leaf line has no chevron, so without this the line is
 /// the only thing a test could aim at and it would not be registered.
@@ -151,21 +161,23 @@ fn copy_menu(row: Stateful<Div>, root: Rc<Value>, path: Vec<Segment>) -> AnyElem
         .into_any_element()
 }
 
-/// Render `value` as a tree of mono 12px lines (line height 1.6).
-/// `folds` holds the folded node keys and the callback the chevrons call.
-/// `prefix` namespaces this tree's keys and element ids, so it must be
-/// unique among the trees that can be on screen together and stable across
-/// renders for the folds to survive.
+/// Renders `value` as a tree of mono 12px lines (line height 1.6).
 ///
-/// The value is cloned once per tree so the copy menus can resolve a node
-/// after the render that built them has ended.
+/// `folds` holds the folded node keys and the callback the chevrons call.
+/// `prefix` namespaces this tree's keys and element ids. It must be unique
+/// among the trees that can be on screen together, and stable across renders
+/// for the folds to survive.
+///
+/// The value is cloned once per tree so the copy menus can resolve a node after
+/// the render that built them has ended.
 pub fn json_tree(value: &Value, folds: &Folds<'_>, prefix: &str, fit: Fit, cx: &App) -> AnyElement {
     json_tree_rc(Rc::new(value.clone()), folds, prefix, fit, cx)
 }
 
-/// [`json_tree`] over a value the caller already holds in an `Rc`, so a
-/// block that also copies the value (`views::tree_section`) shares the one
-/// clone instead of making a second.
+/// Renders as [`json_tree`] does, over a value the caller holds in an `Rc`.
+///
+/// A block that also copies the value (`views::tree_section`) then shares the
+/// one clone instead of making a second.
 pub fn json_tree_rc(
     root: Rc<Value>,
     folds: &Folds<'_>,
@@ -203,8 +215,8 @@ pub fn json_tree_rc(
     .line_height(px(LINE_HEIGHT))
     .text_color(tokens(cx).fg);
     match fit {
-        // Its rows' height, given outright: a list left to infer its height
-        // inside a flex column is handed the column's, and draws only the
+        // Its rows' height, given outright. A list left to infer its height
+        // inside a flex column is handed the column's. It then draws only the
         // rows that fit the cap while taking far more room than they need.
         Fit::Rows => list
             .flex_none()

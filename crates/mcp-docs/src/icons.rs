@@ -1,12 +1,14 @@
-//! The page's icons: small inline SVGs drawn in the text's colour
-//! (`stroke="currentColor"`), so they follow the theme, fetch nothing and
-//! look the same on every platform, where an emoji would not. Drawn for
-//! this page on a 16-unit grid; each is hidden from screen readers, since
-//! the text beside it already says what it marks.
+//! The page's icons: small inline SVGs drawn in the text's colour.
+//!
+//! They use `stroke="currentColor"`, so they follow the theme. They fetch
+//! nothing and look the same on every platform, where an emoji would not.
+//!
+//! Drawn for this page on a 16-unit grid. Each is hidden from screen readers,
+//! since the text beside it already says what it marks.
 
 use crate::ItemKind;
 
-/// An icon: its class and the shapes inside its `<svg>`.
+/// Returns an icon: its class and the shapes inside its `<svg>`.
 fn svg(class: &str, shapes: &str) -> String {
     format!(
         "<svg class=\"i {class}\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" \
@@ -15,6 +17,8 @@ fn svg(class: &str, shapes: &str) -> String {
     )
 }
 
+/// Returns the icon that marks an item of `kind`.
+///
 /// A wrench for a tool, a page for a resource, braces for a template and a
 /// speech bubble for a prompt.
 pub(crate) fn kind(kind: ItemKind) -> String {
@@ -42,7 +46,7 @@ pub(crate) fn kind(kind: ItemKind) -> String {
     }
 }
 
-/// Two links of a chain, for a permalink.
+/// Returns two links of a chain, for a permalink.
 pub(crate) fn link() -> String {
     svg(
         "i-link",
@@ -51,7 +55,7 @@ pub(crate) fn link() -> String {
     )
 }
 
-/// Two overlapping sheets, for Copy.
+/// Returns two overlapping sheets, for Copy.
 pub(crate) fn copy() -> String {
     svg(
         "i-copy",
@@ -61,7 +65,7 @@ pub(crate) fn copy() -> String {
     )
 }
 
-/// A sun, shown in the dark theme: the light one is a click away.
+/// Returns a sun, shown in the dark theme: the light one is a click away.
 pub(crate) fn sun() -> String {
     svg(
         "i-sun when-dark",
@@ -70,7 +74,7 @@ pub(crate) fn sun() -> String {
     )
 }
 
-/// A crescent moon, shown in the light theme.
+/// Returns a crescent moon, shown in the light theme.
 pub(crate) fn moon() -> String {
     svg(
         "i-moon when-light",
@@ -78,7 +82,7 @@ pub(crate) fn moon() -> String {
     )
 }
 
-/// A chevron for a `<summary>`, turned down when it is open.
+/// Returns a chevron for a `<summary>`, turned down when it is open.
 pub(crate) fn chevron() -> String {
     svg("i-chevron", "<path d=\"M6 3.8l4.2 4.2L6 12.2\"/>")
 }

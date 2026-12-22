@@ -47,15 +47,18 @@ impl Picked {
 }
 
 impl AppState {
-    /// Start reading the selected server's stored snapshots when its Server
-    /// view is on screen and they have not been read.
+    /// Starts reading the selected server's stored snapshots.
+    ///
+    /// It does so when the server's Server view is on screen and they have not
+    /// been read.
     pub(crate) fn show_snapshots(&mut self, cx: &mut Context<Self>) {
         if self.listing.mode == Mode::Server {
             self.read_snapshots(cx);
         }
     }
 
-    /// Read the selected server's stored snapshots off the GPUI thread, once.
+    /// Reads the selected server's stored snapshots off the GPUI thread, once.
+    ///
     /// The two newest start picked, so their diff shows without a click.
     fn read_snapshots(&mut self, cx: &mut Context<Self>) {
         let store = self.store.clone();
@@ -121,7 +124,8 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Diff server `index`'s two picked snapshots, read off the GPUI thread.
+    /// Compares server `index`'s two picked snapshots, read off the GPUI
+    /// thread.
     fn diff_snapshots(&mut self, index: usize, cx: &mut Context<Self>) {
         let store = self.store.clone();
         let Some(entry) = self.servers.get_mut(index) else {

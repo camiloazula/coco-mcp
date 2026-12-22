@@ -8,7 +8,7 @@ use super::{
 };
 use crate::views::Workspace;
 
-/// Copy the whole response, or say why there is nothing to copy.
+/// Copies the whole response, or says why there is nothing to copy.
 pub fn copy_response(workspace: &Workspace, cx: &mut Context<Workspace>) {
     match response_json(workspace, cx) {
         Some(text) => crate::clip::copy(text, "response", cx),
@@ -16,7 +16,7 @@ pub fn copy_response(workspace: &Workspace, cx: &mut Context<Workspace>) {
     }
 }
 
-/// Copy the current request as a JSON-RPC message.
+/// Copies the current request as a JSON-RPC message.
 pub fn copy_request(workspace: &Workspace, cx: &mut Context<Workspace>) {
     match request_message(workspace, cx) {
         Some(message) => crate::clip::copy(mcp_exchange::pretty(&message), "request", cx),
@@ -24,7 +24,7 @@ pub fn copy_request(workspace: &Workspace, cx: &mut Context<Workspace>) {
     }
 }
 
-/// Copy the current request as a `curl` command.
+/// Copies the current request as a `curl` command.
 pub fn copy_request_curl(workspace: &Workspace, cx: &mut Context<Workspace>) {
     match request_curl(workspace, cx) {
         Some(text) => crate::clip::copy(text, "curl command", cx),
@@ -32,7 +32,7 @@ pub fn copy_request_curl(workspace: &Workspace, cx: &mut Context<Workspace>) {
     }
 }
 
-/// Copy the client configuration, naming any credential left out of it.
+/// Copies the client configuration, naming any credential left out of it.
 pub fn copy_server_config(workspace: &Workspace, cx: &mut Context<Workspace>) {
     let config = client_config(workspace, cx);
     let note = if config.notes.is_empty() {
@@ -43,9 +43,10 @@ pub fn copy_server_config(workspace: &Workspace, cx: &mut Context<Workspace>) {
     crate::clip::copy(config.text(), note, cx);
 }
 
-/// Copy the selected server's bearer token. A keyring can block (a locked
-/// keychain asks the user), so it is read on the blocking pool; a model
-/// without a bridge reads it in place.
+/// Copies the selected server's bearer token.
+///
+/// A keyring can block (a locked keychain asks the user), so it is read on the
+/// blocking pool; a model without a bridge reads it in place.
 pub fn copy_bearer_token(workspace: &Workspace, cx: &mut Context<Workspace>) {
     let (key, secrets, bridge) = {
         let state = workspace.state.read(cx);
@@ -65,8 +66,9 @@ pub fn copy_bearer_token(workspace: &Workspace, cx: &mut Context<Workspace>) {
     .detach();
 }
 
-/// Ask for a path and write one of the exports there once it is ready
-/// ([`export_ready`]).
+/// Asks for a path and writes one of the exports there.
+///
+/// It writes once the export is ready ([`export_ready`]).
 pub fn export_file(workspace: &Workspace, kind: Export, cx: &mut Context<Workspace>) {
     let mut export = export_ready(workspace, kind, cx);
     match export.try_recv() {
@@ -83,7 +85,7 @@ pub fn export_file(workspace: &Workspace, kind: Export, cx: &mut Context<Workspa
     }
 }
 
-/// Offer the save panel for an export, or say there is nothing to write.
+/// Offers the save panel for an export, or says there is nothing to write.
 fn save_export(kind: Export, export: Option<(String, Vec<u8>)>, cx: &mut App) {
     match export {
         Some((name, contents)) => crate::clip::save(name, contents, cx),
@@ -91,7 +93,7 @@ fn save_export(kind: Export, export: Option<(String, Vec<u8>)>, cx: &mut App) {
     }
 }
 
-/// Copy a bearer token read from the keyring, or say there is none.
+/// Copies a bearer token read from the keyring, or says there is none.
 fn copy_token(token: Option<String>, cx: &mut App) {
     match token {
         Some(token) => crate::clip::copy(token, "bearer token", cx),

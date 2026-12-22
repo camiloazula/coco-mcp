@@ -4,23 +4,26 @@ use std::path::PathBuf;
 
 use crate::harness::out_dir;
 
-/// A pixel with a channel further than this from the reference's is a
-/// change, wherever it is: a moved block, a changed word or glyph. The
-/// GPU on another Mac smooths glyph edges differently, by up to 40 in a
-/// channel as measured on the CI runner.
+/// How far a pixel's channel may be from the reference's.
+///
+/// One further is a change, wherever it is: a moved block, a changed word or
+/// glyph. The GPU on another Mac smooths glyph edges differently, by up to 40
+/// in a channel as measured on the CI runner.
 const EDGE_TOLERANCE: u8 = 48;
 
-/// The share of a screen's pixels that may differ from the reference by
-/// [`EDGE_TOLERANCE`] or less: the smoothed glyph edges, about 0.2% of a
-/// screen full of text at most. A colour that shifts slightly across a
-/// whole panel goes past it.
+/// The share of a screen's pixels that may differ from the reference.
+///
+/// They differ by [`EDGE_TOLERANCE`] or less. They are the smoothed glyph
+/// edges, about 0.2% of a screen full of text at most. A colour that shifts
+/// slightly across a whole panel goes past it.
 const EDGE_SHARE: f64 = 0.005;
 
-/// Fail if a screen in `docs/screenshots/` is no longer drawn the way
-/// its reference shows. The renders hold the clock still
-/// (`coco_mcp::clock`), so a difference is a change to the screen; the
-/// failure names each one, and `just accept-renders` takes the new
-/// renders as the references once the change is meant.
+/// Fails if a screen is no longer drawn the way its reference shows.
+///
+/// The references are in `docs/screenshots/`. The renders hold the clock still
+/// (`coco_mcp::clock`), so a difference is a change to the screen. The failure
+/// names each one, and `just accept-renders` takes the new renders as the
+/// references once the change is meant.
 pub(crate) fn compare_with_references() {
     let docs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/screenshots");
     let mut references: Vec<PathBuf> = std::fs::read_dir(&docs)

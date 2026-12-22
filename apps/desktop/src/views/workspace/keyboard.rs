@@ -29,9 +29,11 @@ impl Keyboard {
 }
 
 impl Workspace {
-    /// What holds the keyboard when nothing over the window does: the list,
-    /// or the window itself while no list is drawn (no server yet, or the
-    /// log zoomed over the columns), so its shortcuts still answer.
+    /// Returns what holds the keyboard when nothing over the window does.
+    ///
+    /// It is the list, or the window itself while no list is drawn, so its
+    /// shortcuts still answer. No list is drawn with no server yet, or with the
+    /// log zoomed over the columns.
     pub(crate) fn home_focus(&self, cx: &App) -> FocusHandle {
         let state = self.state.read(cx);
         if state.servers.is_empty() || (state.log_view.is_open && state.log_view.is_zoomed) {

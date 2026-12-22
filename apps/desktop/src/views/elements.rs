@@ -16,7 +16,7 @@ use crate::theme::tokens;
 /// Line height for the 13px body text (1.4 in the design).
 pub const BODY_LINE_HEIGHT: f32 = 18.2;
 
-/// Monospace text at `size` px.
+/// Returns monospace text at `size` px.
 pub fn mono(cx: &App, size: f32, text: impl Into<SharedString>) -> Div {
     div()
         .font_family(cx.theme().mono_font_family.clone())
@@ -24,7 +24,7 @@ pub fn mono(cx: &App, size: f32, text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
-/// Muted helper text at `size` px.
+/// Returns muted helper text at `size` px.
 pub fn muted(cx: &App, size: f32, text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(size))
@@ -32,16 +32,18 @@ pub fn muted(cx: &App, size: f32, text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
-/// Keyboard hint, 11px muted (`⌘⏎`, `esc`). Drawn in the UI face: Inter
-/// covers ⌘ ⇧ ⏎ ↑ ↓, the bundled mono face does not, and a missing glyph
-/// would be filled from a proprietary system font.
+/// Returns a keyboard hint, 11px muted (`⌘⏎`, `esc`).
+///
+/// Drawn in the UI face: Inter covers ⌘ ⇧ ⏎ ↑ ↓, the bundled mono face does
+/// not, and a missing glyph would be filled from a proprietary system font.
 pub fn kbd(cx: &App, text: impl Into<SharedString>) -> Div {
     muted(cx, 11., text)
 }
 
-/// The fold chevron shared by the JSON trees and the generated form: a 10px
-/// Lucide chevron (bundled, ISC) in a 14px box, muted. Neither bundled font
-/// carries ▾ / ▸.
+/// Returns the fold chevron shared by the JSON trees and the generated form.
+///
+/// It is a 10px Lucide chevron (bundled, ISC) in a 14px box, muted. Neither
+/// bundled font carries ▾ / ▸.
 pub fn fold_icon(open: bool, cx: &App) -> Div {
     let color = tokens(cx).muted;
     div().w(px(14.)).flex_none().text_color(color).child(
@@ -55,12 +57,12 @@ pub fn fold_icon(open: bool, cx: &App) -> Div {
     )
 }
 
-/// A 1px hairline row separator (top border).
+/// Returns a 1px hairline row separator (top border).
 pub fn hairline_top(cx: &App, element: Div) -> Div {
     element.border_t_1().border_color(tokens(cx).hair)
 }
 
-/// A text-only tab button (`Form` / `Raw`, `stdio` / `HTTP`).
+/// Returns a text-only tab button (`Form` / `Raw`, `stdio` / `HTTP`).
 pub fn text_tab(cx: &App, label: &'static str, selected: bool) -> Div {
     let theme = tokens(cx);
     div()
@@ -75,9 +77,10 @@ pub fn text_tab(cx: &App, label: &'static str, selected: bool) -> Div {
         .child(label)
 }
 
-/// A text control that cannot run now (see `crate::features`): drawn muted,
-/// with `reason` as its hover caption. Pressing it puts the reason in the
-/// status bar rather than doing nothing without a word.
+/// Returns a text control that cannot run now (see `crate::features`).
+///
+/// It is drawn muted, with `reason` as its hover caption. Pressing it puts the
+/// reason in the status bar rather than doing nothing without a word.
 pub fn disabled_control(
     cx: &App,
     id: impl Into<ElementId>,
@@ -93,7 +96,7 @@ pub fn disabled_control(
         .on_click(move |_, _, cx| clip::announce_nothing(reason, cx))
 }
 
-/// The accent action button (`Call`, `Connect`, `Add server`).
+/// Returns the accent action button (`Call`, `Connect`, `Add server`).
 pub fn accent_button(cx: &App, label: &'static str, height: f32) -> Div {
     let theme = tokens(cx);
     h_flex()
@@ -108,7 +111,9 @@ pub fn accent_button(cx: &App, label: &'static str, height: f32) -> Div {
         .child(label)
 }
 
-/// Header row of the detail pane: title (15px) left, meta right, baseline aligned.
+/// Returns the header row of the detail pane.
+///
+/// The title (15px) is left, the meta right, baseline aligned.
 pub fn detail_header(title: impl IntoElement, meta: impl IntoElement) -> Div {
     h_flex()
         .items_baseline()
@@ -121,10 +126,11 @@ pub fn detail_header(title: impl IntoElement, meta: impl IntoElement) -> Div {
         .child(meta)
 }
 
-/// A named block of data: the label, its copy action on the right, the body.
+/// Returns a named block of data: its label, its copy action and its body.
 ///
-/// Every block the app shows is drawn with this, so "what is this and how do
-/// I get it out" is answered in the same place on every screen.
+/// The copy action is on the right of the label. Every block the app shows is
+/// drawn with this, so "what is this and how do I get it out" is answered in
+/// the same place on every screen.
 pub fn labelled(
     cx: &App,
     label: impl Into<SharedString>,
@@ -143,10 +149,12 @@ pub fn labelled(
         .child(body)
 }
 
-/// A labelled block whose copy action yields `value` as indented JSON, built
-/// when pressed. Pass the `Rc` the block's tree was drawn from
-/// (`json::json_tree_rc`), so the two share one clone.
-/// Single nodes are copied from the tree's own right-click menu.
+/// Returns a labelled block whose copy action yields `value` as indented JSON,
+/// built when pressed.
+///
+/// Pass the `Rc` the block's tree was drawn from (`json::json_tree_rc`), so the
+/// two share one clone. Single nodes are copied from the tree's own right-click
+/// menu.
 pub fn tree_section(
     cx: &App,
     label: impl Into<SharedString>,
@@ -165,8 +173,10 @@ pub fn tree_section(
     labelled(cx, label, copy, body)
 }
 
-/// `text` with its first letter capitalised: a label drawn from a lowercase
-/// identifier (a log filter, a log level, a change's severity).
+/// Returns `text` with its first letter capitalised.
+///
+/// A label is drawn so from a lowercase identifier: a log filter, a log level,
+/// a change's severity.
 pub fn capitalized(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {

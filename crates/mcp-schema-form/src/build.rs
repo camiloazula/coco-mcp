@@ -319,7 +319,7 @@ impl Builder<'_> {
         self.build_properties(&synthetic, meta, raw, ref_stack)
     }
 
-    /// Resolve a local reference (`#/$defs/X`, `#/definitions/X`, any `#/...` pointer).
+    /// Resolves a local reference (`#/$defs/X`, `#/definitions/X`, any `#/...` pointer).
     fn resolve_ref(&self, reference: &str) -> Option<&Value> {
         let pointer = reference.strip_prefix('#')?;
         if pointer.is_empty() {
@@ -457,10 +457,11 @@ fn bounds_of(obj: &Map<String, Value>) -> NumberBounds {
     }
 }
 
-/// What an alternative is called in the selector: its `title`; for an
-/// object, the one value of its tag field (`kind: {const: "circle"}`, the
-/// way tagged unions are written); otherwise its kind, as `string` or
-/// `integer`.
+/// Returns what an alternative is called in the selector.
+///
+/// Its `title` comes first. An object without one is called by the one value of
+/// its tag field (`kind: {const: "circle"}`, the way tagged unions are
+/// written). Anything else is called by its kind, as `string` or `integer`.
 fn variant_label(model: &FormModel) -> String {
     if let Some(title) = &model.meta().title {
         return title.clone();

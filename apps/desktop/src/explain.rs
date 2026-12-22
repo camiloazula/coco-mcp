@@ -1,12 +1,15 @@
-//! What the window says when something fails: one sentence a person can
-//! act on, with the detail that matters kept after it. The log drawer shows
-//! every error as it came and never goes through here.
+//! What the window says when something fails.
+//!
+//! It is one sentence a person can act on, with the detail that matters kept
+//! after it. The log drawer shows every error as it came and never goes through
+//! here.
 
 use mcp_core::{AuthRef, Error, ServerSpec};
 
-/// `error` as a sentence for the pane it is shown in. `spec` is the server
-/// the failure came from, when known: it names the address that could not
-/// be reached and the kind of credential the server refused.
+/// Returns `error` as a sentence for the pane it is shown in.
+///
+/// `spec` is the server the failure came from, when known. It names the address
+/// that could not be reached and the kind of credential the server refused.
 pub fn explain(error: &Error, spec: Option<&ServerSpec>) -> String {
     match error {
         Error::InvalidSpec(what) => sentence(format!("The server settings are not valid: {what}")),
@@ -64,14 +67,17 @@ pub fn explain(error: &Error, spec: Option<&ServerSpec>) -> String {
     }
 }
 
-/// A transport's own account of a session that failed, as a sentence:
-/// what [`explain`] keeps of a transport error's detail.
+/// Returns a transport's own account of a session that failed, as a sentence.
+///
+/// It is what [`explain`] keeps of a transport error's detail.
 pub fn detail(text: &str) -> String {
     sentence(tidy(text))
 }
 
-/// `text` as a sentence: a capital first, one full stop last. Transports
-/// word their failures mid-sentence ("the server stopped answering: …").
+/// Returns `text` as a sentence: a capital first, one full stop last.
+///
+/// Transports word their failures mid-sentence ("the server stopped answering:
+/// …").
 fn sentence(text: String) -> String {
     let text = text.trim().trim_end_matches('.');
     let mut chars = text.chars();
@@ -81,10 +87,11 @@ fn sentence(text: String) -> String {
     }
 }
 
-/// A transport's error text without the Rust type paths in brackets and
-/// the framing around them: `Send message error Transport [a::B<c::D>]
-/// error: Auth required, when send initialize request` reads as `Auth
-/// required, when send initialize request`.
+/// Returns a transport's error text without its Rust type paths and framing.
+///
+/// The type paths are in brackets. For example, `Send message error Transport
+/// [a::B<c::D>] error: Auth required, when send initialize request` reads as
+/// `Auth required, when send initialize request`.
 fn tidy(detail: &str) -> String {
     let mut out = String::with_capacity(detail.len());
     let mut rest = detail;
@@ -114,8 +121,10 @@ fn tidy(detail: &str) -> String {
     text.to_owned()
 }
 
-/// The length of the bracketed span `text` starts with, brackets and the
-/// brackets nested in it included; `None` when it is not closed.
+/// Returns the length of the bracketed span `text` starts with.
+///
+/// It includes the brackets, and those nested in it. `None` when the span is
+/// not closed.
 fn bracketed(text: &str) -> Option<usize> {
     let mut depth = 0usize;
     for (at, character) in text.char_indices() {
@@ -133,8 +142,9 @@ fn bracketed(text: &str) -> Option<usize> {
     None
 }
 
-/// A Rust type path, as rmcp names a transport
-/// (`mcp_core::transport::TracedTransport<…>`); an IPv6 address such as
+/// Whether `inner` is a Rust type path, as rmcp names a transport.
+///
+/// `mcp_core::transport::TracedTransport<…>` is one. An IPv6 address such as
 /// `::1` is only hex digits, colons and dots, and stays.
 fn is_type_path(inner: &str) -> bool {
     inner.contains("::")

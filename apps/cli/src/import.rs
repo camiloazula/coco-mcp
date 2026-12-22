@@ -15,9 +15,11 @@ use mcp_store::{NewServer, ServerRecord, Store};
 use crate::failure::Failure;
 use crate::style;
 
-/// Save the servers of `config` that are not saved yet, all of them or
-/// none, and return their names. A name already in the store is skipped
-/// with a warning, as are the entries the file could not be read for.
+/// Saves the servers of `config` that are not saved yet, and returns their
+/// names.
+///
+/// All of them are saved, or none. A name already in the store is skipped with
+/// a warning, as are the entries the file could not be read for.
 pub(crate) fn import(
     store: &Store,
     secrets: &dyn SecretStore,
@@ -60,8 +62,10 @@ pub(crate) fn import(
     }
 }
 
-/// Write each server's token under a fresh keyring entry, noting every
-/// entry written in `written`, then save the rows in one transaction.
+/// Writes each server's token to the keyring, then saves the rows.
+///
+/// A token goes under a fresh entry, and every entry written is noted in
+/// `written`. The rows are saved in one transaction.
 fn save(
     store: &Store,
     secrets: &dyn SecretStore,

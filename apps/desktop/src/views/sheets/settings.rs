@@ -1,10 +1,12 @@
-//! Settings: Coco's own choices in one place, as a sheet over the main
-//! window below its title bar, on a dimmed backdrop. A sidebar lists the
-//! sections; each row has its title and a description at the left and its
-//! control at the right. The sheet closes with its × or Esc, and while it is
-//! open the window's shortcuts are inert, as under a dialog. The menu items,
-//! palette entries and buttons that change the same choices stay, and a
-//! change made anywhere shows at once.
+//! Settings: Coco's own choices in one place.
+//!
+//! It is a sheet over the main window below its title bar, on a dimmed
+//! backdrop. A sidebar lists the sections. Each row has its title and a
+//! description at the left and its control at the right.
+//!
+//! The sheet closes with its × or Esc. While it is open the window's shortcuts
+//! are inert, as under a dialog. The menu items, palette entries and buttons
+//! that change the same choices stay, and a change made anywhere shows at once.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -35,8 +37,9 @@ const MAX: (f32, f32) = (880., 640.);
 const MARGIN: f32 = 32.;
 /// Width of the sidebar.
 const NAV: f32 = 200.;
-/// Height of the main window's title bar, which the backdrop leaves clear so
-/// the window can still be moved.
+/// Height of the main window's title bar.
+///
+/// The backdrop leaves it clear so the window can still be moved.
 const TITLE_BAR: f32 = 36.;
 
 /// A section of the sheet.
@@ -74,8 +77,10 @@ impl Section {
     }
 }
 
-/// The sheet's contents. It emits [`DismissEvent`] when it asks to close;
-/// the window that holds it drops it.
+/// The sheet's contents.
+///
+/// It emits [`DismissEvent`] when it asks to close; the window that holds it
+/// drops it.
 pub struct Settings {
     state: Entity<AppState>,
     section: Section,
@@ -93,7 +98,7 @@ impl std::fmt::Debug for Settings {
 }
 
 impl Settings {
-    /// Build the view over the app's model.
+    /// Builds the view over the app's model.
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model_changed = cx.observe(&state, |_, _, cx| cx.notify());
         let port = state.read(cx).gateway.settings.port;
@@ -106,7 +111,9 @@ impl Settings {
         }
     }
 
-    /// The window holding the sheet applies the theme once the model has it.
+    /// Sets the theme in the model.
+    ///
+    /// The window holding the sheet applies it once the model has it.
     fn set_dark(&mut self, dark: bool, cx: &mut Context<Self>) {
         self.state.update(cx, |state, cx| state.set_dark(dark, cx));
     }
@@ -239,13 +246,15 @@ impl Render for Settings {
     }
 }
 
-/// The sheet over the window, below its title bar, on the dimmed backdrop.
+/// Returns the sheet over the window, below its title bar, on the dimmed backdrop.
 pub fn overlay(settings: &Entity<Settings>) -> AnyElement {
     overlay_of("settings-overlay", settings.clone())
 }
 
-/// A sheet over the window, below its title bar, on the dimmed backdrop:
-/// Settings, or another sheet drawn the same way.
+/// Returns a sheet over the window, below its title bar.
+///
+/// The sheet is Settings, or another drawn the same way, on the dimmed
+/// backdrop.
 pub fn overlay_of(id: &'static str, sheet: impl IntoElement) -> AnyElement {
     div()
         .id(id)

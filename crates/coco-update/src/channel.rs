@@ -1,12 +1,15 @@
 //! How this copy was installed, and the command that upgrades it.
 //!
-//! The npm shim knows best: it sees its own directory (the npx cache, the
+//! The npm shim knows best. It sees its own directory (the npx cache, the
 //! global root or a project) and the package manager that started it
-//! (`npm_config_user_agent`), and passes both on in `COCO_INSTALL` as
-//! `<manager>-<scope>`, e.g. `npm-global` or `pnpm-exec`. Without it, the
-//! executable's path decides: Homebrew keeps every version under
-//! `Cellar/coco-mcp/`, `cargo install` puts it in `.cargo/bin`, and a binary
-//! under `node_modules` came from npm.
+//! (`npm_config_user_agent`). It passes both on in `COCO_INSTALL` as
+//! `<manager>-<scope>`, e.g. `npm-global` or `pnpm-exec`.
+//!
+//! Without it, the executable's path decides:
+//!
+//! - Homebrew keeps every version under `Cellar/coco-mcp/`.
+//! - `cargo install` puts it in `.cargo/bin`.
+//! - A binary under `node_modules` came from npm.
 
 use std::path::Path;
 
@@ -51,8 +54,10 @@ pub enum Channel {
 }
 
 impl Channel {
-    /// The install this process belongs to: `COCO_INSTALL` when it names
-    /// one, else the path of the running executable.
+    /// Returns the install this process belongs to.
+    ///
+    /// `COCO_INSTALL` says it when it names one, else the path of the running
+    /// executable.
     pub fn detect() -> Self {
         let named = std::env::var(INSTALL_VAR).ok();
         let exe = std::env::current_exe().ok();
@@ -61,7 +66,8 @@ impl Channel {
         Self::from_parts(named.as_deref(), exe.as_deref())
     }
 
-    /// [`Channel::detect`] over given values.
+    /// Returns the install that these values of `COCO_INSTALL` and the path
+    /// name.
     pub fn from_parts(named: Option<&str>, exe: Option<&Path>) -> Self {
         if let Some(channel) = named.and_then(Self::parse) {
             return channel;
@@ -92,7 +98,7 @@ impl Channel {
         }
     }
 
-    /// Read `<manager>-<scope>`, or `homebrew` and `archive`.
+    /// Reads `<manager>-<scope>`, or `homebrew` and `archive`.
     fn parse(value: &str) -> Option<Self> {
         match value.trim() {
             "homebrew" => return Some(Self::Homebrew),
@@ -117,8 +123,9 @@ impl Channel {
         Some(Self::Js(manager, scope))
     }
 
-    /// The command that upgrades this install, or `None` when there is
-    /// none to give and the release page is the way.
+    /// Returns the command that upgrades this install.
+    ///
+    /// `None` when there is none to give and the release page is the way.
     pub fn command(self) -> Option<&'static str> {
         use PackageManager::{Bun, Npm, Pnpm, Yarn};
         use Scope::{Exec, Global, Project};

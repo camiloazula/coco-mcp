@@ -17,8 +17,10 @@ impl std::fmt::Display for ValidationIssue {
     }
 }
 
-/// Validate `instance` against `schema`. An empty list means valid. A schema
-/// that cannot be compiled yields a single issue at the root.
+/// Validates `instance` against `schema`.
+///
+/// An empty list means valid. A schema that cannot be compiled yields a single
+/// issue at the root.
 pub fn validate(schema: &Value, instance: &Value) -> Vec<ValidationIssue> {
     let validator = match jsonschema::validator_for(schema) {
         Ok(validator) => validator,
@@ -38,7 +40,7 @@ pub fn validate(schema: &Value, instance: &Value) -> Vec<ValidationIssue> {
         .collect()
 }
 
-/// Convert a JSON Pointer (`/user/tags/2`) into `$.user.tags[2]`.
+/// Converts a JSON Pointer (`/user/tags/2`) into `$.user.tags[2]`.
 fn dollar_path(pointer: &str) -> String {
     let mut out = String::from("$");
     for segment in pointer.split('/').skip(1) {

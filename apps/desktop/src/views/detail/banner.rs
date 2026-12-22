@@ -1,6 +1,7 @@
-//! "Changed since last snapshot" banner above the detail pane, with an
-//! expandable list of classified changes. Uses the design's `sunk` row
-//! style (28px, hairline) and the existing colours: breaking in `err`,
+//! "Changed since last snapshot" banner above the detail pane.
+//!
+//! It has an expandable list of classified changes. It uses the design's `sunk`
+//! row style (28px, hairline) and the existing colours: breaking in `err`,
 //! compatible in `accent`, cosmetic in `muted`.
 
 use std::rc::Rc;
@@ -20,7 +21,7 @@ use crate::theme::tokens;
 use crate::views::json::{Fit, json_tree_rc};
 use crate::views::{Workspace, fold_icon, mono, tree_section};
 
-/// The banner for the selected server, when its last connect found changes.
+/// Returns the banner for the selected server, when its last connect found changes.
 pub(crate) fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
     let theme = *tokens(cx);
     let state = workspace.state.read(cx);
@@ -120,8 +121,9 @@ pub(crate) fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> Opti
     )
 }
 
-/// Identifies a change across renders and across servers, so the open row is
-/// remembered by what it says rather than by its position.
+/// Returns a key that identifies a change across renders and across servers.
+///
+/// The open row is then remembered by what it says rather than by its position.
 fn change_key(change: &Change) -> String {
     format!(
         "{}:{}:{}",

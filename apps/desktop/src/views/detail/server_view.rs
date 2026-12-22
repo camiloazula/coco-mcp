@@ -1,7 +1,8 @@
-//! The Server view: what a server said about itself when it connected
-//! (`initialize`), which of its lists came back, and the roots offered to it.
-//! Every section is drawn with nothing selected; selecting one in the list
-//! shows that section alone.
+//! The Server view: what a server said about itself when it connected.
+//!
+//! It shows the answer to `initialize`, which of the server's lists came back,
+//! and the roots offered to it. Every section is drawn with nothing selected;
+//! selecting one in the list shows that section alone.
 
 use std::rc::Rc;
 
@@ -29,7 +30,7 @@ mod roots;
 mod settings_section;
 mod snapshots;
 
-/// Render the Server view of the selected server.
+/// Renders the Server view of the selected server.
 pub(crate) fn render(
     workspace: &mut Workspace,
     window: &mut Window,
@@ -106,7 +107,7 @@ pub(crate) fn render(
         .into_any_element()
 }
 
-/// Name, version and negotiated protocol version.
+/// Returns the name, version and negotiated protocol version.
 fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
     let theme = *tokens(cx);
     let name = snap.server_name().unwrap_or("Unnamed server").to_owned();
@@ -151,7 +152,7 @@ fn header(snap: &Snapshot, cx: &Context<Workspace>) -> AnyElement {
     .into_any_element()
 }
 
-/// A foldable, copyable block of what `initialize` returned.
+/// Returns a foldable, copyable block of what `initialize` returned.
 fn tree(
     workspace: &Workspace,
     label: &'static str,
@@ -195,8 +196,10 @@ fn instructions(text: String, cx: &Context<Workspace>) -> AnyElement {
         .into_any_element()
 }
 
-/// Each list a snapshot is taken with: how many items came back, why it did
-/// not, or why the server does not offer it.
+/// Returns each list a snapshot is taken with.
+///
+/// It says how many items came back, why the list did not, or why the server
+/// does not offer it.
 fn lists(snap: &Snapshot, features: &Features, cx: &Context<Workspace>) -> AnyElement {
     let theme = *tokens(cx);
     let rows: Vec<AnyElement> = list_method::ALL
@@ -241,7 +244,7 @@ fn lists(snap: &Snapshot, features: &Features, cx: &Context<Workspace>) -> AnyEl
         .into_any_element()
 }
 
-/// The feature a list belongs to.
+/// Returns the feature a list belongs to.
 fn list_feature(method: &str) -> Feature {
     match method {
         list_method::TOOLS => Feature::Tools,

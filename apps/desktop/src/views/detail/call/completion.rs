@@ -25,10 +25,12 @@ pub struct ArgCompletion {
 }
 
 impl Workspace {
-    /// Ask the server for values of argument `arg` of the selected prompt or
-    /// resource template (`completion/complete`), given what is typed and
-    /// the other arguments filled in. The answer replaces the suggestions
-    /// under that input, unless a later keystroke asked again first.
+    /// Asks the server for values of argument `arg` (`completion/complete`).
+    ///
+    /// The argument is the selected prompt's or resource template's. The server
+    /// is given what is typed and the other arguments filled in. The answer
+    /// replaces the suggestions under that input, unless a later keystroke
+    /// asked again first.
     pub(super) fn request_completion(&mut self, arg: &str, typed: String, cx: &mut Context<Self>) {
         if self
             .selection
@@ -99,7 +101,7 @@ impl Workspace {
         .detach();
     }
 
-    /// Put suggestion `value` into argument `arg`'s input.
+    /// Puts suggestion `value` into argument `arg`'s input.
     pub fn choose_suggestion(
         &mut self,
         arg: &str,

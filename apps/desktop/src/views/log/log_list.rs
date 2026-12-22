@@ -1,13 +1,15 @@
-//! Scroll state of the log drawer's row list, kept on the workspace so it
-//! survives re-renders. gpui's `uniform_list` sizes every row from the
-//! first one, which made an expanded payload paint over the rows below it;
-//! `list` measures each row, so the expanded one pushes the rest down.
+//! Scroll state of the log drawer's row list.
 //!
-//! The row cap drops rows from the front of a log and shifts every index, so
-//! rows are named here, and in the drawer's fold keys, by id
-//! (`LogRow::row_id`). Which rows pass the filter is worked out once per
-//! frame and kept here as log indices, so drawing a row borrows it from the
-//! model rather than copying the log to find it.
+//! It is kept on the workspace so it survives re-renders. gpui's `uniform_list`
+//! sizes every row from the first one, which made an expanded payload paint
+//! over the rows below it. The `list` used here measures each row, so the
+//! expanded one pushes the rest down.
+//!
+//! The row cap drops rows from the front of a log and shifts every index. Rows
+//! are therefore named here, and in the drawer's fold keys, by id
+//! (`LogRow::row_id`). Which rows pass the filter is worked out once per frame
+//! and kept here as log indices. Drawing a row then borrows it from the model
+//! rather than copying the log to find it.
 
 use std::collections::BTreeSet;
 
@@ -15,14 +17,16 @@ use gpui_kit::{FollowMode, ListAlignment, ListOffset, ListState, px};
 
 use crate::state::{AppState, LogFilter};
 
-/// Tree prefix of the payload of row `id` of server `server`'s log. Keyed by
-/// the row's id, so a fold stays on its row when older rows leave.
+/// Returns the tree prefix of the payload of row `id` of server `server`'s log.
+///
+/// Keyed by the row's id, so a fold stays on its row when older rows leave.
 pub fn fold_prefix(server: &str, id: u64) -> String {
     format!("log:{server}:{id}")
 }
 
-/// The server and row id a key of a log row's payload tree was built from,
-/// the inverse of [`fold_prefix`]; `None` for a key of any other tree.
+/// Returns the server and row id a payload tree's key was built from.
+///
+/// It is the inverse of [`fold_prefix`]; `None` for a key of any other tree.
 pub(crate) fn fold_row(key: &str) -> Option<(&str, u64)> {
     // A tree's keys continue its prefix with `$`, which neither part holds.
     let (prefix, _) = key.split_once('$')?;
@@ -30,8 +34,10 @@ pub(crate) fn fold_row(key: &str) -> Option<(&str, u64)> {
     Some((server, id.parse().ok()?))
 }
 
-/// The list state and what it was last sized for, so appends and the rows
-/// the cap drops splice instead of resetting and losing the scroll position.
+/// The list state and what it was last sized for.
+///
+/// Appends and the rows the cap drops then splice, instead of resetting and
+/// losing the scroll position.
 #[derive(Debug)]
 pub struct LogList {
     state: ListState,
@@ -73,7 +79,9 @@ impl Default for LogList {
 #[derive(Debug)]
 pub(crate) struct LogRows {
     server: Option<String>,
-    /// Id of the first log row, so the row at index `index` has id `first + index`.
+    /// Id of the first log row.
+    ///
+    /// The row at index `index` has id `first + index`.
     first: u64,
     /// Id the next row logged will get.
     next: u64,
@@ -89,7 +97,7 @@ pub(crate) struct LogRows {
 }
 
 impl LogRows {
-    /// What `state` shows of the selected server's log.
+    /// Returns what `state` shows of the selected server's log.
     pub(crate) fn of(state: &AppState) -> Self {
         let server = state.server();
         Self {
@@ -106,7 +114,7 @@ impl LogRows {
 }
 
 impl LogList {
-    /// The list state to render with.
+    /// Returns the list state to render with.
     pub(crate) fn state(&self) -> ListState {
         self.state.clone()
     }
@@ -116,12 +124,14 @@ impl LogList {
         self.rows.is_empty()
     }
 
-    /// Log index of the row at `position` of the list, as of the last sync.
+    /// Returns the log index of the row at `position` of the list.
+    ///
+    /// It is the one of the last sync.
     pub(crate) fn row_at(&self, position: usize) -> Option<usize> {
         self.rows.get(position).copied()
     }
 
-    /// Bring the list state in step with the rows about to be rendered.
+    /// Brings the list state in step with the rows about to be rendered.
     pub(crate) fn sync(&mut self, log: LogRows, collapse_rev: u64) {
         let count = log.visible.len();
         let id = |index: usize| log.first + index as u64;
@@ -167,11 +177,13 @@ impl LogList {
             self.state.splice(row..row + 1, 1);
         }
         // The row a click toggled starts at the top of the drawer, opened or
-        // closed: a payload of many lines reads from its first, and closing
-        // one leaves the eye on the row it was reading, not on whatever the
-        // rows below happen to have moved up to. One row at a time: several
-        // closing at once is Clear or the cap, not a click. Only within the
-        // same log: another server's list has nothing to do with the id.
+        // closed. A payload of many lines reads from its first. Closing one
+        // leaves the eye on the row it was reading, not on whatever the rows
+        // below happen to have moved up to.
+        //
+        // One row at a time: several closing at once is Clear or the cap, not a
+        // click. Only within the same log: another server's list has nothing to
+        // do with the id.
         if log.server == self.server
             && let [id] = toggled[..]
             && let Some(position) = position(id)

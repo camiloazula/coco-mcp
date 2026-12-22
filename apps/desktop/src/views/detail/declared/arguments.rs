@@ -13,8 +13,9 @@ use crate::views::{Workspace, mono};
 /// Suggestions shown under one argument input.
 const MAX_SUGGESTIONS: usize = 8;
 
-/// An argument input with the server's suggestions for it underneath; a
-/// suggestion clicked fills the input.
+/// Returns an argument input with the server's suggestions underneath.
+///
+/// A suggestion clicked fills the input.
 pub(super) fn with_suggestions(
     workspace: &Workspace,
     arg: &str,

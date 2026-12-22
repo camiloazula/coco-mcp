@@ -1,9 +1,10 @@
-//! The update notice: a note in the status bar when a newer release is out,
-//! and the popover it opens with the command that upgrades this install.
+//! The update notice: a note in the status bar when a newer release is out.
 //!
-//! Drawn by hand like the copy menu (see [`crate::clip::CopyMenu`]), with
-//! the same hairline card and 3px radius, anchored over the status bar's
-//! right end where the note sits.
+//! The popover it opens has the command that upgrades this install.
+//!
+//! Drawn by hand like the copy menu (see [`crate::clip::CopyMenu`]), with the
+//! same hairline card and 3px radius, anchored over the status bar's right end
+//! where the note sits.
 
 use coco_update::Notice;
 use gpui_kit::assets::IconName;
@@ -22,7 +23,7 @@ use crate::views::{mono, muted};
 /// Width of the popover.
 const WIDTH: f32 = 300.;
 
-/// The status bar's note, when there is a release to announce.
+/// Returns the status bar's note, when there is a release to announce.
 pub(super) fn note(cx: &App) -> Option<AnyElement> {
     let notice = cx.try_global::<Update>()?.notice()?;
     let theme = *tokens(cx);

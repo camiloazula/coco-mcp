@@ -1,5 +1,6 @@
-//! What the detail pane shows with nothing to detail: no server, a server
-//! that is connecting, or nothing selected.
+//! What the detail pane shows with nothing to detail.
+//!
+//! There is no server, the server is connecting, or nothing is selected.
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
@@ -21,7 +22,7 @@ pub(super) fn centered_note(cx: &App, text: impl Into<SharedString>) -> AnyEleme
         .into_any_element()
 }
 
-/// "No servers yet" screen from the design.
+/// Returns the "No servers yet" screen from the design.
 pub(super) fn empty_state(workspace: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let theme = *tokens(cx);
     let entity = workspace.state.clone();

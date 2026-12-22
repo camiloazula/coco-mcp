@@ -35,23 +35,28 @@ pub enum Error {
     #[error("cancelled")]
     Cancelled,
     /// The server answered `401`/`403`; `challenge` is its `WWW-Authenticate`
-    /// header when present. Configure auth (bearer or OAuth) and reconnect.
+    /// header when present.
+    ///
+    /// Configure auth (bearer or OAuth) and reconnect.
     #[error("authorization required{}", challenge.as_deref().map(|challenge| format!(": {challenge}")).unwrap_or_default())]
     AuthRequired {
         /// The `WWW-Authenticate` challenge, if any.
         challenge: Option<String>,
     },
-    /// The credentials to connect with could not be had: a token that is
-    /// not stored, or an OAuth sign-in that did not complete (the browser
-    /// flow timed out, was denied, or its metadata could not be read). The
-    /// server was not asked.
+    /// The credentials to connect with could not be had.
+    ///
+    /// Either a token is not stored, or an OAuth sign-in did not complete: the
+    /// browser flow timed out, was denied, or its metadata could not be read.
+    /// The server was not asked.
     #[error("credentials unavailable: {0}")]
     Credentials(String),
     /// Arguments were not acceptable before sending.
     #[error("invalid arguments: {0}")]
     InvalidArguments(String),
-    /// Something asked of the client was turned down: an input request the
-    /// policy refuses, or a subscription the server did not accept.
+    /// Something asked of the client was turned down.
+    ///
+    /// An input request the policy refuses, or a subscription the server did
+    /// not accept.
     #[error("refused: {0}")]
     Refused(String),
     /// The server kept answering `input_required` past the round limit.
@@ -63,8 +68,10 @@ pub enum Error {
 }
 
 impl Error {
-    /// Whether the server said the resource does not exist: `-32602` with
-    /// the URI in its data from 2026-07-28 on, `-32002` from older servers.
+    /// Whether the server said the resource does not exist.
+    ///
+    /// From 2026-07-28 on it says so with `-32602` and the URI in its data;
+    /// older servers use `-32002`.
     pub fn is_resource_not_found(&self) -> bool {
         match self {
             Self::Server { code: -32002, .. } => true,
@@ -115,22 +122,25 @@ fn auth_header<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a s
     })
 }
 
-/// A `WWW-Authenticate` header as a challenge: an empty one is none.
+/// Returns a `WWW-Authenticate` header as a challenge: an empty one is none.
 pub(crate) fn challenge(header: &str) -> Option<String> {
     let header = header.trim();
     (!header.is_empty()).then(|| header.to_owned())
 }
 
-/// What went wrong under a transport's failure, in its own words: the
-/// innermost cause, such as `connection refused`, where the layers above it
-/// only say where it happened (`error sending request for url (…)`).
+/// Returns what went wrong under a transport's failure, in its own words.
+///
+/// This is the innermost cause, such as `connection refused`. The layers above
+/// it only say where it happened (`error sending request for url (…)`).
 pub(crate) fn transport_cause(error: &(dyn std::error::Error + 'static)) -> String {
     plain(&causes(error).last().unwrap_or(error).to_string())
 }
 
-/// Whether a broken pipe is behind a transport's failure: the other end of
-/// the transport was there and has closed it, as a child process that exited
-/// closes its stdin. Windows' two errors for it are the same kind.
+/// Whether a broken pipe is behind a transport's failure.
+///
+/// The other end of the transport was there and has closed it, as a child
+/// process that exited closes its stdin. Windows' two errors for it are the
+/// same kind.
 pub(crate) fn broken_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
     causes(error).any(|cause| {
         cause
@@ -139,8 +149,10 @@ pub(crate) fn broken_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
     })
 }
 
-/// `error` and its causes, outermost first. The HTTP transport does not
-/// chain its client's error as a cause, so the walk steps into it by hand.
+/// Returns `error` and its causes, outermost first.
+///
+/// The HTTP transport does not chain its client's error as a cause, so the walk
+/// steps into it by hand.
 fn causes<'a>(
     error: &'a (dyn std::error::Error + 'static),
 ) -> impl Iterator<Item = &'a (dyn std::error::Error + 'static)> {
@@ -155,9 +167,11 @@ fn causes<'a>(
     })
 }
 
-/// An operating system's error text as a clause: `Connection refused (os
-/// error 61)` reads as `connection refused`. An acronym keeps its case.
-/// Only a trailing OS error is dropped: a parenthesis after it is kept.
+/// Returns an operating system's error text as a clause.
+///
+/// `Connection refused (os error 61)` reads as `connection refused`. An acronym
+/// keeps its case. Only a trailing OS error is dropped: a parenthesis after it
+/// is kept.
 fn plain(text: &str) -> String {
     let text = text
         .strip_suffix(')')

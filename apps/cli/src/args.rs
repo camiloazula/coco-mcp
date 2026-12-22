@@ -34,16 +34,21 @@ pub(crate) struct Cli {
     #[arg(long, global = true, value_name = "WHEN", default_value = "auto",
           value_parser = ["auto", "always", "never"])]
     color: String,
-    /// `None` when invoked bare: print the help and exit 0 rather than
-    /// failing, so `coco` alone is a usable way to discover the commands.
+    /// The command, or `None` when invoked bare.
+    ///
+    /// A bare `coco` prints the help and exits 0 rather than failing, so it is
+    /// a usable way to discover the commands.
     #[command(subcommand)]
     pub(crate) command: Option<Command>,
 }
 
 #[derive(Debug, Args)]
 pub(crate) struct SourceArgs {
-    /// `stdio:<command>`, `stdio -- <command> [args]` or an http(s) URL; `snapshot` also
-    /// takes a snapshot file or `saved:<name>[~N]` (needs --db).
+    /// The server to connect to, or what stands for one.
+    #[arg(
+        help = "`stdio:<command>`, `stdio -- <command> [args]` or an http(s) URL; \
+                `snapshot` also takes a snapshot file or `saved:<name>[~N]` (needs --db)"
+    )]
     pub(crate) source: String,
     /// Extra HTTP header (`Name: value`); repeatable.
     #[arg(long = "header", short = 'H', value_name = "HEADER")]
@@ -54,15 +59,18 @@ pub(crate) struct SourceArgs {
     /// Authorize with OAuth 2.1 (opens the browser once; tokens are kept in the OS keyring).
     #[arg(long)]
     pub(crate) oauth: bool,
-    /// Protocol era: `legacy` (the initialize handshake), `auto` (2026-07-28 when the
-    /// server has it, else the handshake) or `modern` (2026-07-28 only). A server saved
-    /// with --db uses the mode it was saved with unless this is given.
-    #[arg(long, value_name = "MODE", value_parser = ["legacy", "auto", "modern"])]
+    /// The protocol era to connect in.
+    #[arg(
+        long, value_name = "MODE", value_parser = ["legacy", "auto", "modern"],
+        help = "Protocol era: `legacy` (the initialize handshake), `auto` (2026-07-28 when \
+                the server has it, else the handshake) or `modern` (2026-07-28 only). A \
+                server saved with --db uses the mode it was saved with unless this is given"
+    )]
     pub(crate) protocol: Option<String>,
 }
 
 impl SourceArgs {
-    /// Transport auth for an HTTP source.
+    /// Returns the transport auth for an HTTP source.
     pub(crate) async fn transport(
         &self,
         url: &str,
@@ -109,15 +117,23 @@ pub(crate) enum Command {
         #[arg(last = true)]
         trailing: Vec<String>,
     },
-    /// Write static documentation of a server into a folder: a self-contained
-    /// `index.html` that opens anywhere offline, and `spec.json`, the snapshot
-    /// it was rendered from. Takes the same sources as `snapshot`.
+    /// Write static documentation of a server into a folder.
+    #[command(
+        about = "Write static documentation of a server into a folder: a self-contained \
+                 `index.html` that opens anywhere offline, and `spec.json`, the snapshot \
+                 it was rendered from. Takes the same sources as `snapshot`"
+    )]
     Docs {
         #[command(flatten)]
         source: SourceArgs,
-        /// The folder to write into, created when missing. Only the files
-        /// written are touched.
-        #[arg(long, value_name = "DIR", default_value = "mcp-docs")]
+        /// The folder to write into.
+        #[arg(
+            long,
+            value_name = "DIR",
+            default_value = "mcp-docs",
+            help = "The folder to write into, created when missing. Only the files written \
+                    are touched"
+        )]
         out: PathBuf,
         /// The files to write, comma-separated: `html` (index.html), `md`
         /// (README.md) and `json` (spec.json).
@@ -164,7 +180,11 @@ pub(crate) enum Command {
         #[arg(last = true)]
         trailing: Vec<String>,
     },
-    /// Compare two snapshots and classify every change (exit 1 when any is breaking, 2 when a list could not be compared).
+    /// Compare two snapshots and classify every change.
+    #[command(
+        about = "Compare two snapshots and classify every change (exit 1 when any is \
+                 breaking, 2 when a list could not be compared)"
+    )]
     Diff {
         /// Earlier side: a snapshot file, `stdio:<command>`, an http(s) URL, or `saved:<name>[~N]` (needs --db).
         #[arg(value_name = "A")]
@@ -189,15 +209,21 @@ pub(crate) enum Command {
         text: bool,
     },
     /// Print the servers saved with --db as an `mcpServers` block for MCP clients.
-    /// Secrets are never exported: bearer tokens become placeholders.
+    #[command(
+        about = "Print the servers saved with --db as an `mcpServers` block for MCP clients. \
+                 Secrets are never exported: bearer tokens become placeholders"
+    )]
     ExportConfig {
         /// Only the server saved under this name.
         #[arg(long)]
         server: Option<String>,
     },
-    /// Add servers to the database given with --db from an `mcpServers`
-    /// file written by another MCP client or by `export-config`.
-    /// A bearer token in the file is moved into the keyring.
+    /// Add servers to the database given with --db from an `mcpServers` file.
+    #[command(
+        about = "Add servers to the database given with --db from an `mcpServers` file \
+                 written by another MCP client or by `export-config`. A bearer token in the \
+                 file is moved into the keyring"
+    )]
     ImportConfig {
         /// The configuration file to read.
         path: PathBuf,
@@ -213,8 +239,9 @@ pub(crate) enum Command {
     },
 }
 
-/// Whether `url` is `http://` to a host other than this machine, where a
-/// token would travel in clear text.
+/// Whether `url` is `http://` to a host other than this machine.
+///
+/// A token would travel there in clear text.
 fn plain_http(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("http://") else {
         return false;

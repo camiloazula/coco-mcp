@@ -18,18 +18,18 @@ pub struct PendingRequest {
     pub request: mcp_core::ServerRequest,
 }
 
-/// Settings key of the roots offered to server `server_id`.
+/// Returns the settings key of the roots offered to server `server_id`.
 pub(crate) fn roots_setting(server_id: &str) -> String {
     format!("roots.{server_id}")
 }
 
 impl AppState {
-    /// The request the dialog shows: the oldest unanswered one.
+    /// Returns the request the dialog shows: the oldest unanswered one.
     pub fn current_request(&self) -> Option<&PendingRequest> {
         self.pending.first()
     }
 
-    /// Deliver `response` to the request at the head of the queue.
+    /// Delivers `response` to the request at the head of the queue.
     pub fn answer_request(&mut self, response: mcp_core::ServerResponse, cx: &mut Context<Self>) {
         if self.pending.is_empty() {
             return;
@@ -44,9 +44,11 @@ impl AppState {
         self.changed(cx);
     }
 
-    /// Remember `roots` as the ones offered to server `server_id` and store
-    /// them. With `notify`, a connected server is told they changed, so it
-    /// asks again; an answer to its own request needs no such notice.
+    /// Remembers `roots` as the ones offered to server `server_id` and store
+    /// them.
+    ///
+    /// With `notify`, a connected server is told they changed, so it asks
+    /// again; an answer to its own request needs no such notice.
     pub fn keep_roots(
         &mut self,
         server_id: &str,
