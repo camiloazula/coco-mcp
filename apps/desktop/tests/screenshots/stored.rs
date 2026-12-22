@@ -10,7 +10,7 @@ use gpui_kit::test::TestWindowExt as _;
 use mcp_core::ServerSpec;
 use serde_json::json;
 
-use crate::macos::snap;
+use crate::harness::snap;
 use crate::protocol::{live, open};
 
 /// The bin on a call deletes that call alone, at once; the bin above the

@@ -28,7 +28,7 @@ window.
 
 The command line is the `coco-cli` library (`apps/cli`), UI-free and
 with no dependency on `mcp-mockserver`; the binary hands it the words
-after `--cli`. Its end-to-end tests live in `apps/desktop/tests/cli.rs`,
+after `--cli`. Its end-to-end tests live in `apps/desktop/tests/cli/`,
 run the one binary with `--cli`, and locate the standalone
 `mcp-mockserver` binary next to it in the shared target directory rather
 than importing the crate, so `just test-app` (and CI) build the mock

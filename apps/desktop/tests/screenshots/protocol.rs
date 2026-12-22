@@ -16,7 +16,7 @@ use gpui_kit::{AppContext as _, Entity, HeadlessAppContext, SharedString, Window
 use mcp_core::ServerSpec;
 use serde_json::{Value, json};
 
-use crate::macos::{click_item, context, item_index, mock_binary, snap, wait_for_request};
+use crate::harness::{click_item, context, item_index, mock_binary, snap, wait_for_request};
 
 /// A window on the mock server, started with `args` and connected.
 ///
@@ -471,7 +471,7 @@ pub(crate) fn authorize_flow() {
 
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let server = futures::executor::block_on(bridge.run(async move {
-        let addr = crate::macos::http_addr(1);
+        let addr = crate::harness::http_addr(1);
         mcp_mockserver::http::serve_http_at(
             mcp_mockserver::Schema::V1,
             mcp_mockserver::http::HttpAuth::OAuth { expires_in: 3600 },

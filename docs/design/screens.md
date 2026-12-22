@@ -11,7 +11,7 @@ What Coco looks like, and how the reference renders hold it.
   pages refer to, plus the reference renders of the main states; `just screenshots`
   renders every flow into `target/screenshots/` and assembles `tour.gif`,
   the README's animated tour, from the renders `TOUR` in
-  `tests/screenshots.rs` names. The renders hold the clock still
+  `tests/screenshots/main.rs` names. The renders hold the clock still
   (`coco_mcp::clock::hold_still`): every time, date, duration and build
   commit on screen is read through `apps/desktop/src/clock.rs`, so a render
   is the same on every run and every machine; a new one goes through it

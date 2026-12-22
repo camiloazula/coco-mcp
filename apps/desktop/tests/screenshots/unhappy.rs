@@ -10,7 +10,7 @@ use coco_mcp::state::{AppState, Mode, Screen, Status};
 use gpui_kit::test::TestWindowExt as _;
 use serde_json::{Map, Value, json};
 
-use crate::macos::{item_index, snap, wait_for_request};
+use crate::harness::{item_index, snap, wait_for_request};
 use crate::protocol::{Live, live};
 
 /// The finished response of tool `name`, whether or not it is selected.
@@ -347,14 +347,14 @@ pub(crate) fn replay_reads_and_prompts_flow() {
     );
 }
 
-/// A window on the `n`th HTTP server ([`crate::macos::http_addr`]), which
+/// A window on the `n`th HTTP server ([`crate::harness::http_addr`]), which
 /// wants `expected` as its bearer token, with `held` saved as the token to
 /// send.
 fn bearer_live(n: u16, expected: &str, held: &str) -> (mcp_mockserver::http::HttpServer, Live) {
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let auth = mcp_mockserver::http::HttpAuth::Bearer(expected.into());
     let server = futures::executor::block_on(bridge.run(async move {
-        let addr = crate::macos::http_addr(n);
+        let addr = crate::harness::http_addr(n);
         mcp_mockserver::http::serve_http_at(mcp_mockserver::Schema::V1, auth, &addr).await
     }))
     .unwrap()
@@ -586,7 +586,7 @@ pub(crate) fn form_stays_until_connected_flow() {
     });
     snap(&mut live.cx, live.handle, "69-form-connect-failed");
 
-    let mock = crate::macos::mock_binary().display().to_string();
+    let mock = crate::harness::mock_binary().display().to_string();
     live.ui(|window, cx| {
         window.click("command", cx);
         window.press("cmd-a", cx);

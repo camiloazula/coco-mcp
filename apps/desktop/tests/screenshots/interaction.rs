@@ -10,7 +10,7 @@ use gpui_kit::px;
 use gpui_kit::test::TestWindowExt as _;
 use serde_json::json;
 
-use crate::macos::{item_index, snap, wait_for_request};
+use crate::harness::{item_index, snap, wait_for_request};
 use crate::protocol::{Live, live};
 
 /// A confirmation takes Esc and Enter, a server request takes Enter, and the

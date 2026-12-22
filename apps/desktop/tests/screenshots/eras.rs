@@ -12,7 +12,7 @@ use gpui_kit::test::TestWindowExt as _;
 use mcp_core::{Era, LEGACY_VERSION, MODERN_VERSION, ProtocolMode, ServerSpec};
 use serde_json::json;
 
-use crate::macos::{mock_binary, snap, wait_for_request};
+use crate::harness::{mock_binary, snap, wait_for_request};
 use crate::protocol::{Live, live_in, open};
 
 /// The version the selected server's last session agreed on.
