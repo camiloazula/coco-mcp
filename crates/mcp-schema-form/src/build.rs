@@ -290,9 +290,17 @@ impl Builder<'_> {
         raw: &Value,
         ref_stack: &mut Vec<String>,
     ) -> FormModel {
-        // Merge object parts into one property map; anything else is raw.
-        let mut merged = Map::new();
-        let mut required = Vec::new();
+        // Merge the object parts into the properties beside `allOf`; any
+        // other part is raw.
+        let own = |key: &str| obj.get(key).cloned();
+        let mut merged = match own("properties") {
+            Some(Value::Object(properties)) => properties,
+            _ => Map::new(),
+        };
+        let mut required = match own("required") {
+            Some(Value::Array(names)) => names,
+            _ => Vec::new(),
+        };
         for part in parts {
             let resolved = match part.get("$ref").and_then(Value::as_str) {
                 Some(r) => self.resolve_ref(r),
