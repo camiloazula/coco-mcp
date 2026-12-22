@@ -1,402 +1,307 @@
 //! How the server and each of its lists are compared, item by item.
 
-use mcp_core::Snapshot;
-use serde_json::Value;
+use mcp_core::{Prompt, PromptArgument, Resource, ResourceTemplate, Snapshot, Tool};
 
-use crate::change::{Change, ItemKind, Severity, change};
+use crate::change::{Change, Item, ItemKind, Severity};
 use crate::schema;
 use crate::schema::Direction;
 
-pub(crate) fn diff_server(a: &Snapshot, b: &Snapshot, out: &mut Vec<Change>) {
-    let kind = ItemKind::Server;
-    if a.protocol_version != b.protocol_version {
-        out.push(change(
-            Severity::Compatible,
-            kind,
-            "server",
-            "protocolVersion",
-            format!(
-                "protocol version {} → {}",
-                a.protocol_version, b.protocol_version
-            ),
-            Some(Value::String(a.protocol_version.clone())),
-            Some(Value::String(b.protocol_version.clone())),
-        ));
-    }
-    if a.server_info != b.server_info {
-        out.push(change(
-            Severity::Cosmetic,
-            kind,
-            "server",
-            "serverInfo",
-            "server info changed",
-            Some(a.server_info.clone()),
-            Some(b.server_info.clone()),
-        ));
-    }
-    if a.instructions != b.instructions {
-        out.push(change(
-            Severity::Cosmetic,
-            kind,
-            "server",
-            "instructions",
-            "instructions changed",
-            a.instructions.clone().map(Value::String),
-            b.instructions.clone().map(Value::String),
-        ));
-    }
-    let caps = |s: &Snapshot| -> Vec<String> {
-        s.capabilities
-            .as_object()
-            .map(|o| o.keys().cloned().collect())
-            .unwrap_or_default()
+/// Compares what the two servers say of themselves.
+pub(crate) fn diff_server(before: &Snapshot, after: &Snapshot, changes: &mut Vec<Change>) {
+    let server = Item {
+        kind: ItemKind::Server,
+        name: "server",
     };
-    let (ca, cb) = (caps(a), caps(b));
-    for removed in ca.iter().filter(|c| !cb.contains(c)) {
-        out.push(change(
-            Severity::Breaking,
-            kind,
-            "server",
-            &format!("capabilities.{removed}"),
-            format!("capability `{removed}` removed"),
-            a.capabilities.get(removed).cloned(),
-            None,
-        ));
+    let (old, new) = (&before.protocol_version, &after.protocol_version);
+    if old != new {
+        let summary = format!("protocol version {old} → {new}");
+        changes.push(
+            server
+                .change(Severity::Compatible, "protocolVersion", summary)
+                .between_texts(Some(old), Some(new)),
+        );
     }
-    for added in cb.iter().filter(|c| !ca.contains(c)) {
-        out.push(change(
-            Severity::Compatible,
-            kind,
-            "server",
-            &format!("capabilities.{added}"),
-            format!("capability `{added}` added"),
-            None,
-            b.capabilities.get(added).cloned(),
-        ));
+    let (old, new) = (&before.server_info, &after.server_info);
+    if old != new {
+        changes.push(
+            server
+                .change(Severity::Cosmetic, "serverInfo", "server info changed")
+                .between(Some(old), Some(new)),
+        );
+    }
+    let (old, new) = (&before.instructions, &after.instructions);
+    if old != new {
+        changes.push(
+            server
+                .change(Severity::Cosmetic, "instructions", "instructions changed")
+                .between_texts(old.as_deref(), new.as_deref()),
+        );
+    }
+    let (old, new) = (capability_names(before), capability_names(after));
+    for removed in old.iter().filter(|name| !new.contains(name)) {
+        let path = format!("capabilities.{removed}");
+        let summary = format!("capability `{removed}` removed");
+        changes.push(
+            server
+                .change(Severity::Breaking, &path, summary)
+                .between(before.capabilities.get(removed), None),
+        );
+    }
+    for added in new.iter().filter(|name| !old.contains(name)) {
+        let path = format!("capabilities.{added}");
+        let summary = format!("capability `{added}` added");
+        changes.push(
+            server
+                .change(Severity::Compatible, &path, summary)
+                .between(None, after.capabilities.get(added)),
+        );
     }
 }
 
-pub(crate) fn diff_tools(a: &Snapshot, b: &Snapshot, out: &mut Vec<Change>) {
-    let kind = ItemKind::Tool;
-    for old in &a.tools {
-        match b.tool(&old.name) {
-            None => out.push(change(
-                Severity::Breaking,
-                kind,
-                &old.name,
-                "",
-                "tool removed",
-                None,
-                None,
-            )),
+fn capability_names(snapshot: &Snapshot) -> Vec<&str> {
+    let capabilities = snapshot.capabilities.as_object();
+    capabilities
+        .into_iter()
+        .flatten()
+        .map(|(name, _)| name.as_str())
+        .collect()
+}
+
+/// Compares the two lists of tools.
+pub(crate) fn diff_tools(before: &Snapshot, after: &Snapshot, changes: &mut Vec<Change>) {
+    let item = |name| Item {
+        kind: ItemKind::Tool,
+        name,
+    };
+    for old in &before.tools {
+        match after.tool(&old.name) {
+            None => {
+                let tool = item(&old.name);
+                changes.push(tool.change(Severity::Breaking, "", "tool removed"));
+            }
+            Some(new) => diff_tool(item(&old.name), old, new, changes),
+        }
+    }
+    let is_new = |tool: &&Tool| before.tool(&tool.name).is_none();
+    for new in after.tools.iter().filter(is_new) {
+        changes.push(item(&new.name).change(Severity::Compatible, "", "tool added"));
+    }
+}
+
+fn diff_tool(item: Item<'_>, old: &Tool, new: &Tool, changes: &mut Vec<Change>) {
+    if old.description != new.description || old.title != new.title {
+        changes.push(
+            item.change(Severity::Cosmetic, "description", "description changed")
+                .between_texts(old.description.as_deref(), new.description.as_deref()),
+        );
+    }
+    if old.annotations != new.annotations {
+        changes.push(
+            item.change(Severity::Cosmetic, "annotations", "annotations changed")
+                .between(old.annotations.as_ref(), new.annotations.as_ref()),
+        );
+    }
+    changes.extend(schema::compare(
+        item,
+        Direction::Input,
+        "inputSchema",
+        (&old.input_schema, &new.input_schema),
+    ));
+    let path = "outputSchema";
+    let declared = (old.output_schema.as_ref(), new.output_schema.as_ref());
+    match declared {
+        (Some(old), Some(new)) => {
+            changes.extend(schema::compare(item, Direction::Output, path, (old, new)));
+        }
+        (None, Some(_)) => changes.push(
+            item.change(Severity::Compatible, path, "output schema declared")
+                .between(declared.0, declared.1),
+        ),
+        (Some(_), None) => changes.push(
+            item.change(Severity::Breaking, path, "output schema removed")
+                .between(declared.0, declared.1),
+        ),
+        (None, None) => {}
+    }
+}
+
+/// Compares the two lists of resources.
+pub(crate) fn diff_resources(before: &Snapshot, after: &Snapshot, changes: &mut Vec<Change>) {
+    let item = |name| Item {
+        kind: ItemKind::Resource,
+        name,
+    };
+    for old in &before.resources {
+        let resource = item(&old.uri);
+        match after.resource(&old.uri) {
+            None => changes.push(resource.change(Severity::Breaking, "", "resource removed")),
             Some(new) => {
-                if old.description != new.description || old.title != new.title {
-                    out.push(change(
-                        Severity::Cosmetic,
-                        kind,
-                        &old.name,
-                        "description",
-                        "description changed",
-                        old.description.clone().map(Value::String),
-                        new.description.clone().map(Value::String),
-                    ));
-                }
-                if old.annotations != new.annotations {
-                    out.push(change(
-                        Severity::Cosmetic,
-                        kind,
-                        &old.name,
-                        "annotations",
-                        "annotations changed",
-                        old.annotations.clone(),
-                        new.annotations.clone(),
-                    ));
-                }
-                schema::compare(
-                    &old.input_schema,
-                    &new.input_schema,
-                    Direction::Input,
-                    kind,
-                    &old.name,
-                    "inputSchema",
-                    out,
+                diff_mime_type(
+                    resource,
+                    old.mime_type.as_ref(),
+                    new.mime_type.as_ref(),
+                    changes,
                 );
-                match (&old.output_schema, &new.output_schema) {
-                    (Some(o), Some(n)) => schema::compare(
-                        o,
-                        n,
-                        Direction::Output,
-                        kind,
-                        &old.name,
-                        "outputSchema",
-                        out,
-                    ),
-                    (None, Some(n)) => out.push(change(
-                        Severity::Compatible,
-                        kind,
-                        &old.name,
-                        "outputSchema",
-                        "output schema declared",
-                        None,
-                        Some(n.clone()),
-                    )),
-                    (Some(o), None) => out.push(change(
-                        Severity::Breaking,
-                        kind,
-                        &old.name,
-                        "outputSchema",
-                        "output schema removed",
-                        Some(o.clone()),
-                        None,
-                    )),
-                    (None, None) => {}
+                let described = |resource: &Resource| {
+                    (
+                        resource.name.clone(),
+                        resource.title.clone(),
+                        resource.description.clone(),
+                    )
+                };
+                if described(old) != described(new) {
+                    changes.push(description_changed(resource));
                 }
             }
         }
     }
-    for new in b.tools.iter().filter(|t| a.tool(&t.name).is_none()) {
-        out.push(change(
-            Severity::Compatible,
-            kind,
-            &new.name,
-            "",
-            "tool added",
-            None,
-            None,
-        ));
+    let is_new = |resource: &&Resource| before.resource(&resource.uri).is_none();
+    for new in after.resources.iter().filter(is_new) {
+        changes.push(item(&new.uri).change(Severity::Compatible, "", "resource added"));
     }
 }
 
-pub(crate) fn diff_resources(a: &Snapshot, b: &Snapshot, out: &mut Vec<Change>) {
-    let kind = ItemKind::Resource;
-    for old in &a.resources {
-        match b.resource(&old.uri) {
-            None => out.push(change(
-                Severity::Breaking,
-                kind,
-                &old.uri,
-                "",
-                "resource removed",
-                None,
-                None,
-            )),
-            Some(new) => {
-                if old.mime_type != new.mime_type {
-                    out.push(change(
-                        Severity::Breaking,
-                        kind,
-                        &old.uri,
-                        "mimeType",
-                        "mime type changed",
-                        old.mime_type.clone().map(Value::String),
-                        new.mime_type.clone().map(Value::String),
-                    ));
-                }
-                if old.name != new.name
-                    || old.title != new.title
-                    || old.description != new.description
-                {
-                    out.push(change(
-                        Severity::Cosmetic,
-                        kind,
-                        &old.uri,
-                        "description",
-                        "name or description changed",
-                        None,
-                        None,
-                    ));
-                }
-            }
-        }
-    }
-    for new in b.resources.iter().filter(|r| a.resource(&r.uri).is_none()) {
-        out.push(change(
-            Severity::Compatible,
-            kind,
-            &new.uri,
-            "",
-            "resource added",
-            None,
-            None,
-        ));
-    }
-}
-
-pub(crate) fn diff_templates(a: &Snapshot, b: &Snapshot, out: &mut Vec<Change>) {
-    let kind = ItemKind::ResourceTemplate;
-    let find = |s: &Snapshot, t: &str| {
-        s.resource_templates
-            .iter()
-            .find(|x| x.uri_template == t)
-            .cloned()
+/// Compares the two lists of resource templates.
+pub(crate) fn diff_templates(before: &Snapshot, after: &Snapshot, changes: &mut Vec<Change>) {
+    let item = |name| Item {
+        kind: ItemKind::ResourceTemplate,
+        name,
     };
-    for old in &a.resource_templates {
-        match find(b, &old.uri_template) {
-            None => out.push(change(
-                Severity::Breaking,
-                kind,
-                &old.uri_template,
-                "",
-                "resource template removed",
-                None,
-                None,
-            )),
+    for old in &before.resource_templates {
+        let template = item(&old.uri_template);
+        match template_of(after, &old.uri_template) {
+            None => {
+                let removed = "resource template removed";
+                changes.push(template.change(Severity::Breaking, "", removed));
+            }
             Some(new) => {
-                if old.mime_type != new.mime_type {
-                    out.push(change(
-                        Severity::Breaking,
-                        kind,
-                        &old.uri_template,
-                        "mimeType",
-                        "mime type changed",
-                        old.mime_type.clone().map(Value::String),
-                        new.mime_type.clone().map(Value::String),
-                    ));
-                }
-                if old.name != new.name
-                    || old.title != new.title
-                    || old.description != new.description
-                {
-                    out.push(change(
-                        Severity::Cosmetic,
-                        kind,
-                        &old.uri_template,
-                        "description",
-                        "name or description changed",
-                        None,
-                        None,
-                    ));
+                diff_mime_type(
+                    template,
+                    old.mime_type.as_ref(),
+                    new.mime_type.as_ref(),
+                    changes,
+                );
+                let described = |template: &ResourceTemplate| {
+                    (
+                        template.name.clone(),
+                        template.title.clone(),
+                        template.description.clone(),
+                    )
+                };
+                if described(old) != described(new) {
+                    changes.push(description_changed(template));
                 }
             }
         }
     }
-    for new in b
+    let is_new =
+        |template: &&ResourceTemplate| template_of(before, &template.uri_template).is_none();
+    for new in after.resource_templates.iter().filter(is_new) {
+        let template = item(&new.uri_template);
+        changes.push(template.change(Severity::Compatible, "", "resource template added"));
+    }
+}
+
+fn template_of<'a>(snapshot: &'a Snapshot, uri_template: &str) -> Option<&'a ResourceTemplate> {
+    snapshot
         .resource_templates
         .iter()
-        .filter(|t| find(a, &t.uri_template).is_none())
-    {
-        out.push(change(
-            Severity::Compatible,
-            kind,
-            &new.uri_template,
-            "",
-            "resource template added",
-            None,
-            None,
-        ));
+        .find(|template| template.uri_template == uri_template)
+}
+
+/// Adds the change of a resource's or a template's MIME type, if there is one.
+fn diff_mime_type(
+    item: Item<'_>,
+    old: Option<&String>,
+    new: Option<&String>,
+    changes: &mut Vec<Change>,
+) {
+    if old != new {
+        changes.push(
+            item.change(Severity::Breaking, "mimeType", "mime type changed")
+                .between_texts(old.map(String::as_str), new.map(String::as_str)),
+        );
     }
 }
 
-pub(crate) fn diff_prompts(a: &Snapshot, b: &Snapshot, out: &mut Vec<Change>) {
-    let kind = ItemKind::Prompt;
-    for old in &a.prompts {
-        match b.prompt(&old.name) {
-            None => out.push(change(
-                Severity::Breaking,
-                kind,
-                &old.name,
-                "",
-                "prompt removed",
-                None,
-                None,
-            )),
-            Some(new) => {
-                if old.description != new.description || old.title != new.title {
-                    out.push(change(
-                        Severity::Cosmetic,
-                        kind,
-                        &old.name,
-                        "description",
-                        "description changed",
-                        None,
-                        None,
-                    ));
-                }
-                for arg in &old.arguments {
-                    match new.arguments.iter().find(|n| n.name == arg.name) {
-                        None => out.push(change(
-                            Severity::Compatible,
-                            kind,
-                            &old.name,
-                            &format!("arguments.{}", arg.name),
-                            "argument removed (extra arguments are ignored)",
-                            None,
-                            None,
-                        )),
-                        Some(n) => {
-                            let was = arg.required == Some(true);
-                            let is = n.required == Some(true);
-                            if !was && is {
-                                out.push(change(
-                                    Severity::Breaking,
-                                    kind,
-                                    &old.name,
-                                    &format!("arguments.{}", arg.name),
-                                    "argument is now required",
-                                    None,
-                                    None,
-                                ));
-                            } else if was && !is {
-                                out.push(change(
-                                    Severity::Compatible,
-                                    kind,
-                                    &old.name,
-                                    &format!("arguments.{}", arg.name),
-                                    "argument is now optional",
-                                    None,
-                                    None,
-                                ));
-                            }
-                            if arg.description != n.description {
-                                out.push(change(
-                                    Severity::Cosmetic,
-                                    kind,
-                                    &old.name,
-                                    &format!("arguments.{}", arg.name),
-                                    "argument description changed",
-                                    None,
-                                    None,
-                                ));
-                            }
-                        }
-                    }
-                }
-                for added in new
-                    .arguments
-                    .iter()
-                    .filter(|n| !old.arguments.iter().any(|o| o.name == n.name))
-                {
-                    let severity = if added.required == Some(true) {
-                        Severity::Breaking
-                    } else {
-                        Severity::Compatible
-                    };
-                    out.push(change(
-                        severity,
-                        kind,
-                        &old.name,
-                        &format!("arguments.{}", added.name),
-                        if severity == Severity::Breaking {
-                            "required argument added"
-                        } else {
-                            "optional argument added"
-                        },
-                        None,
-                        None,
-                    ));
-                }
-            }
+fn description_changed(item: Item<'_>) -> Change {
+    let summary = "name or description changed";
+    item.change(Severity::Cosmetic, "description", summary)
+}
+
+/// Compares the two lists of prompts.
+pub(crate) fn diff_prompts(before: &Snapshot, after: &Snapshot, changes: &mut Vec<Change>) {
+    let item = |name| Item {
+        kind: ItemKind::Prompt,
+        name,
+    };
+    for old in &before.prompts {
+        let prompt = item(&old.name);
+        match after.prompt(&old.name) {
+            None => changes.push(prompt.change(Severity::Breaking, "", "prompt removed")),
+            Some(new) => diff_prompt(prompt, old, new, changes),
         }
     }
-    for new in b.prompts.iter().filter(|p| a.prompt(&p.name).is_none()) {
-        out.push(change(
-            Severity::Compatible,
-            kind,
-            &new.name,
-            "",
-            "prompt added",
-            None,
-            None,
-        ));
+    let is_new = |prompt: &&Prompt| before.prompt(&prompt.name).is_none();
+    for new in after.prompts.iter().filter(is_new) {
+        changes.push(item(&new.name).change(Severity::Compatible, "", "prompt added"));
     }
+}
+
+fn diff_prompt(item: Item<'_>, old: &Prompt, new: &Prompt, changes: &mut Vec<Change>) {
+    if old.description != new.description || old.title != new.title {
+        changes.push(item.change(Severity::Cosmetic, "description", "description changed"));
+    }
+    for argument in &old.arguments {
+        diff_argument(item, argument, argument_of(new, &argument.name), changes);
+    }
+    for added in &new.arguments {
+        if argument_of(old, &added.name).is_some() {
+            continue;
+        }
+        let (severity, summary) = if is_required(added) {
+            (Severity::Breaking, "required argument added")
+        } else {
+            (Severity::Compatible, "optional argument added")
+        };
+        changes.push(item.change(severity, &format!("arguments.{}", added.name), summary));
+    }
+}
+
+/// Compares one argument of a prompt with the one `new` has by its name.
+fn diff_argument(
+    item: Item<'_>,
+    old: &PromptArgument,
+    new: Option<&PromptArgument>,
+    changes: &mut Vec<Change>,
+) {
+    let path = format!("arguments.{}", old.name);
+    let Some(new) = new else {
+        let summary = "argument removed (extra arguments are ignored)";
+        changes.push(item.change(Severity::Compatible, &path, summary));
+        return;
+    };
+    match (is_required(old), is_required(new)) {
+        (false, true) => {
+            changes.push(item.change(Severity::Breaking, &path, "argument is now required"));
+        }
+        (true, false) => {
+            changes.push(item.change(Severity::Compatible, &path, "argument is now optional"));
+        }
+        _ => {}
+    }
+    if old.description != new.description {
+        changes.push(item.change(Severity::Cosmetic, &path, "argument description changed"));
+    }
+}
+
+fn argument_of<'a>(prompt: &'a Prompt, name: &str) -> Option<&'a PromptArgument> {
+    prompt
+        .arguments
+        .iter()
+        .find(|argument| argument.name == name)
+}
+
+fn is_required(argument: &PromptArgument) -> bool {
+    argument.required == Some(true)
 }

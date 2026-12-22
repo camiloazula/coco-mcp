@@ -5,6 +5,8 @@
 //! real UI against the mock server binary.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use coco_mcp::calls::ResponseStatus;
@@ -109,6 +111,51 @@ impl Live {
             }
         }
         panic!("timed out waiting until {what}");
+    }
+
+    /// Runs tasks until `done` holds for the model, and draws no frame.
+    pub(crate) fn wait_unseen(&mut self, what: &str, done: impl Fn(&AppState) -> bool) {
+        let state = self.state.clone();
+        for _ in 0..400 {
+            self.cx.run_until_parked();
+            if self.cx.update(|cx| done(state.read(cx))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        panic!("timed out waiting until {what}");
+    }
+
+    /// Gives what is still on its way a quarter of a second to arrive.
+    pub(crate) fn settle(&mut self) {
+        for _ in 0..10 {
+            std::thread::sleep(Duration::from_millis(25));
+            self.cx.run_until_parked();
+        }
+    }
+
+    /// Pumps frames until `done` holds for what the window draws.
+    pub(crate) fn until(
+        &mut self,
+        what: &str,
+        done: impl Fn(&mut gpui_kit::Window, &mut gpui_kit::App) -> bool,
+    ) {
+        for _ in 0..400 {
+            std::thread::sleep(Duration::from_millis(25));
+            self.cx.run_until_parked();
+            if self.ui(|window, cx| done(window, cx)) {
+                return;
+            }
+        }
+        panic!("timed out waiting until {what}");
+    }
+
+    /// Returns where the server with `id` is in the sidebar.
+    pub(crate) fn index_of(&mut self, id: &str) -> usize {
+        let state = self.state.clone();
+        self.cx
+            .update(|cx| state.read(cx).server_index(id))
+            .unwrap()
     }
 
     /// Run `f` against the window, with a frame drawn before and after.
@@ -484,9 +531,6 @@ pub(crate) fn withdrawn_request_flow() {
 /// its settings, where credentials are set; one with OAuth also offers
 /// Authorize, which runs the browser flow again, stored credentials dropped.
 pub(crate) fn authorize_flow() {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicU32, Ordering};
-
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let server = futures::executor::block_on(bridge.run(async move {
         let addr = crate::harness::http_addr(1);
@@ -521,7 +565,17 @@ pub(crate) fn authorize_flow() {
     };
     model.add_demo_server("oauth", http(oauth), Status::Off);
     let mut live = open(model, mcp_store::Store::open_in_memory().unwrap());
+    plain_server_shows_its_settings(&mut live);
+    authorize_waits_for_a_save(&mut live, &opened);
+    authorize_signs_in_again(&mut live, &opened);
+    server.revoke_tokens();
+    revoked_login_ends_the_session(&mut live);
+    abandoned_sign_in_can_be_retried(&mut live);
+    server.shutdown();
+}
 
+/// Shows the settings of a server without OAuth, with nothing to log in to.
+fn plain_server_shows_its_settings(live: &mut Live) {
     live.cx
         .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
     live.wait("the server turns the connect away", |s| {
@@ -540,7 +594,10 @@ pub(crate) fn authorize_flow() {
         assert!(window.try_find("authorize").is_none(), "no OAuth to redo");
     });
     snap(&mut live.cx, live.handle, "42-authorize");
+}
 
+/// Offers Authorize to an OAuth server, which waits for an unsaved change.
+fn authorize_waits_for_a_save(live: &mut Live, opened: &AtomicU32) {
     // An OAuth server that turned the login away: its settings, and
     // Authorize beside Connect, which runs the browser flow.
     live.cx.update(|cx| {
@@ -580,6 +637,10 @@ pub(crate) fn authorize_flow() {
         window.input("oauth", cx);
     });
     live.ui(|window, cx| window.click("authorize", cx));
+}
+
+/// Signs in again on request, with the stored credentials dropped.
+fn authorize_signs_in_again(live: &mut Live, opened: &AtomicU32) {
     live.wait("the OAuth server connects", |s| {
         s.servers[1].status == Status::Connected
     });
@@ -601,12 +662,14 @@ pub(crate) fn authorize_flow() {
         2,
         "the stored credentials were dropped and the flow ran again"
     );
+}
 
+/// Ends the session once the server no longer takes its login.
+fn revoked_login_ends_the_session(live: &mut Live) {
     // Mid-session, a login the server no longer takes ends the session: the
     // server is shown as its settings, wanting a sign-in, with Authorize.
     live.cx
         .update(|cx| live.state.update(cx, |s, cx| s.select_server(1, cx)));
-    server.revoke_tokens();
     live.call("add", json!({"a": 1, "b": 2}));
     live.wait("the refusal ends the session", |s| {
         matches!(s.servers[1].status, Status::Error(_))
@@ -618,7 +681,10 @@ pub(crate) fn authorize_flow() {
     live.ui(|window, _| {
         assert!(window.try_find("authorize").is_some(), "the way forward");
     });
+}
 
+/// Keeps Authorize after a sign-in that is never completed.
+fn abandoned_sign_in_can_be_retried(live: &mut Live) {
     // A sign-in that is never completed (the browser tab closed) is not a
     // server that could not be reached: the server still wants signing in,
     // and Authorize stays.
@@ -644,5 +710,4 @@ pub(crate) fn authorize_flow() {
     live.ui(|window, _| {
         assert!(window.try_find("authorize").is_some(), "Authorize stays");
     });
-    server.shutdown();
 }

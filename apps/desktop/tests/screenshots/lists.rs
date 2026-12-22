@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use coco_mcp::persistence::Persistence;
-use coco_mcp::state::{AppState, Status};
+use coco_mcp::state::{AppState, HistoryLoad, Mode, Status};
+use coco_mcp::views::copy::Export;
 use coco_mcp::views::{Workspace, copy};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
@@ -15,6 +16,7 @@ use crate::demo::demo_state;
 use crate::harness::{
     capture, context, item_index, log_lines, mock_binary, snap, wait_for_response,
 };
+use crate::protocol::{Live, open};
 
 /// ⌘K: open, filter, confirm (dispatches the item's action), Esc closes.
 pub(crate) fn palette_flow(
@@ -22,7 +24,6 @@ pub(crate) fn palette_flow(
     handle: gpui_kit::WindowHandle<Root>,
     state: &gpui_kit::Entity<AppState>,
 ) {
-    use coco_mcp::state::Mode;
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("commands", cx);
         window.render_frame(cx);
@@ -85,7 +86,6 @@ pub(crate) fn history_flow(
     state: &gpui_kit::Entity<AppState>,
 ) {
     use coco_mcp::calls::ResponseStatus;
-    use coco_mcp::state::Mode;
     cx.update_window(handle.into(), |_, window, cx| {
         window.click(("mode", 3usize), cx);
         window.render_frame(cx);
@@ -184,36 +184,24 @@ pub(crate) fn diff_banner_flow() {
     .unwrap();
     store.add_snapshot(&record.id, &previous).unwrap();
 
-    let mut cx = context();
-    let state = cx.update(|cx| cx.new(|_| AppState::new(Some(bridge), Some(store.clone()))));
-    let state_for_window = state.clone();
-    let handle = cx
-        .open_window(size(px(1200.), px(760.)), |window, cx| {
-            let workspace = cx.new(|cx| Workspace::new(state_for_window, window, cx));
-            cx.new(|cx| Root::new(workspace, window, cx))
-        })
-        .unwrap();
-    cx.update(|cx| state.update(cx, |s, cx| s.connect(0, cx)));
-    let mut connected = false;
-    for _ in 0..200 {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        cx.run_until_parked();
-        let status = cx
-            .update_window(handle.into(), |_, window, cx| {
-                window.render_frame(cx);
-                state.read(cx).servers[0].status.clone()
-            })
-            .unwrap();
-        if status == Status::Connected {
-            connected = true;
-            break;
-        }
-        if let Status::Error(e) = status {
-            panic!("connect failed: {e}");
-        }
-    }
-    assert!(connected);
-    let diff = cx.update(|cx| state.read(cx).visible_diff().cloned().unwrap());
+    let model = AppState::new(Some(bridge), Some(store.clone()));
+    let mut live = open(model, store);
+    live.cx
+        .update(|cx| live.state.update(cx, |state, cx| state.connect(0, cx)));
+    live.wait("the server connects", |state| {
+        state.servers[0].status == Status::Connected
+    });
+    banner_shows_the_changes(&mut live, &record.id);
+    settings_pane_reconnects(&mut live);
+    edit_renames_the_server(&mut live, &record.id);
+    delete_asks_first(&mut live);
+}
+
+/// Shows the classified changes, and closes on request.
+fn banner_shows_the_changes(live: &mut Live, id: &str) {
+    let diff = live
+        .cx
+        .update(|cx| live.state.read(cx).visible_diff().cloned().unwrap());
     assert!(diff.has_breaking(), "{}", diff.summary());
     assert!(
         diff.changes()
@@ -221,63 +209,58 @@ pub(crate) fn diff_banner_flow() {
             .any(|c| c.name == "multiply" && c.summary == "tool removed")
     );
     // The changed snapshot was stored; the store now has two.
-    assert_eq!(store.list_snapshots(&record.id, 10).unwrap().len(), 2);
-    snap(&mut cx, handle, "19-changed-banner");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("diff-details", cx);
-    })
-    .unwrap();
-    snap(&mut cx, handle, "20-diff-details");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("diff-dismiss", cx);
-        window.render_frame(cx);
-        assert!(window.try_find("diff-details").is_none());
-    })
-    .unwrap();
-    assert!(cx.update(|cx| state.read(cx).visible_diff().is_none()));
+    assert_eq!(live.store.list_snapshots(id, 10).unwrap().len(), 2);
+    snap(&mut live.cx, live.handle, "19-changed-banner");
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("diff-details", cx);
+        })
+        .unwrap();
+    snap(&mut live.cx, live.handle, "20-diff-details");
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("diff-dismiss", cx);
+            window.render_frame(cx);
+            assert!(window.try_find("diff-details").is_none());
+        })
+        .unwrap();
+    assert!(
+        live.cx
+            .update(|cx| live.state.read(cx).visible_diff().is_none())
+    );
+}
 
+/// Disconnects, and connects again from the settings the pane shows.
+fn settings_pane_reconnects(live: &mut Live) {
     // Disconnect: the pane shows the server's settings, whose Connect
     // button connects it again.
-    let earlier = cx
-        .update_window(handle.into(), |_, window, cx| {
+    let earlier = live
+        .cx
+        .update_window(live.handle.into(), |_, window, cx| {
             window.press("cmd-shift-r", cx);
             window.render_frame(cx);
-            assert_eq!(state.read(cx).servers[0].status, Status::Off);
+            assert_eq!(live.state.read(cx).servers[0].status, Status::Off);
             assert!(window.try_find("connect").is_some(), "connect button shown");
             assert!(
                 window.try_find("cancel-add").is_none(),
                 "nothing to go back to"
             );
-            log_lines(state.read(cx).servers[0].log.rows())
+            log_lines(live.state.read(cx).servers[0].log.rows())
         })
         .unwrap();
     assert!(!earlier.is_empty(), "the first session logged");
-    snap(&mut cx, handle, "29-disconnected");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("connect", cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
-    for _ in 0..200 {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        cx.run_until_parked();
-        let status = cx
-            .update_window(handle.into(), |_, window, cx| {
-                window.render_frame(cx);
-                state.read(cx).servers[0].status.clone()
-            })
-            .unwrap();
-        if status == Status::Connected {
-            break;
-        }
-    }
-    assert_eq!(
-        cx.update(|cx| state.read(cx).servers[0].status.clone()),
-        Status::Connected,
-        "the button reconnects"
-    );
-    cx.update(|cx| {
-        let log = state.read(cx).servers[0].log.rows();
+    snap(&mut live.cx, live.handle, "29-disconnected");
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("connect", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    live.wait("the button reconnects", |state| {
+        state.servers[0].status == Status::Connected
+    });
+    live.cx.update(|cx| {
+        let log = live.state.read(cx).servers[0].log.rows();
         assert!(log.len() > earlier.len());
         assert_eq!(
             log_lines(&log[..earlier.len()]),
@@ -289,46 +272,40 @@ pub(crate) fn diff_banner_flow() {
             "a separator starts the new session"
         );
     });
+}
 
+/// Renames the server in its form, which saves and reconnects it.
+fn edit_renames_the_server(live: &mut Live, id: &str) {
     // Edit the server: the form opens prefilled, saving renames it in the
     // sidebar and the store and reconnects.
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("edit-server", cx);
-        window.render_frame(cx);
-        assert_eq!(state.read(cx).form.editing, Some(0));
-        assert!(window.try_find("name").is_some(), "edit form opens");
-        assert!(
-            window.try_find("command").is_some(),
-            "stdio transport prefilled"
-        );
-    })
-    .unwrap();
-    snap(&mut cx, handle, "26-edit-server");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("name", cx);
-        window.press("cmd-a", cx);
-        window.input("mock edited", cx);
-        window.click("connect", cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("edit-server", cx);
+            window.render_frame(cx);
+            assert_eq!(live.state.read(cx).form.editing, Some(0));
+            assert!(window.try_find("name").is_some(), "edit form opens");
+            assert!(
+                window.try_find("command").is_some(),
+                "stdio transport prefilled"
+            );
+        })
+        .unwrap();
+    snap(&mut live.cx, live.handle, "26-edit-server");
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("name", cx);
+            window.press("cmd-a", cx);
+            window.input("mock edited", cx);
+            window.click("connect", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
     // Still connected from before until the save lands and reconnects.
-    for _ in 0..200 {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        cx.run_until_parked();
-        let (saved, status) = cx
-            .update_window(handle.into(), |_, window, cx| {
-                window.render_frame(cx);
-                let s = state.read(cx);
-                (s.form.editing.is_none(), s.servers[0].status.clone())
-            })
-            .unwrap();
-        if saved && status == Status::Connected {
-            break;
-        }
-    }
-    cx.update(|cx| {
-        let s = state.read(cx);
+    live.wait("the save reconnects the server", |state| {
+        state.form.editing.is_none() && state.servers[0].status == Status::Connected
+    });
+    live.cx.update(|cx| {
+        let s = live.state.read(cx);
         assert_eq!(
             s.servers[0].status,
             Status::Connected,
@@ -338,88 +315,87 @@ pub(crate) fn diff_banner_flow() {
         assert!(s.form.editing.is_none());
     });
     assert_eq!(
-        store.get_server(&record.id).unwrap().unwrap().name,
+        live.store.get_server(id).unwrap().unwrap().name,
         "mock edited",
         "the store row was updated"
     );
+}
 
+/// Deletes the server, once the confirmation is accepted.
+fn delete_asks_first(live: &mut Live) {
     // Delete the server: the bin opens a confirmation; Cancel keeps it,
-    // Delete removes it from the sidebar and the store.
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("delete-server", cx);
-        window.render_frame(cx);
-        assert!(
-            window.try_find("confirm-dialog").is_some(),
-            "confirmation opens"
-        );
-    })
-    .unwrap();
-    snap(&mut cx, handle, "23-delete-confirm");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("confirm-cancel", cx);
-        window.render_frame(cx);
-        assert!(window.try_find("confirm-dialog").is_none(), "cancel closes");
-        assert!(window.try_find(("server", 0usize)).is_some(), "server kept");
-    })
-    .unwrap();
+    // Delete removes it from the sidebar and the live.store.
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("delete-server", cx);
+            window.render_frame(cx);
+            assert!(
+                window.try_find("confirm-dialog").is_some(),
+                "confirmation opens"
+            );
+        })
+        .unwrap();
+    snap(&mut live.cx, live.handle, "23-delete-confirm");
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("confirm-cancel", cx);
+            window.render_frame(cx);
+            assert!(window.try_find("confirm-dialog").is_none(), "cancel closes");
+            assert!(window.try_find(("server", 0usize)).is_some(), "server kept");
+        })
+        .unwrap();
     // Hover the pencil long enough for its caption to appear.
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.hover("edit-server", cx);
-    })
-    .unwrap();
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.hover("edit-server", cx);
+        })
+        .unwrap();
     for _ in 0..12 {
         std::thread::sleep(std::time::Duration::from_millis(100));
-        cx.run_until_parked();
-        cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+        live.cx.run_until_parked();
+        live.cx
+            .update_window(live.handle.into(), |_, window, cx| window.render_frame(cx))
             .unwrap();
     }
-    snap(&mut cx, handle, "27-hover-caption");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("delete-server", cx);
-        window.render_frame(cx);
-        window.click("confirm-accept", cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
+    snap(&mut live.cx, live.handle, "27-hover-caption");
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("delete-server", cx);
+            window.render_frame(cx);
+            window.click("confirm-accept", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
     // The row is deleted off the UI thread; the server leaves the sidebar
     // once it is gone.
-    for _ in 0..200 {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        cx.run_until_parked();
-        if cx.update(|cx| state.read(cx).servers.is_empty()) {
-            break;
-        }
-    }
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        assert!(
-            window.try_find(("server", 0usize)).is_none(),
-            "server removed"
-        );
-        assert!(
-            window.try_find("delete-server").is_none(),
-            "no bin without a server"
-        );
-    })
-    .unwrap();
-    assert!(cx.update(|cx| state.read(cx).servers.is_empty()));
+    live.wait("the server is deleted", |state| state.servers.is_empty());
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(
+                window.try_find(("server", 0usize)).is_none(),
+                "server removed"
+            );
+            assert!(
+                window.try_find("delete-server").is_none(),
+                "no bin without a server"
+            );
+        })
+        .unwrap();
+    assert!(live.cx.update(|cx| live.state.read(cx).servers.is_empty()));
     assert!(
-        store.list_servers().unwrap().is_empty(),
+        live.store.list_servers().unwrap().is_empty(),
         "store row deleted"
     );
     assert_eq!(
-        cx.update(|cx| state.read(cx).persistence.clone()),
+        live.cx.update(|cx| live.state.read(cx).persistence.clone()),
         Persistence::Saved,
         "every write of the flow reached the database"
     );
 }
 
-/// A saved server's recorded calls are not read at startup. History says
-/// it is reading them, they arrive off the UI thread newest first, and an
-/// export asked for from another mode waits for them.
-pub(crate) fn lazy_history_flow() {
-    use coco_mcp::state::{HistoryLoad, Mode};
-    use coco_mcp::views::copy::Export;
+/// Returns a store of two servers, each with three recorded calls.
+fn store_with_calls() -> mcp_store::Store {
     let store = mcp_store::Store::open_in_memory().unwrap();
     let policy = mcp_core::ServerRequestPolicy::default();
     for name in ["weather", "files"] {
@@ -446,6 +422,14 @@ pub(crate) fn lazy_history_flow() {
                 .unwrap();
         }
     }
+    store
+}
+
+/// A saved server's recorded calls are not read at startup. History says
+/// it is reading them, they arrive off the UI thread newest first, and an
+/// export asked for from another mode waits for them.
+pub(crate) fn lazy_history_flow() {
+    let store = store_with_calls();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let model = AppState::new(Some(bridge), Some(store.clone()));
     let index = |name: &str| {
@@ -466,81 +450,77 @@ pub(crate) fn lazy_history_flow() {
         assert!(entry.history.calls().is_empty(), "nothing read at startup");
         assert_eq!(entry.history.load(), HistoryLoad::Unread);
     }
-    let mut cx = context();
-    let state = cx.update(|cx| cx.new(|_| model));
-    let state_for_window = state.clone();
-    let mut workspace = None;
-    let handle = cx
-        .open_window(size(px(1200.), px(760.)), |window, cx| {
-            let view = cx.new(|cx| Workspace::new(state_for_window, window, cx));
-            workspace = Some(view.clone());
-            cx.new(|cx| Root::new(view, window, cx))
+    let mut live = open(model, store);
+    history_says_it_is_reading(&mut live, weather);
+    history_lists_the_stored_calls(&mut live, weather, &newest_first);
+    export_waits_for_the_read(&mut live, weather, files);
+}
+
+/// Opens History, which says it is reading and hides what arrives meanwhile.
+fn history_says_it_is_reading(live: &mut Live, weather: usize) {
+    live.cx
+        .update(|cx| live.state.update(cx, |s, cx| s.select_server(weather, cx)));
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(
+                live.state.read(cx).servers[weather].history.load(),
+                HistoryLoad::Unread,
+                "selecting a server in Tools reads nothing"
+            );
+            window.click(("mode", 3usize), cx);
+            window.render_frame(cx);
+            assert!(window.try_find("history-loading").is_some(), "reading");
+            let s = live.state.read(cx);
+            assert_eq!(s.servers[weather].history.load(), HistoryLoad::Loading);
+            assert_eq!(s.count(Mode::History), None);
+
+            // A call recorded while the stored ones are read (here the newest
+            // of them, which the read then lists once) stays out of sight:
+            // no count, no key selects it, and no detail is drawn for it.
+            let id = s.servers[weather].record.id.clone();
+            let newest = live.store.list_calls(Some(&id), 1).unwrap().remove(0);
+            live.state.update(cx, |s, cx| {
+                s.servers[weather].history.push(newest);
+                assert_eq!(s.list_count(), "", "no count while reading");
+                s.move_item(1, cx);
+                assert_eq!(s.listing.selected, None, "no key selects an undrawn row");
+                s.listing.selected = Some(0);
+                cx.notify();
+            });
+            window.render_frame(cx);
+            assert!(
+                window.try_find("history-loading").is_some(),
+                "still reading"
+            );
+            assert!(window.try_find("open-call").is_none(), "no call detail");
         })
         .unwrap();
-    let workspace = workspace.unwrap();
-    cx.update(|cx| state.update(cx, |s, cx| s.select_server(weather, cx)));
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        assert_eq!(
-            state.read(cx).servers[weather].history.load(),
-            HistoryLoad::Unread,
-            "selecting a server in Tools reads nothing"
-        );
-        window.click(("mode", 3usize), cx);
-        window.render_frame(cx);
-        assert!(window.try_find("history-loading").is_some(), "reading");
-        let s = state.read(cx);
-        assert_eq!(s.servers[weather].history.load(), HistoryLoad::Loading);
-        assert_eq!(s.count(Mode::History), None);
+}
 
-        // A call recorded while the stored ones are read (here the newest
-        // of them, which the read then lists once) stays out of sight:
-        // no count, no key selects it, and no detail is drawn for it.
-        let id = s.servers[weather].record.id.clone();
-        let newest = store.list_calls(Some(&id), 1).unwrap().remove(0);
-        state.update(cx, |s, cx| {
-            s.servers[weather].history.push(newest);
-            assert_eq!(s.list_count(), "", "no count while reading");
-            s.move_item(1, cx);
-            assert_eq!(s.listing.selected, None, "no key selects an undrawn row");
-            s.listing.selected = Some(0);
-            cx.notify();
-        });
-        window.render_frame(cx);
-        assert!(
-            window.try_find("history-loading").is_some(),
-            "still reading"
-        );
-        assert!(window.try_find("open-call").is_none(), "no call detail");
-    })
-    .unwrap();
-    let wait_until_read = |cx: &mut HeadlessAppContext, ix: usize| {
-        for _ in 0..200 {
-            if cx.update(|cx| state.read(cx).servers[ix].history.load() == HistoryLoad::Read) {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-            cx.run_until_parked();
-        }
-        panic!("history was not read");
-    };
-    wait_until_read(&mut cx, weather);
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        assert!(window.try_find("history-loading").is_none());
-        assert!(window.try_find(("item", 0usize)).is_some(), "rows drawn");
-        assert!(
-            window.try_find("open-call").is_some(),
-            "the selected call is shown once read"
-        );
-        assert_eq!(
-            state.read(cx).list_count(),
-            format!("{0}/{0}", newest_first.len())
-        );
-    })
-    .unwrap();
-    let (listed, exported) = cx.update(|cx| {
-        let names: Vec<String> = state
+/// Lists the stored calls newest first, and exports them.
+fn history_lists_the_stored_calls(live: &mut Live, weather: usize, newest_first: &[String]) {
+    live.wait("the history is read", |state| {
+        state.servers[weather].history.load() == HistoryLoad::Read
+    });
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("history-loading").is_none());
+            assert!(window.try_find(("item", 0usize)).is_some(), "rows drawn");
+            assert!(
+                window.try_find("open-call").is_some(),
+                "the selected call is shown once read"
+            );
+            assert_eq!(
+                live.state.read(cx).list_count(),
+                format!("{0}/{0}", newest_first.len())
+            );
+        })
+        .unwrap();
+    let (listed, exported) = live.cx.update(|cx| {
+        let names: Vec<String> = live
+            .state
             .read(cx)
             .items()
             .iter()
@@ -548,35 +528,45 @@ pub(crate) fn lazy_history_flow() {
             .collect();
         (
             names,
-            workspace.read_with(cx, |ws, cx| copy::export(ws, Export::History, cx)),
+            live.workspace
+                .read_with(cx, |ws, cx| copy::export(ws, Export::History, cx)),
         )
     });
     assert_eq!(listed, newest_first, "newest first");
     let (_, body) = exported.expect("the read history exports");
     assert_eq!(String::from_utf8(body).unwrap().lines().count(), 3);
+}
 
+/// Exports the calls of `files` from Tools, once they are read.
+fn export_waits_for_the_read(live: &mut Live, weather: usize, files: usize) {
     // From Tools, another saved server's history export starts reading
     // its calls and waits for them, and stays that server's export when
     // the selection moves on before they arrive.
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click(("mode", 0usize), cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
-    cx.update(|cx| state.update(cx, |s, cx| s.select_server(files, cx)));
-    let mut export =
-        cx.update(|cx| workspace.update(cx, |ws, cx| copy::export_ready(ws, Export::History, cx)));
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click(("mode", 0usize), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    live.cx
+        .update(|cx| live.state.update(cx, |s, cx| s.select_server(files, cx)));
+    let mut export = live.cx.update(|cx| {
+        live.workspace
+            .update(cx, |ws, cx| copy::export_ready(ws, Export::History, cx))
+    });
     assert_eq!(export.try_recv(), Ok(None), "waits for the read");
-    cx.update(|cx| {
+    live.cx.update(|cx| {
         assert_eq!(
-            state.read(cx).servers[files].history.load(),
+            live.state.read(cx).servers[files].history.load(),
             HistoryLoad::Loading,
             "the export started the read"
         );
-        state.update(cx, |s, cx| s.select_server(weather, cx));
+        live.state.update(cx, |s, cx| s.select_server(weather, cx));
     });
-    wait_until_read(&mut cx, files);
-    cx.run_until_parked();
+    live.wait("the history is read", |state| {
+        state.servers[files].history.load() == HistoryLoad::Read
+    });
+    live.cx.run_until_parked();
     let (name, body) = export
         .try_recv()
         .unwrap()
@@ -586,7 +576,9 @@ pub(crate) fn lazy_history_flow() {
     let body = String::from_utf8(body).unwrap();
     assert_eq!(body.lines().count(), 3);
     assert!(body.lines().all(|line| line.contains("files-")));
-    let mut again = cx.update(|cx| state.update(cx, |s, cx| s.history_ready(files, cx)));
+    let mut again = live
+        .cx
+        .update(|cx| live.state.update(cx, |s, cx| s.history_ready(files, cx)));
     assert_eq!(
         again.try_recv(),
         Ok(Some(())),
@@ -599,8 +591,6 @@ pub(crate) fn lazy_history_flow() {
 /// past the bottom edge scrolls it back into view. A recorded call opened
 /// in the form selects its tool far down the list and scrolls it into view.
 pub(crate) fn long_list_flow() {
-    use coco_mcp::state::Mode;
-
     let mut model = demo_state(true);
     let tools: Vec<_> = (0..3_000)
         .map(|i| json!({"name": format!("tool-{i:04}"), "inputSchema": {"type": "object"}}))
@@ -687,7 +677,6 @@ pub(crate) fn long_list_flow() {
 /// in Coco: the agent's name in the list, and whose call it was in the
 /// detail, where it can be replayed.
 pub(crate) fn history_agent_calls() {
-    use coco_mcp::state::Mode;
     use mcp_store::{CallKind, CallRecord, CallStatus};
     let mut s = demo_state(true);
     let server_id = s.servers[0].record.id.clone();

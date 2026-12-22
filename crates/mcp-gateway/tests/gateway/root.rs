@@ -9,13 +9,15 @@ use serde_json::{Value, json};
 
 use crate::harness::{initialize, messages, session_of, start, wait_for};
 use crate::real_servers::MockOverStreams;
-use crate::rich_server::{Broken, Rich, ask, rich, root_of_two};
+use crate::rich_server::{
+    Broken, Rich, ask, rich, rich_with_pages, rich_with_prompts, root_of_two,
+};
 
 #[tokio::test]
 async fn the_root_answers_for_all_the_servers_at_once() {
     let h = start(vec![
-        ("a", rich("a", true, false)),
-        ("b", rich("b", false, true)),
+        ("a", rich_with_prompts("a")),
+        ("b", rich_with_pages("b")),
     ])
     .await;
     let response = h.post("", None, &initialize()).await;
@@ -53,7 +55,7 @@ async fn the_root_answers_for_all_the_servers_at_once() {
 
 #[tokio::test]
 async fn the_root_speaks_initialize_and_nothing_else_first() {
-    let h = start(vec![("a", rich("a", false, false))]).await;
+    let h = start(vec![("a", rich("a"))]).await;
     let discover = json!({"jsonrpc": "2.0", "id": 1, "method": "server/discover"});
     let refused = h.post("", None, &discover).await;
     assert_eq!(refused.status(), 400);
@@ -262,11 +264,7 @@ async fn a_request_a_server_makes_goes_to_the_agent_and_its_answer_back() {
 
 #[tokio::test]
 async fn a_server_that_cannot_open_is_left_out_and_a_root_of_none_is_refused() {
-    let h = start(vec![
-        ("a", rich("a", false, false)),
-        ("broken", Arc::new(Broken)),
-    ])
-    .await;
+    let h = start(vec![("a", rich("a")), ("broken", Arc::new(Broken))]).await;
     let response = h.post("", None, &initialize()).await;
     assert_eq!(response.status(), 200);
     let session = session_of(&response);
@@ -301,11 +299,11 @@ async fn changing_a_server_ends_the_root_and_a_new_one_has_the_new_servers() {
         .set_servers(vec![
             RelayServer {
                 namespace: "a".into(),
-                connector: rich("a", true, false),
+                connector: rich_with_prompts("a"),
             },
             RelayServer {
                 namespace: "c".into(),
-                connector: rich("c", false, false),
+                connector: rich("c"),
             },
         ])
         .await;
@@ -410,13 +408,13 @@ async fn the_root_speaks_the_oldest_version_every_server_agreed_to() {
         version: "2025-06-18",
         fail_lists: false,
     });
-    let h = start(vec![("a", rich("a", false, false)), ("old", old)]).await;
+    let h = start(vec![("a", rich("a")), ("old", old)]).await;
     let response = h.post("", None, &initialize()).await;
     let init = messages(response).await;
     assert_eq!(init[0]["result"]["protocolVersion"], "2025-06-18");
     h.gateway.stop().await;
 
-    let same = start(vec![("a", rich("a", false, false))]).await;
+    let same = start(vec![("a", rich("a"))]).await;
     let init = messages(same.post("", None, &initialize()).await).await;
     assert_eq!(
         init[0]["result"]["protocolVersion"], "2025-11-25",
@@ -490,12 +488,7 @@ async fn subscriptions_levels_and_cancellations_are_routed() {
 
 #[tokio::test]
 async fn only_the_servers_after_the_first_to_list_a_uri_are_told_it_is_not_theirs() {
-    let h = start(vec![
-        ("a", rich("a", false, false)),
-        ("b", rich("b", false, false)),
-        ("c", rich("c", false, false)),
-    ])
-    .await;
+    let h = start(vec![("a", rich("a")), ("b", rich("b")), ("c", rich("c"))]).await;
     let response = h.post("", None, &initialize()).await;
     let session = session_of(&response);
     messages(response).await;

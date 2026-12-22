@@ -1,10 +1,9 @@
 //! Turning the add-server form into a server spec and saving it.
 
 use gpui_kit::{App, Context};
-use mcp_core::ServerSpec;
 
 use super::AddServerForm;
-use crate::state::{Screen, keyring_id};
+use crate::state::{Screen, ServerSettings, keyring_id};
 
 /// How the form's last save went.
 #[derive(Debug, Default)]
@@ -16,17 +15,23 @@ pub(super) struct Save {
 }
 
 impl AddServerForm {
-    /// Returns the name, the spec and a bearer token from the fields.
+    /// Returns the settings in the fields.
     ///
     /// Nothing is written: the model stores the token once the server is
     /// saved.
-    fn spec(&self, cx: &App) -> Result<(String, ServerSpec, Option<String>), String> {
+    fn settings(&self, cx: &App) -> Result<ServerSettings, String> {
         let name = self.name.read(cx).value().trim().to_owned();
         if name.is_empty() {
             return Err("Name is required".into());
         }
+        let protocol = self.protocol.chosen;
         if self.is_stdio {
-            return Ok((name, self.stdio.spec(cx)?, None));
+            return Ok(ServerSettings {
+                name,
+                spec: self.stdio.spec(cx)?,
+                protocol,
+                token: None,
+            });
         }
         // Keep the entry the edited server has now, so stored OAuth
         // credentials survive; a new server gets a fresh one. Read from the
@@ -38,7 +43,12 @@ impl AddServerForm {
                 .unwrap_or_else(mcp_auth::new_keyring_id)
         };
         let (spec, token) = self.http.spec(keyring_id, cx)?;
-        Ok((name, spec, token))
+        Ok(ServerSettings {
+            name,
+            spec,
+            protocol,
+            token,
+        })
     }
 
     /// Whether the fields hold the edited server's saved settings, token
@@ -47,14 +57,14 @@ impl AddServerForm {
         let Some(ix) = self.edited(cx) else {
             return false;
         };
-        let Ok((name, spec, token)) = self.spec(cx) else {
+        let Ok(settings) = self.settings(cx) else {
             return false;
         };
         let record = &self.state.read(cx).servers[ix].record;
-        name == record.name
-            && spec == record.spec
-            && self.protocol.chosen == record.protocol
-            && token == self.http.token.stored
+        settings.name == record.name
+            && settings.spec == record.spec
+            && settings.protocol == record.protocol
+            && settings.token == self.http.token.stored
     }
 
     /// Where the edited server is in the list now; `None` when adding, or
@@ -88,8 +98,8 @@ impl AddServerForm {
             });
             return;
         }
-        let (name, spec, token) = match self.spec(cx) {
-            Ok(fields) => fields,
+        let settings = match self.settings(cx) {
+            Ok(settings) => settings,
             Err(e) => {
                 self.save.error = Some(e);
                 cx.notify();
@@ -107,10 +117,9 @@ impl AddServerForm {
             cx.notify();
             return;
         }
-        let protocol = self.protocol.chosen;
         let mut saving = self.state.update(cx, |state, cx| match editing {
-            Some(ix) => state.update_server(ix, &name, spec, protocol, token, cx),
-            None => state.add_server(&name, spec, protocol, token, cx),
+            Some(ix) => state.update_server(ix, settings, cx),
+            None => state.add_server(settings, cx),
         });
         // A refusal, and a save made in place, are already decided: show the
         // reason in this frame rather than after the next task runs.

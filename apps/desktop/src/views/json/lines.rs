@@ -1,14 +1,5 @@
-//! The line plan of a JSON tree, and one line of it drawn.
-//!
-//! A plan holds one entry per line the tree would show under its folds:
-//! where the line sits and which node it is, not what it says. What it says
-//! is read from the value when the line is in view, so a plan of a hundred
-//! thousand lines is a few megabytes and is made in a fraction of a second.
-//!
-//! Hand-written: this is a walk over `serde_json::Value`, not something a
-//! crate provides.
+//! One line of a JSON tree, drawn from its place in the plan.
 
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use gpui_kit::component::h_flex;
@@ -19,176 +10,9 @@ use gpui_kit::{
 use mcp_exchange::{Segment, resolve};
 use serde_json::Value;
 
-use super::{LINE_HEIGHT, Run, Toggle, chevron, child_key, copy_menu, styled};
+use super::plan::{Kind, Plan};
+use super::{LINE_HEIGHT, Run, Toggle, chevron, copy_menu, styled};
 use crate::theme::tokens;
-
-/// What a line stands for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Kind {
-    /// The opening line of a container: its bracket, or the whole of it
-    /// folded.
-    Open { folded: bool },
-    /// The closing bracket of an open container, which belongs to the node
-    /// its opening line stands for.
-    Close,
-    /// A leaf, or an empty container.
-    Leaf,
-}
-
-/// One line of a tree.
-#[derive(Debug)]
-pub(super) struct Line {
-    /// Levels under the root.
-    pub indent: u16,
-    /// The opening line of the container this line is under; the root's is
-    /// itself, and a closing line's is its own opening line.
-    pub parent: u32,
-    /// The step from the container's value to this line's; `None` for the
-    /// root and for a closing line.
-    pub segment: Option<Segment>,
-    pub kind: Kind,
-    /// Whether the node is the last of its container, so its line ends
-    /// without a comma.
-    pub last: bool,
-}
-
-/// The lines of one tree under the folds it was planned with.
-#[derive(Debug, Default)]
-pub(super) struct Plan {
-    /// The tree's root key, which every fold key starts from.
-    pub key: String,
-    pub lines: Vec<Line>,
-}
-
-impl Plan {
-    /// The steps from the root to the node of line `ix`.
-    pub(super) fn path(&self, ix: usize) -> Vec<Segment> {
-        let mut path = Vec::new();
-        let mut at = ix;
-        loop {
-            let line = &self.lines[at];
-            if let Some(segment) = &line.segment {
-                path.push(segment.clone());
-            }
-            let parent = line.parent as usize;
-            if parent == at {
-                break;
-            }
-            at = parent;
-        }
-        path.reverse();
-        path
-    }
-
-    /// The fold key of the node of line `ix`.
-    pub(super) fn key_of(&self, path: &[Segment]) -> String {
-        path.iter()
-            .fold(self.key.clone(), |key, segment| child_key(&key, segment))
-    }
-}
-
-/// Plan the tree keyed `key` over `value`, with the containers in
-/// `collapsed` folded.
-pub(super) fn plan(value: &Value, key: &str, collapsed: &HashSet<String>) -> Plan {
-    let mut plan = Plan {
-        key: key.to_owned(),
-        lines: Vec::new(),
-    };
-    push(&mut plan.lines, value, key, 0, None, 0, true, collapsed);
-    plan
-}
-
-fn is_container(value: &Value) -> bool {
-    match value {
-        Value::Object(map) => !map.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        _ => false,
-    }
-}
-
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a struct for the one call site would only rename the tree's context"
-)]
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a tree of 2^32 lines does not fit in memory"
-)]
-fn push(
-    lines: &mut Vec<Line>,
-    value: &Value,
-    key: &str,
-    parent: u32,
-    segment: Option<Segment>,
-    indent: u16,
-    last: bool,
-    collapsed: &HashSet<String>,
-) {
-    let ix = lines.len() as u32;
-    // The root is its own parent, which ends a walk up.
-    let parent = if segment.is_none() { ix } else { parent };
-    if !is_container(value) {
-        lines.push(Line {
-            indent,
-            parent,
-            segment,
-            kind: Kind::Leaf,
-            last,
-        });
-        return;
-    }
-    let folded = collapsed.contains(key);
-    lines.push(Line {
-        indent,
-        parent,
-        segment,
-        kind: Kind::Open { folded },
-        last,
-    });
-    if folded {
-        return;
-    }
-    // A key is spelled only for a child that can fold.
-    let child = |lines: &mut Vec<Line>, child: &Value, segment: Segment, last: bool| {
-        let key = if is_container(child) {
-            child_key(key, &segment)
-        } else {
-            String::new()
-        };
-        push(
-            lines,
-            child,
-            &key,
-            ix,
-            Some(segment),
-            indent + 1,
-            last,
-            collapsed,
-        );
-    };
-    match value {
-        Value::Object(map) => {
-            let n = map.len();
-            for (i, (k, v)) in map.iter().enumerate() {
-                child(lines, v, Segment::Key(k.clone()), i + 1 == n);
-            }
-        }
-        Value::Array(items) => {
-            let n = items.len();
-            for (i, v) in items.iter().enumerate() {
-                child(lines, v, Segment::Index(i), i + 1 == n);
-            }
-        }
-        _ => {}
-    }
-    lines.push(Line {
-        indent,
-        parent: ix,
-        segment: None,
-        kind: Kind::Close,
-        last,
-    });
-}
 
 /// One line as a row: its lead (a chevron or its space) and its runs.
 fn row(indent: u16, lead: Option<AnyElement>, runs: Vec<Run>) -> Div {
@@ -291,4 +115,16 @@ pub(super) fn line_element(
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::quoted;
+
+    #[test]
+    fn a_string_is_drawn_on_one_line() {
+        assert_eq!(quoted("plain"), r#""plain""#);
+        assert_eq!(
+            quoted("one\ntwo\r\n\tthree \"q\" C:\\new \u{1}"),
+            r#""one\ntwo\r\n\tthree \"q\" C:\\new \u0001""#
+        );
+        assert!(!quoted("a\u{2028}b\nc").contains(['\n', '\r']));
+    }
+}

@@ -11,6 +11,7 @@ mod listing;
 mod log_row;
 mod log_view;
 mod mode;
+mod open_session;
 mod preferences;
 mod requests;
 mod server_entry;
@@ -48,10 +49,10 @@ pub use preferences::Preferences;
 pub use requests::PendingRequest;
 pub use server_entry::{ServerEntry, Status, keyring_id};
 pub(crate) use server_form::demo_record;
-pub use server_form::{Imported, Screen, ServerForm};
+pub use server_form::{Imported, Screen, ServerForm, ServerSettings};
 pub use server_log::{LOG_BYTE_BUDGET, ServerLog};
 pub use size_and_time::size_label;
-pub use stored_snapshots::StoredSnapshots;
+pub use stored_snapshots::{Picked, Side, StoredSnapshots};
 pub use subscriptions::Subscriptions;
 
 /// Emitted after every mutation.

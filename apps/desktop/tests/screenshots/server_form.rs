@@ -9,11 +9,13 @@ use coco_mcp::views::Workspace;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, px, size};
+use mcp_auth::{MemoryStore, SecretStore as _};
 use mcp_core::ServerSpec;
 
 use crate::calls::{drive_calls, server_requests_flow};
 use crate::harness::{context, mock_binary, out_dir, snap};
 use crate::lists::{history_flow, palette_flow};
+use crate::protocol::{Live, open};
 
 /// Drive the real UI: `+`, type a name and command, Connect, then watch
 /// the session reach `Connected` against the mock server binary (built by
@@ -112,7 +114,6 @@ pub(crate) fn add_server_flow() {
 /// name fixed, the same form saves, and headers it did not touch (one a
 /// `Name: value` line cannot hold) are saved as stored.
 pub(crate) fn refused_edit_keeps_its_token_flow() {
-    use mcp_auth::SecretStore as _;
     let store = mcp_store::Store::open_in_memory().unwrap();
     let policy = mcp_core::ServerRequestPolicy::default();
     let weather = ServerSpec::Stdio {
@@ -130,7 +131,7 @@ pub(crate) fn refused_edit_keeps_its_token_flow() {
         },
     };
     let record = store.add_server("remote", &remote, &policy).unwrap();
-    let secrets = std::sync::Arc::new(mcp_auth::MemoryStore::new());
+    let secrets = std::sync::Arc::new(MemoryStore::new());
     secrets.set("remote-token", "old").unwrap();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let mut model = AppState::new(Some(bridge), Some(store.clone()));
@@ -141,72 +142,56 @@ pub(crate) fn refused_edit_keeps_its_token_flow() {
         .position(|s| s.record.id == record.id)
         .unwrap();
     model.selected_server = Some(remote_ix);
-    let mut cx = context();
-    let state = cx.update(|cx| cx.new(|_| model));
-    let state_for_window = state.clone();
-    let handle = cx
-        .open_window(size(px(1200.), px(760.)), |window, cx| {
-            let workspace = cx.new(|cx| Workspace::new(state_for_window, window, cx));
-            cx.new(|cx| Root::new(workspace, window, cx))
+    let mut live = open(model, store);
+    edit_form_has_the_stored_token(&mut live);
+    taken_name_is_refused(&mut live, &record.id, &secrets);
+    free_name_is_saved(&mut live, &record.id, &secrets);
+    let stored = live.store.get_server(&record.id).unwrap().unwrap();
+    assert_eq!(stored.spec, remote, "only the name changed");
+}
+
+/// Fills in the stored token once it is read.
+fn edit_form_has_the_stored_token(live: &mut Live) {
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            // Off, the pane is its settings already; open the edit screen itself.
+            live.state.update(cx, AppState::show_edit_selected);
+            window.render_frame(cx);
         })
         .unwrap();
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        // Off, the pane is its settings already; open the edit screen itself.
-        state.update(cx, AppState::show_edit_selected);
-        window.render_frame(cx);
-    })
-    .unwrap();
     // The stored token is read off the UI thread and filled in once it is.
-    let mut prefilled = None;
-    for _ in 0..200 {
-        std::thread::sleep(std::time::Duration::from_millis(25));
-        cx.run_until_parked();
-        prefilled = cx
-            .update_window(handle.into(), |_, window, cx| {
-                window.render_frame(cx);
-                window.find("token").value().map(str::to_owned)
-            })
-            .unwrap();
-        if prefilled.as_deref().is_some_and(|token| !token.is_empty()) {
-            break;
-        }
-    }
-    assert_eq!(prefilled.as_deref(), Some("old"), "the stored token");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("name", cx);
-        window.press("cmd-a", cx);
-        window.input("weather", cx);
-        window.click("token", cx);
-        window.press("cmd-a", cx);
-        window.input("new", cx);
-        window.click("connect", cx);
-        window.render_frame(cx);
-        assert!(
-            window.try_find("form-error").is_none(),
-            "the database has not answered yet"
-        );
-    })
-    .unwrap();
-    let mut refused = false;
-    for _ in 0..200 {
-        std::thread::sleep(std::time::Duration::from_millis(25));
-        cx.run_until_parked();
-        refused = cx
-            .update_window(handle.into(), |_, window, cx| {
-                window.render_frame(cx);
-                window.try_find("form-error").is_some()
-            })
-            .unwrap();
-        if refused {
-            break;
-        }
-    }
-    assert!(refused, "the form says why");
-    cx.update(|cx| {
-        let s = state.read(cx);
+    live.until("the stored token is filled in", |window, _| {
+        window.find("token").value() == Some("old")
+    });
+}
+
+/// Types a taken name and a new token, which the database refuses.
+fn taken_name_is_refused(live: &mut Live, id: &str, secrets: &MemoryStore) {
+    let ix = live.index_of(id);
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("name", cx);
+            window.press("cmd-a", cx);
+            window.input("weather", cx);
+            window.click("token", cx);
+            window.press("cmd-a", cx);
+            window.input("new", cx);
+            window.click("connect", cx);
+            window.render_frame(cx);
+            assert!(
+                window.try_find("form-error").is_none(),
+                "the database has not answered yet"
+            );
+        })
+        .unwrap();
+    live.until("the form says why", |window, _| {
+        window.try_find("form-error").is_some()
+    });
+    live.cx.update(|cx| {
+        let s = live.state.read(cx);
         assert_eq!(s.form.screen, Screen::AddServer, "the form stays open");
-        assert_eq!(s.servers[remote_ix].record.name, "remote");
+        assert_eq!(s.servers[ix].record.name, "remote");
         assert_eq!(s.persistence, Persistence::Saved);
     });
     assert_eq!(
@@ -215,49 +200,50 @@ pub(crate) fn refused_edit_keeps_its_token_flow() {
         "the server keeps the token it had"
     );
     assert_eq!(secrets.len(), 1);
-    let stored = store.get_server(&record.id).unwrap().unwrap();
+    let stored = live.store.get_server(id).unwrap().unwrap();
     assert_eq!(stored.name, "remote");
+}
 
+/// Saves under a free name, with the typed token.
+fn free_name_is_saved(live: &mut Live, id: &str, secrets: &MemoryStore) {
+    let ix = live.index_of(id);
     // The refusal left the form free to save again.
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("name", cx);
-        window.press("cmd-a", cx);
-        window.input("remote-api", cx);
-        window.click("connect", cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("name", cx);
+            window.press("cmd-a", cx);
+            window.input("remote-api", cx);
+            window.click("connect", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
     // Saved, the server is connected with the form kept open; its host
     // cannot be reached, so the form stays with the failure under the
     // fields rather than closing.
-    for _ in 0..400 {
-        if cx.update(|cx| matches!(state.read(cx).servers[remote_ix].status, Status::Error(_))) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(25));
-        cx.run_until_parked();
-    }
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        let s = state.read(cx);
-        assert!(matches!(s.servers[remote_ix].status, Status::Error(_)));
-        assert_eq!(
-            s.form.screen,
-            Screen::AddServer,
-            "the form stays until connected"
-        );
-        assert_eq!(s.form.editing, Some(remote_ix));
-        assert_eq!(s.servers[remote_ix].record.name, "remote-api");
-        assert_eq!(s.persistence, Persistence::Saved);
-        assert!(
-            window.try_find("connect-error").is_some(),
-            "the failure is under the fields"
-        );
-    })
-    .unwrap();
-    let stored = store.get_server(&record.id).unwrap().unwrap();
+    live.wait("the connect fails", |state| {
+        matches!(state.servers[ix].status, Status::Error(_))
+    });
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            let s = live.state.read(cx);
+            assert!(matches!(s.servers[ix].status, Status::Error(_)));
+            assert_eq!(
+                s.form.screen,
+                Screen::AddServer,
+                "the form stays until connected"
+            );
+            assert_eq!(s.form.editing, Some(ix));
+            assert_eq!(s.servers[ix].record.name, "remote-api");
+            assert_eq!(s.persistence, Persistence::Saved);
+            assert!(
+                window.try_find("connect-error").is_some(),
+                "the failure is under the fields"
+            );
+        })
+        .unwrap();
+    let stored = live.store.get_server(id).unwrap().unwrap();
     assert_eq!(stored.name, "remote-api");
-    assert_eq!(stored.spec, remote, "only the name changed");
     assert_eq!(
         secrets.get("remote-token").unwrap().as_deref(),
         Some("new"),

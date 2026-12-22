@@ -363,6 +363,18 @@ struct Request {
     output_schema: Option<Value>,
 }
 
+/// Returns the request that reads `uri`, listed as `name`.
+fn resource_read(name: String, uri: String) -> Request {
+    Request {
+        method: "resources/read",
+        kind: CallKind::Resource,
+        name,
+        args: Value::String(uri),
+        record: true,
+        output_schema: None,
+    }
+}
+
 impl AppState {
     /// Key of the current selection.
     pub fn response_key(&self) -> Option<ResponseKey> {
@@ -472,7 +484,8 @@ impl AppState {
         let Some(session) = self.session() else {
             return;
         };
-        self.start_read(session, key, name, uri, true, cx);
+        let read = resource_read(name, uri);
+        self.start_read(session, key, read, cx);
     }
 
     /// Read server `server_id`'s resource `uri` again, when a response for it
@@ -486,28 +499,23 @@ impl AppState {
         let Some(session) = self.server_by_id(server_id).and_then(|s| s.session.clone()) else {
             return;
         };
-        self.start_read(session, key, uri.to_owned(), uri.to_owned(), false, cx);
+        let read = Request {
+            record: false,
+            ..resource_read(uri.to_owned(), uri.to_owned())
+        };
+        self.start_read(session, key, read, cx);
     }
 
     fn start_read(
         &mut self,
         session: Session,
         key: ResponseKey,
-        name: String,
-        uri: String,
-        record: bool,
+        read: Request,
         cx: &mut Context<Self>,
     ) {
-        let target = uri.clone();
+        let target = read.args.as_str().unwrap_or_default().to_owned();
         self.start(
-            Request {
-                method: "resources/read",
-                kind: CallKind::Resource,
-                name,
-                args: Value::String(uri),
-                record,
-                output_schema: None,
-            },
+            read,
             key,
             move |control| async move {
                 session

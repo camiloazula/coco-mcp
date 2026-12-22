@@ -1,278 +1,57 @@
 //! Drawing the add-server form.
 
-use gpui_kit::component::input::{Input, Textarea};
-use gpui_kit::component::select::Select;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+mod connect_row;
+mod field_rows;
+
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use super::AddServerForm;
 use super::heading::{Heading, Server, heading, standing};
-use super::http_fields::AuthKind;
 use crate::state::{AppState, Screen};
 use crate::theme::tokens;
-use crate::views::{accent_button, kbd, muted, text_tab};
-
-/// Why Authorize waits while the fields differ from the saved settings.
-const UNSAVED_AUTHORIZE: &str =
-    "Connect saves the changes first; Authorize signs in with the saved settings";
+use crate::views::{kbd, muted};
+use connect_row::{connect_error, connect_row};
+use field_rows::{common_rows, http_rows, stdio_rows};
 
 impl Render for AddServerForm {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = *tokens(cx);
-        let state = self.state.clone();
         // Opened on purpose, the form can be left; shown because the server
         // is off, it is the pane, and there is nothing to go back to.
         let opened = self.state.read(cx).form.screen == Screen::AddServer;
-        let (server, failed) = standing(self, cx);
-        let connecting = server == Server::Connecting;
-        let reauthorize = server == (Server::Refused { oauth: true });
-        let as_saved = reauthorize && self.unchanged(cx);
+        let (server, failure) = standing(self, cx);
         let Heading {
             title,
             subtitle,
             action,
         } = heading(server, opened);
-        let mono_family = cx.theme().mono_font_family.clone();
-        let mono_input = |input: Input| input.font_family(mono_family.clone()).text_size(px(12.));
-        let header = h_flex()
-            .items_baseline()
-            .justify_between()
-            .pt(px(16.))
-            .px(px(24.))
-            .pb(px(12.))
-            .child(
-                div()
-                    .text_size(px(15.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(title),
-            )
-            .when(opened, |el| {
-                el.child(
-                    h_flex()
-                        .id("cancel-add")
-                        .gap(px(4.))
-                        .text_size(px(12.))
-                        .text_color(t.muted)
-                        .cursor_pointer()
-                        .on_click(move |_, _, cx| {
-                            state.update(cx, AppState::cancel_add_server);
-                        })
-                        .child("Cancel")
-                        .child(kbd(cx, "Esc")),
-                )
-            });
-        let transport = h_flex()
-            .gap(px(16.))
-            .child(
-                text_tab(cx, "Stdio", self.is_stdio)
-                    .id("transport-stdio")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.is_stdio = true;
-                        cx.notify();
-                    }))
-                    .test_support(),
-            )
-            .child(
-                text_tab(cx, "HTTP", !self.is_stdio)
-                    .id("transport-http")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.is_stdio = false;
-                        cx.notify();
-                    }))
-                    .test_support(),
-            );
-        // The closed field names the era; the open menu explains each one.
-        // Sized like the inputs beside it: their default type and padding,
-        // at their 26px height.
-        let protocol = div()
-            .id("protocol")
-            .w(px(160.))
-            .child(
-                Select::new(&self.protocol.select)
-                    .h(px(26.))
-                    .menu_width(px(440.)),
-            )
-            .test_support();
-        let mut grid = v_flex()
+        let transport_rows = if self.is_stdio {
+            stdio_rows(self, cx)
+        } else {
+            http_rows(self, cx)
+        };
+        let failure = failure.filter(|_| self.save.error.is_none() && server != Server::Connecting);
+        let grid = v_flex()
             .px(px(24.))
             .py(px(16.))
             .gap(px(10.))
             .max_w(px(640.))
             .border_t_1()
-            .border_color(t.hair)
-            .child(self.field(
-                cx,
-                "Name",
-                false,
-                Input::new(&self.name).id("name").h(px(26.)),
-            ))
-            .child(self.field(cx, "Transport", false, transport))
-            .child(self.field(cx, "Protocol", false, protocol));
-        if self.is_stdio {
-            grid = grid
-                .child(self.field(
-                    cx,
-                    "Command",
-                    false,
-                    mono_input(Input::new(&self.stdio.command).id("command").h(px(26.))),
-                ))
-                .child(self.field(
-                    cx,
-                    "Working directory",
-                    false,
-                    mono_input(Input::new(&self.stdio.cwd).id("cwd").h(px(26.))),
-                ))
-                .child(self.field(cx, "Environment", true, Textarea::new(&self.stdio.env)));
-        } else {
-            let auth_tabs = h_flex()
-                .gap(px(16.))
-                .child(
-                    text_tab(cx, "None", self.http.auth == AuthKind::None)
-                        .id("auth-none")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.http.auth = AuthKind::None;
-                            cx.notify();
-                        }))
-                        .test_support(),
-                )
-                .child(
-                    text_tab(cx, "Bearer", self.http.auth == AuthKind::Bearer)
-                        .id("auth-bearer")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.http.auth = AuthKind::Bearer;
-                            cx.notify();
-                        }))
-                        .test_support(),
-                )
-                .child(
-                    text_tab(cx, "OAuth", self.http.auth == AuthKind::OAuth)
-                        .id("auth-oauth")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.http.auth = AuthKind::OAuth;
-                            cx.notify();
-                        }))
-                        .test_support(),
-                );
-            grid = grid
-                .child(self.field(
-                    cx,
-                    "URL",
-                    false,
-                    mono_input(Input::new(&self.http.url).id("url").h(px(26.))),
-                ))
-                .child(self.field(cx, "Headers", true, Textarea::new(&self.http.headers)))
-                .child(self.field(cx, "Auth", false, auth_tabs));
-            if self.http.auth == AuthKind::Bearer {
-                grid = grid.child(
-                    self.field(
-                        cx,
-                        "Token",
-                        false,
-                        mono_input(
-                            Input::new(&self.http.token.input)
-                                .id("token")
-                                .mask_toggle()
-                                .h(px(26.)),
-                        ),
-                    ),
-                );
-            }
-        }
-        grid = grid.child(
-            h_flex()
-                .gap(px(16.))
-                .child(div().w(px(140.)).flex_none())
-                .child(
-                    h_flex()
-                        .gap(px(10.))
-                        .pt(px(6.))
-                        // Authorize signs in with the saved settings; with
-                        // changes in the fields it waits for Connect to save
-                        // them, rather than dropping them.
-                        .when(reauthorize, |row| {
-                            let button = accent_button(cx, "Authorize", 26.)
-                                .id("authorize")
-                                .aria_label("Authorize");
-                            row.child(if as_saved {
-                                button
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        if let Some(ix) = this.edited(cx) {
-                                            this.state.update(cx, |s, cx| s.authorize(ix, cx));
-                                        }
-                                    }))
-                                    .test_support()
-                            } else {
-                                button
-                                    .opacity(0.5)
-                                    .cursor_default()
-                                    .tooltip(|window, cx| {
-                                        Tooltip::new(UNSAVED_AUTHORIZE).build(window, cx)
-                                    })
-                                    .on_click(|_, _, cx| {
-                                        crate::clip::announce_nothing(UNSAVED_AUTHORIZE, cx);
-                                    })
-                                    .test_support()
-                            })
-                        })
-                        .child(
-                            accent_button(cx, action, 26.)
-                                .when(reauthorize && as_saved, |el| el.bg(t.sunk).text_color(t.fg))
-                                .id("connect")
-                                .aria_label(action)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.submit(cx);
-                                }))
-                                .test_support(),
-                        )
-                        .child(kbd(cx, "⌘⏎"))
-                        .children(self.save.error.clone().map(|e| {
-                            div()
-                                .id("form-error")
-                                .text_size(px(12.))
-                                .text_color(t.err)
-                                .child(e)
-                                .test_support()
-                        }))
-                        .when(self.save.error.is_none() && connecting, |row| {
-                            row.child(
-                                muted(cx, 12., "Connecting…")
-                                    .id("form-connecting")
-                                    .test_support(),
-                            )
-                        }),
-                ),
-        );
-        // The failure of the last connect, on a line of its own under the
-        // button, wrapped to the form's width.
-        if let Some(text) = failed.filter(|_| self.save.error.is_none() && !connecting) {
-            grid = grid.child(
-                h_flex()
-                    .gap(px(16.))
-                    .child(div().w(px(140.)).flex_none())
-                    .child(
-                        div()
-                            .id("connect-error")
-                            .flex_1()
-                            .min_w_0()
-                            .text_size(px(12.))
-                            .text_color(t.err)
-                            .whitespace_normal()
-                            .child(text)
-                            .test_support(),
-                    ),
-            );
-        }
+            .border_color(tokens(cx).hair)
+            .children(common_rows(self, cx))
+            .children(transport_rows)
+            .child(connect_row(self, server, action, cx))
+            .children(failure.map(|text| connect_error(text, cx)));
         v_flex()
             .id("add-server-form")
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .child(header)
+            .child(title_row(self, title, opened, cx))
             .child(
                 muted(cx, 13., subtitle)
                     .px(px(24.))
@@ -281,4 +60,41 @@ impl Render for AddServerForm {
             )
             .child(grid)
     }
+}
+
+/// Draws the title, with Cancel beside it on a form that `opened` on purpose.
+fn title_row(
+    form: &AddServerForm,
+    title: &'static str,
+    opened: bool,
+    cx: &Context<AddServerForm>,
+) -> impl IntoElement {
+    let state = form.state.clone();
+    h_flex()
+        .items_baseline()
+        .justify_between()
+        .pt(px(16.))
+        .px(px(24.))
+        .pb(px(12.))
+        .child(
+            div()
+                .text_size(px(15.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(title),
+        )
+        .when(opened, |row| {
+            row.child(
+                h_flex()
+                    .id("cancel-add")
+                    .gap(px(4.))
+                    .text_size(px(12.))
+                    .text_color(tokens(cx).muted)
+                    .cursor_pointer()
+                    .on_click(move |_, _, cx| {
+                        state.update(cx, AppState::cancel_add_server);
+                    })
+                    .child("Cancel")
+                    .child(kbd(cx, "Esc")),
+            )
+        })
 }

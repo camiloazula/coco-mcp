@@ -129,7 +129,7 @@ pub(crate) fn change_row(
     ws: &Workspace,
     index: usize,
     change: &Change,
-    cx: &mut Context<Workspace>,
+    cx: &Context<Workspace>,
 ) -> AnyElement {
     let t = *tokens(cx);
     let color = match change.severity {

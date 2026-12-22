@@ -3,14 +3,14 @@
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
+    AnyElement, App, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, px,
 };
 
 use crate::theme::tokens;
 use crate::views::{Workspace, accent_button, kbd};
 
-pub(super) fn centered_note(cx: &Context<Workspace>, text: impl Into<SharedString>) -> AnyElement {
+pub(super) fn centered_note(cx: &App, text: impl Into<SharedString>) -> AnyElement {
     v_flex()
         .flex_1()
         .items_center()

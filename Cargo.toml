@@ -117,13 +117,14 @@ redundant_clone = "warn"
 # The code standard (GUIDELINES.md, "Code standard"), each rule a lint.
 # Several are in `pedantic` already; they are named so the standard reads
 # in one place. Thresholds are in clippy.toml.
-too_many_lines = "allow"             # until step 14
-too_many_arguments = "allow"         # until step 14
-fn_params_excessive_bools = "allow"  # until step 14
-struct_excessive_bools = "allow"     # until step 14
 disallowed_names = "allow"           # until step 15
 many_single_char_names = "allow"     # until step 15
 wildcard_imports = "warn"
+too_many_lines = "warn"
+too_many_arguments = "warn"
+cognitive_complexity = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 # No unwrap()/expect() outside tests: propagate errors instead.

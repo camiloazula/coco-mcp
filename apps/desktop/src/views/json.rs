@@ -38,6 +38,7 @@ use tree_scrolls::TreeScrolls;
 
 mod kept_plans;
 mod lines;
+mod plan;
 pub(crate) mod tree_folds;
 pub(crate) mod tree_scrolls;
 

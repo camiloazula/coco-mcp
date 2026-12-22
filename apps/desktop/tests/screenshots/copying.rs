@@ -3,26 +3,24 @@
 use std::collections::BTreeMap;
 
 use coco_mcp::state::{LogRow, Status};
+use coco_mcp::views::copy::Export;
 use coco_mcp::views::copy::import::import_config;
 use coco_mcp::views::{Workspace, copy};
-use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AppContext as _, px, size};
-use mcp_core::{Direction, EventKind, EventSink, ServerSpec};
+use mcp_core::{Direction, Event, EventKind, EventSink, ServerSpec};
 use serde_json::json;
 
 use crate::demo::demo_state;
-use crate::harness::{clipboard, context, log_row, snap};
+use crate::harness::{clipboard, log_row, snap};
+use crate::protocol::{Live, open};
 
 /// Copying and exporting: the two ways data leaves the app. Drives
 /// the clipboard through the real UI and the exports through the payload
 /// builders the menu bar and the palette also call.
 pub(crate) fn copy_and_export_flow() {
-    use coco_mcp::views::copy::Export;
     use mcp_core::AuthRef;
     use mcp_store::{CallKind, CallRecord, CallStatus};
 
-    let mut cx = context();
     let mut state = demo_state(true);
     // One wire message and one recorded call, so both streams export.
     let sink = EventSink::new(8);
@@ -64,23 +62,21 @@ pub(crate) fn copy_and_export_flow() {
     state.servers[remote].set_snapshot(snapshot);
     state.secrets.set("remote-token", "s3cret").unwrap();
 
-    let mut workspace = None;
-    let state = cx.update(|cx| cx.new(|_| state));
-    let state_for_window = state.clone();
-    let handle = cx
-        .open_window(size(px(1200.), px(760.)), |window, cx| {
-            let view = cx.new(|cx| Workspace::new(state_for_window, window, cx));
-            workspace = Some(view.clone());
-            cx.new(|cx| Root::new(view, window, cx))
-        })
-        .unwrap();
-    let workspace = workspace.unwrap();
-    cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
-        .unwrap();
+    let mut live = open(state, mcp_store::Store::open_in_memory().unwrap());
+    live.ui(|_, _| {});
+    exports_are_named_by_the_server(&mut live);
+    token_stays_in_the_keyring(&mut live, remote);
+    configuration_is_imported(&mut live, remote);
+    logged_request_copies(&mut live, remote, &event);
+    large_message_is_cut(&mut live, remote, &sink);
+    tree_node_copies(&mut live, remote);
+}
 
+/// Exports the snapshot, the log and the history, each named by the server.
+fn exports_are_named_by_the_server(live: &mut Live) {
     // Exports: the name is derived from the server, the body from the model.
-    let exports = cx.update(|cx| {
-        workspace.read_with(cx, |ws, cx| {
+    let exports = live.cx.update(|cx| {
+        live.workspace.read_with(cx, |ws, cx| {
             [Export::Snapshot, Export::Log, Export::History].map(|kind| {
                 copy::export(ws, kind, cx).map(|(n, b)| (n, String::from_utf8(b).unwrap()))
             })
@@ -105,12 +101,13 @@ pub(crate) fn copy_and_export_flow() {
     assert_eq!(line["payload"]["arguments"]["city"], "Paris");
     // A reconnect's separator is written as a note, so a saved log still
     // shows where each session started.
-    let log = cx.update(|cx| {
-        state.update(cx, |s, _| {
+    let log = live.cx.update(|cx| {
+        live.state.update(cx, |s, _| {
             let at = time::OffsetDateTime::UNIX_EPOCH;
             s.servers[0].log.push(LogRow::session_break(at));
         });
-        workspace.read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx))
+        live.workspace
+            .read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx))
     });
     let body = String::from_utf8(log.expect("the log has rows").1).unwrap();
     let last = body.lines().next_back().unwrap();
@@ -123,21 +120,25 @@ pub(crate) fn copy_and_export_flow() {
         serde_json::from_str::<serde_json::Value>(body.trim()).unwrap()["name"],
         "get_weather"
     );
+}
 
+/// Leaves the token out of a config and of a curl command.
+fn token_stays_in_the_keyring(live: &mut Live, remote: usize) {
     // Nothing is exported when there is nothing to write.
-    cx.update(|cx| {
-        state.update(cx, |s, cx| s.select_server(remote, cx));
+    live.cx.update(|cx| {
+        live.state.update(cx, |s, cx| s.select_server(remote, cx));
     });
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        // A request needs a selected tool, and its form is built by the
-        // render that follows the selection.
-        window.click(("item", 0usize), cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
-    let (config, log, curl) = cx.update(|cx| {
-        workspace.update(cx, |ws, cx| {
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            // A request needs a selected tool, and its form is built by the
+            // render that follows the selection.
+            window.click(("item", 0usize), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    let (config, log, curl) = live.cx.update(|cx| {
+        live.workspace.update(cx, |ws, cx| {
             (
                 copy::export(ws, Export::Config, cx)
                     .map(|(n, b)| (n, String::from_utf8(b).unwrap())),
@@ -156,16 +157,22 @@ pub(crate) fn copy_and_export_flow() {
     assert!(!curl.contains("s3cret"), "the token stays in the keyring");
     assert!(curl.contains("text/event-stream"), "{curl}");
     // The one action named for the token does produce it.
-    let token = cx.update(|cx| workspace.read_with(cx, copy::bearer_token));
+    let token = live
+        .cx
+        .update(|cx| live.workspace.read_with(cx, copy::bearer_token));
     assert_eq!(token.as_deref(), Some("s3cret"));
+}
 
+/// Adds the servers a client configuration names, connecting none.
+fn configuration_is_imported(live: &mut Live, remote: usize) {
     // A client configuration read back in: the servers it names are added,
     // its token reaches the keyring, and nothing is connected behind our
     // back.
-    let before = cx.update(|cx| state.read(cx).servers.len());
-    cx.update(|cx| import_small_config(&workspace, cx));
-    let (count, imported) = cx.update(|cx| {
-        let s = state.read(cx);
+    let before = live.cx.update(|cx| live.state.read(cx).servers.len());
+    live.cx
+        .update(|cx| import_small_config(&live.workspace, cx));
+    let (count, imported) = live.cx.update(|cx| {
+        let s = live.state.read(cx);
         (
             s.servers.len(),
             s.servers
@@ -184,8 +191,8 @@ pub(crate) fn copy_and_export_flow() {
     );
     assert!(imported.contains(&"notes".to_owned()));
     assert!(imported.contains(&"paid".to_owned()));
-    let paid = cx.update(|cx| {
-        let s = state.read(cx);
+    let paid = live.cx.update(|cx| {
+        let s = live.state.read(cx);
         let entry = s.servers.iter().find(|e| e.record.name == "paid").unwrap();
         let id = coco_mcp::state::keyring_id(&entry.record.spec).unwrap();
         (
@@ -209,28 +216,35 @@ pub(crate) fn copy_and_export_flow() {
 
     // The import selected the first server it added; go back to the HTTP
     // one for the rest of the flow.
-    cx.update(|cx| {
-        state.update(cx, |s, cx| s.select_server(remote, cx));
+    live.cx.update(|cx| {
+        live.state.update(cx, |s, cx| s.select_server(remote, cx));
     });
+}
 
+/// Copies a logged request as a frame, and as the curl that sends it.
+fn logged_request_copies(live: &mut Live, remote: usize, event: &Event) {
     // A logged request copies as the whole frame, and as the curl that
     // would send it again.
-    cx.update(|cx| {
-        state.update(cx, |s, cx| {
-            s.servers[remote].log.push(log_row(&event).unwrap());
+    live.cx.update(|cx| {
+        live.state.update(cx, |s, cx| {
+            s.servers[remote].log.push(log_row(event).unwrap());
             s.log_view.is_open = true;
             cx.notify();
         });
     });
     // The drawer follows the newest row, so address the one just logged.
-    let newest = cx.update(|cx| state.read(cx).servers[remote].log.rows().len() - 1);
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        window.right_click(("log-row", newest), cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
-    let entries = cx
+    let newest = live
+        .cx
+        .update(|cx| live.state.read(cx).servers[remote].log.rows().len() - 1);
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.right_click(("log-row", newest), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    let entries = live
+        .cx
         .update(|cx| coco_mcp::clip::menu(cx))
         .expect("right-clicking a row opens the menu")
         .0;
@@ -263,8 +277,11 @@ pub(crate) fn copy_and_export_flow() {
         curl.contains("$MCP_TOKEN") && !curl.contains("s3cret"),
         "{curl}"
     );
-    cx.update(coco_mcp::clip::close_menu);
+    live.cx.update(coco_mcp::clip::close_menu);
+}
 
+/// Keeps the head of a large message, and says how large it was.
+fn large_message_is_cut(live: &mut Live, remote: usize, sink: &EventSink) {
     // A payload past the row limit keeps only its head, and every way out
     // of the log says how large the message was.
     let large = sink.emit(EventKind::Request {
@@ -276,20 +293,24 @@ pub(crate) fn copy_and_export_flow() {
     let row = log_row(&large).unwrap();
     let original = row.truncated.expect("a 200 KB payload is cut");
     let size = coco_mcp::state::size_label(original);
-    cx.update(|cx| {
-        state.update(cx, |s, cx| {
+    live.cx.update(|cx| {
+        live.state.update(cx, |s, cx| {
             s.servers[remote].log.push(row);
             cx.notify();
         });
     });
-    let newest = cx.update(|cx| state.read(cx).servers[remote].log.rows().len() - 1);
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        window.right_click(("log-row", newest), cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
-    let entries = cx
+    let newest = live
+        .cx
+        .update(|cx| live.state.read(cx).servers[remote].log.rows().len() - 1);
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.right_click(("log-row", newest), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    let entries = live
+        .cx
         .update(|cx| coco_mcp::clip::menu(cx))
         .expect("the large row has a menu too")
         .0;
@@ -301,8 +322,11 @@ pub(crate) fn copy_and_export_flow() {
     assert_eq!(message.label, "Copy message");
     assert!(message.text.contains(&size), "{size}: {}", message.text);
     assert!(message.text.contains("originalBytes"));
-    cx.update(coco_mcp::clip::close_menu);
-    let log = cx.update(|cx| workspace.read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx)));
+    live.cx.update(coco_mcp::clip::close_menu);
+    let log = live.cx.update(|cx| {
+        live.workspace
+            .read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx))
+    });
     let body = String::from_utf8(log.expect("the remote server has logged").1).unwrap();
     let line: serde_json::Value = serde_json::from_str(body.lines().next_back().unwrap()).unwrap();
     assert_eq!(line["payload"]["originalBytes"], original);
@@ -310,43 +334,49 @@ pub(crate) fn copy_and_export_flow() {
         body.len() < 100 * 1024,
         "the export writes the head, not the payload"
     );
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click("toggle-log", cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click("toggle-log", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+}
 
+/// Copies one node of a tree from its own menu.
+fn tree_node_copies(live: &mut Live, remote: usize) {
     // A node of any tree copies from its own right-click menu.
-    let row = cx.update(|cx| {
-        let id = state.read(cx).servers[remote].record.id.clone();
+    let row = live.cx.update(|cx| {
+        let id = live.state.read(cx).servers[remote].record.id.clone();
         format!("rowschema:{id}:get_weather$.type")
     });
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click(("item", 0usize), cx);
-        window.render_frame(cx);
-        window.click("tab-schema", cx);
-        window.render_frame(cx);
-        window.right_click(row.clone(), cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
-    snap(&mut cx, handle, "31-copy-menu");
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.click(("copy-menu", 0usize), cx);
-        window.render_frame(cx);
-    })
-    .unwrap();
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click(("item", 0usize), cx);
+            window.render_frame(cx);
+            window.click("tab-schema", cx);
+            window.render_frame(cx);
+            window.right_click(row.clone(), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    snap(&mut live.cx, live.handle, "31-copy-menu");
+    live.cx
+        .update_window(live.handle.into(), |_, window, cx| {
+            window.click(("copy-menu", 0usize), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
     assert_eq!(
-        clipboard(&mut cx).as_deref(),
+        clipboard(&mut live.cx).as_deref(),
         Some("object"),
         "a string node copies without its quotes"
     );
     assert!(
-        cx.update(|cx| coco_mcp::clip::note(cx)).is_some(),
+        live.cx.update(|cx| coco_mcp::clip::note(cx)).is_some(),
         "the status bar says what was copied"
     );
     assert!(
-        cx.update(|cx| coco_mcp::clip::menu(cx).is_none()),
+        live.cx.update(|cx| coco_mcp::clip::menu(cx).is_none()),
         "choosing an entry closes the menu"
     );
 }

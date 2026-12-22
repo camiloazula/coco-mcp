@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
-use crate::{plain_http, style};
+use crate::style;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -211,4 +211,15 @@ pub(crate) enum Command {
         #[arg(long, default_value_t = 50)]
         limit: usize,
     },
+}
+
+/// Whether `url` is `http://` to a host other than this machine, where a
+/// token would travel in clear text.
+fn plain_http(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or(authority);
+    !(host.starts_with("127.") || host.starts_with("localhost") || host.starts_with("[::1]"))
 }

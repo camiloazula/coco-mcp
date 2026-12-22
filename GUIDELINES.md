@@ -129,7 +129,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   that a full word is the right one is review's.
 - **A `bool` parameter is a named type**: at most one per function, and a
   call passes at most one bare `true` or `false` *(clippy:
-  `fn_params_excessive_bools`; ratchet: `bool-literals`)*.
+  `fn_params_excessive_bools`; limit: `bool-literals`)*.
 
 ## Code standard
 
@@ -145,7 +145,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   exception *(limit: `expect-too_many_lines`)*. The limit only goes down.
 - **A function takes at most 6 parameters**
   (`clippy::too_many_arguments`), with no exception
-  *(ratchet: `expect-too_many_arguments`)*: values that travel together
+  *(limit: `expect-too_many_arguments`)*: values that travel together
   become a named struct.
 - **A function's branching stays under clippy's score of 25**
   (`clippy::cognitive_complexity`).

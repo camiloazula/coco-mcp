@@ -8,6 +8,10 @@ use crate::{HTML_FILE, MARKDOWN_FILE, SPEC_FILE};
 /// server has nothing in is left out whatever its switch says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each section is switched on its own, and stored by its name"
+)]
 pub struct Sections {
     /// The server's `instructions`, under the title.
     pub instructions: bool,

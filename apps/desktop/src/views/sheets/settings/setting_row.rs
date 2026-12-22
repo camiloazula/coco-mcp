@@ -11,21 +11,42 @@ use super::Settings;
 use crate::theme::tokens;
 use crate::views::{muted, text_tab};
 
-/// One option of a choice, drawn as the app's other two-way choices are.
-/// A disabled one does nothing.
+/// How an option of a choice stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Standing {
+    /// The one in force.
+    Chosen,
+    /// One that can be picked.
+    Offered,
+    /// One that does nothing now.
+    Unavailable,
+}
+
+impl Standing {
+    /// Returns how an option that `is_chosen` stands among its choice's.
+    pub(super) fn chosen_if(is_chosen: bool) -> Self {
+        if is_chosen {
+            Self::Chosen
+        } else {
+            Self::Offered
+        }
+    }
+}
+
+/// Draws one option of a choice, as the app's other two-way choices are.
 pub(super) fn choice(
     id: impl Into<ElementId>,
     label: &'static str,
-    chosen: bool,
-    enabled: bool,
+    standing: Standing,
     cx: &mut Context<Settings>,
     on: impl Fn(&mut Settings, &mut Window, &mut Context<Settings>) + 'static,
 ) -> AnyElement {
-    text_tab(cx, label, chosen)
+    let is_available = standing != Standing::Unavailable;
+    text_tab(cx, label, standing == Standing::Chosen)
         .id(id.into())
         .py(px(4.))
-        .when(!enabled, |el| el.opacity(0.5))
-        .when(enabled, |el| {
+        .when(!is_available, |el| el.opacity(0.5))
+        .when(is_available, |el| {
             el.on_click(cx.listener(move |this, _, window, cx| on(this, window, cx)))
         })
         .test_support()

@@ -4,6 +4,10 @@
 /// advertises the list declared; tools, prompts and resource reads are
 /// unaffected by all of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of the command line, given on its own"
+)]
 pub struct Faults {
     /// `resources/templates/list` answers method-not-found, as from a server
     /// that never implemented templates.

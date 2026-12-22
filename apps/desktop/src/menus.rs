@@ -6,6 +6,8 @@
 //! OS actions onto gpui-kit's input actions, which gives the text fields
 //! their menu-driven Cut / Copy / Paste on macOS.
 
+use std::collections::HashSet;
+
 use gpui_kit::component::Root;
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::{App, Context, Entity, Global, Menu, MenuItem, OsAction, WindowHandle};
@@ -68,43 +70,77 @@ pub fn open_settings(cx: &mut App) {
     }
 }
 
-/// What the selected server can do now, which decides the menu items that
-/// are enabled; the palette hides the same entries.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// What a menu item needs before it can run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Need {
+    /// A selected server.
+    Server,
+    /// A server in session.
+    Connection,
+    /// A request under way.
+    PendingRequest,
+    /// A server reached by URL.
+    Http,
+    /// A server with a bearer token.
+    BearerToken,
+    /// A server whose credentials are in the keyring.
+    Credentials,
+    /// A response on screen.
+    Response,
+    /// What a server declared, from this connection or the last.
+    Snapshot,
+}
+
+/// What can run now, which decides the menu items that are enabled.
+///
+/// The palette hides the same entries.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Available {
-    server: bool,
-    connected: bool,
-    pending: bool,
-    http: bool,
-    bearer: bool,
-    credentials: bool,
-    response: bool,
-    snapshot: bool,
+    met: HashSet<Need>,
+    /// Whether the lists show display names.
     display_names: bool,
 }
 
 impl Available {
-    /// Read it off the model.
+    /// Reads it off the model.
     pub fn of(state: &AppState) -> Self {
         let server = state.server();
-        let spec = server.map(|s| &s.record.spec);
-        Self {
-            server: server.is_some(),
-            connected: server.is_some_and(|s| s.status == Status::Connected),
-            pending: state.response_pending(),
-            http: matches!(spec, Some(ServerSpec::Http { .. })),
-            bearer: matches!(
-                spec,
-                Some(ServerSpec::Http {
-                    auth: AuthRef::Bearer { .. },
-                    ..
-                })
+        let spec = server.map(|server| &server.record.spec);
+        let has_bearer = matches!(
+            spec,
+            Some(ServerSpec::Http {
+                auth: AuthRef::Bearer { .. },
+                ..
+            })
+        );
+        let needs = [
+            (Need::Server, server.is_some()),
+            (
+                Need::Connection,
+                server.is_some_and(|server| server.status == Status::Connected),
             ),
-            credentials: spec.is_some_and(|s| crate::state::keyring_id(s).is_some()),
-            response: state.response().is_some(),
-            snapshot: state.snapshot().is_some(),
+            (Need::PendingRequest, state.response_pending()),
+            (Need::Http, matches!(spec, Some(ServerSpec::Http { .. }))),
+            (Need::BearerToken, has_bearer),
+            (
+                Need::Credentials,
+                spec.is_some_and(|spec| crate::state::keyring_id(spec).is_some()),
+            ),
+            (Need::Response, state.response().is_some()),
+            (Need::Snapshot, state.snapshot().is_some()),
+        ];
+        Self {
+            met: needs
+                .into_iter()
+                .filter_map(|(need, is_met)| is_met.then_some(need))
+                .collect(),
             display_names: state.preferences.display_names,
         }
+    }
+
+    /// Whether nothing meets `need` now.
+    fn lacks(&self, need: Need) -> bool {
+        !self.met.contains(&need)
     }
 }
 
@@ -139,7 +175,7 @@ pub fn install(cx: &mut App) {
             });
         });
     });
-    cx.on_action(|_: &CheckForUpdates, cx| crate::update::check(true, cx));
+    cx.on_action(|_: &CheckForUpdates, cx| crate::update::check(crate::update::Asked::ByHand, cx));
     cx.on_action(|_: &ToggleUpdateChecks, cx| crate::update::toggle_checks(cx));
     cx.on_action(|_: &Quit, cx| cx.quit());
     refresh(Available::default(), cx);
@@ -150,15 +186,15 @@ pub fn install(cx: &mut App) {
 pub fn refresh(available: Available, cx: &mut App) {
     if cx
         .try_global::<Installed>()
-        .is_some_and(|installed| installed.0 == Some(available))
+        .is_some_and(|installed| installed.0.as_ref() == Some(&available))
     {
         return;
     }
-    cx.set_menus(menu_bar(available));
+    cx.set_menus(menu_bar(&available));
     cx.set_global(Installed(Some(available)));
 }
 
-fn menu_bar(a: Available) -> Vec<Menu> {
+fn menu_bar(available: &Available) -> Vec<Menu> {
     let menu = |name: &'static str, items: Vec<MenuItem>| Menu {
         name: name.into(),
         items,
@@ -184,15 +220,19 @@ fn menu_bar(a: Available) -> Vec<Menu> {
             vec![
                 MenuItem::action("Import Servers…", ImportConfig),
                 MenuItem::separator(),
-                MenuItem::action("Export Snapshot…", ExportSnapshot).disabled(!a.snapshot),
-                MenuItem::action("Export Docs…", ExportDocs).disabled(!a.snapshot),
-                MenuItem::action("Export Log…", ExportLog).disabled(!a.server),
-                MenuItem::action("Export History…", ExportHistory).disabled(!a.server),
+                MenuItem::action("Export Snapshot…", ExportSnapshot)
+                    .disabled(available.lacks(Need::Snapshot)),
+                MenuItem::action("Export Docs…", ExportDocs)
+                    .disabled(available.lacks(Need::Snapshot)),
+                MenuItem::action("Export Log…", ExportLog).disabled(available.lacks(Need::Server)),
+                MenuItem::action("Export History…", ExportHistory)
+                    .disabled(available.lacks(Need::Server)),
                 MenuItem::separator(),
-                MenuItem::action("Export Server Config…", ExportConfig).disabled(!a.server),
+                MenuItem::action("Export Server Config…", ExportConfig)
+                    .disabled(available.lacks(Need::Server)),
                 MenuItem::separator(),
                 MenuItem::action("Compare with Snapshot File…", CompareSnapshotFile)
-                    .disabled(!a.snapshot),
+                    .disabled(available.lacks(Need::Snapshot)),
             ],
         ),
         menu(
@@ -206,28 +246,39 @@ fn menu_bar(a: Available) -> Vec<Menu> {
                 MenuItem::os_action("Paste", Paste, OsAction::Paste),
                 MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
                 MenuItem::separator(),
-                MenuItem::action("Copy Response", CopyResponse).disabled(!a.response),
-                MenuItem::action("Copy Request as JSON-RPC", CopyRequest).disabled(!a.server),
-                MenuItem::action("Copy Request as curl", CopyRequestCurl).disabled(!a.http),
+                MenuItem::action("Copy Response", CopyResponse)
+                    .disabled(available.lacks(Need::Response)),
+                MenuItem::action("Copy Request as JSON-RPC", CopyRequest)
+                    .disabled(available.lacks(Need::Server)),
+                MenuItem::action("Copy Request as curl", CopyRequestCurl)
+                    .disabled(available.lacks(Need::Http)),
             ],
         ),
         menu(
             "Server",
             vec![
                 MenuItem::action("Add Server…", AddServer),
-                MenuItem::action("Edit Server…", EditServer).disabled(!a.server),
+                MenuItem::action("Edit Server…", EditServer)
+                    .disabled(available.lacks(Need::Server)),
                 MenuItem::separator(),
-                MenuItem::action("Reconnect", Reconnect).disabled(!a.server),
-                MenuItem::action("Disconnect", Disconnect).disabled(!a.connected),
-                MenuItem::action("Cancel Request", CancelCall).disabled(!a.pending),
+                MenuItem::action("Reconnect", Reconnect).disabled(available.lacks(Need::Server)),
+                MenuItem::action("Disconnect", Disconnect)
+                    .disabled(available.lacks(Need::Connection)),
+                MenuItem::action("Cancel Request", CancelCall)
+                    .disabled(available.lacks(Need::PendingRequest)),
                 MenuItem::separator(),
-                MenuItem::action("Copy Server Config", CopyServerConfig).disabled(!a.server),
+                MenuItem::action("Copy Server Config", CopyServerConfig)
+                    .disabled(available.lacks(Need::Server)),
                 // Named for what it does: everything else redacts the token.
-                MenuItem::action("Copy Bearer Token", CopyBearerToken).disabled(!a.bearer),
-                MenuItem::action("Forget Credentials…", ForgetCredentials).disabled(!a.credentials),
+                MenuItem::action("Copy Bearer Token", CopyBearerToken)
+                    .disabled(available.lacks(Need::BearerToken)),
+                MenuItem::action("Forget Credentials…", ForgetCredentials)
+                    .disabled(available.lacks(Need::Credentials)),
                 MenuItem::separator(),
-                MenuItem::action("Clear History…", ClearHistory).disabled(!a.server),
-                MenuItem::action("Delete Server…", DeleteServer).disabled(!a.server),
+                MenuItem::action("Clear History…", ClearHistory)
+                    .disabled(available.lacks(Need::Server)),
+                MenuItem::action("Delete Server…", DeleteServer)
+                    .disabled(available.lacks(Need::Server)),
             ],
         ),
         menu(
@@ -239,7 +290,8 @@ fn menu_bar(a: Available) -> Vec<Menu> {
                 MenuItem::action("History", ShowHistory),
                 MenuItem::action("Server", ShowServer),
                 MenuItem::separator(),
-                MenuItem::action("Show Display Names", ToggleDisplayNames).checked(a.display_names),
+                MenuItem::action("Show Display Names", ToggleDisplayNames)
+                    .checked(available.display_names),
                 MenuItem::separator(),
                 MenuItem::action("Toggle Log", ToggleLog),
                 MenuItem::action("Zoom Log", ZoomLog),
@@ -275,7 +327,7 @@ mod tests {
     #[test]
     fn what_cannot_run_is_disabled() {
         let mut state = AppState::new(None, None);
-        let none = menu_bar(Available::of(&state));
+        let none = menu_bar(&Available::of(&state));
         assert!(disabled(&none[3].items, "Delete Server…"), "no server");
         assert!(!disabled(&none[3].items, "Add Server…"));
         let spec = ServerSpec::Http {
@@ -286,7 +338,7 @@ mod tests {
             },
         };
         state.add_demo_server("remote", spec, Status::Off);
-        let off = menu_bar(Available::of(&state));
+        let off = menu_bar(&Available::of(&state));
         let server = &off[3].items;
         assert!(!disabled(server, "Delete Server…"));
         assert!(!disabled(server, "Copy Bearer Token"));

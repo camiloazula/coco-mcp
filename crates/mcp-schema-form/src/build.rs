@@ -23,151 +23,137 @@ pub(crate) fn from_schema(schema: &Value) -> FormModel {
 impl Builder<'_> {
     fn build(&self, schema: &Value, ref_stack: &mut Vec<String>) -> FormModel {
         match schema {
-            Value::Bool(true) => FormModel::Unknown {
-                meta: Meta::default(),
-                raw: schema.clone(),
-            },
+            Value::Bool(true) => unknown(Meta::default(), schema),
             Value::Object(obj) => self.build_object(obj, schema, ref_stack),
-            _ => FormModel::Unknown {
-                meta: Meta::default(),
-                raw: schema.clone(),
-            },
+            _ => unknown(Meta::default(), schema),
         }
     }
 
+    /// Returns the model of an object schema.
+    ///
+    /// The first of these it has decides: a `$ref`, alternatives, `allOf`,
+    /// listed values, a type.
     fn build_object(
         &self,
         obj: &Map<String, Value>,
         raw: &Value,
         ref_stack: &mut Vec<String>,
     ) -> FormModel {
-        // $ref: resolve, then merge sibling keywords (title/description/default) over it.
         if let Some(Value::String(reference)) = obj.get("$ref") {
-            if ref_stack.len() >= MAX_REF_DEPTH || ref_stack.iter().any(|r| r == reference) {
-                return FormModel::Unknown {
-                    meta: meta_of(obj, false),
-                    raw: raw.clone(),
-                };
-            }
-            let Some(target) = self.resolve_ref(reference) else {
-                return FormModel::Unknown {
-                    meta: meta_of(obj, false),
-                    raw: raw.clone(),
-                };
-            };
-            ref_stack.push(reference.clone());
-            let mut model = self.build(target, ref_stack);
-            ref_stack.pop();
-            overlay_meta(model.meta_mut(), obj);
-            return model;
+            return self.build_reference(obj, reference, raw, ref_stack);
         }
-
-        let mut nullable = false;
-
-        // Combinators.
         for key in ["anyOf", "oneOf"] {
-            if let Some(Value::Array(alts)) = obj.get(key) {
-                let (nulls, others): (Vec<&Value>, Vec<&Value>) =
-                    alts.iter().partition(|alt| is_null_schema(alt));
-                nullable |= !nulls.is_empty();
-                return match others.len() {
-                    0 => FormModel::Unknown {
-                        meta: meta_of(obj, nullable),
-                        raw: raw.clone(),
-                    },
-                    1 => {
-                        let mut model = self.build(others[0], ref_stack);
-                        overlay_meta(model.meta_mut(), obj);
-                        model.meta_mut().nullable |= nullable;
-                        model
-                    }
-                    _ => self.build_alternatives(obj, &others, nullable, ref_stack),
-                };
+            if let Some(Value::Array(alternatives)) = obj.get(key) {
+                return self.build_union(obj, alternatives, raw, ref_stack);
             }
         }
         if let Some(Value::Array(parts)) = obj.get("allOf") {
             return self.build_all_of(obj, parts, raw, ref_stack);
         }
-
-        // enum / const.
         if let Some(Value::Array(values)) = obj.get("enum") {
-            let non_null: Vec<&Value> = values.iter().filter(|v| !v.is_null()).collect();
-            nullable |= non_null.len() != values.len();
-            return FormModel::Enum {
-                meta: meta_of(obj, nullable),
-                options: non_null
-                    .into_iter()
-                    .map(|v| EnumOption {
-                        value: v.clone(),
-                        label: label_of(v),
-                    })
-                    .collect(),
-            };
+            return choice_of(obj, values);
         }
         if let Some(value) = obj.get("const") {
             return FormModel::Enum {
-                meta: meta_of(obj, nullable),
-                options: vec![EnumOption {
-                    value: value.clone(),
-                    label: label_of(value),
-                }],
+                meta: meta_of(obj, false),
+                options: vec![option_of(value)],
             };
         }
+        self.build_by_type(obj, raw, ref_stack)
+    }
 
-        // type: string | [string, "null"] | absent (inferred from keywords).
+    /// Returns the model of what `reference` points at.
+    ///
+    /// The keywords beside the `$ref`, such as a title, win over its own.
+    fn build_reference(
+        &self,
+        obj: &Map<String, Value>,
+        reference: &str,
+        raw: &Value,
+        ref_stack: &mut Vec<String>,
+    ) -> FormModel {
+        let is_followed = ref_stack.iter().any(|followed| followed == reference);
+        let target = self.resolve_ref(reference);
+        let Some(target) = target.filter(|_| !is_followed && ref_stack.len() < MAX_REF_DEPTH)
+        else {
+            return unknown(meta_of(obj, false), raw);
+        };
+        ref_stack.push(reference.to_owned());
+        let mut model = self.build(target, ref_stack);
+        ref_stack.pop();
+        overlay_meta(model.meta_mut(), obj);
+        model
+    }
+
+    /// Returns the model of an `anyOf` or a `oneOf`.
+    ///
+    /// An alternative that is `null` makes the others nullable. One that is
+    /// left is the model itself.
+    fn build_union(
+        &self,
+        obj: &Map<String, Value>,
+        alternatives: &[Value],
+        raw: &Value,
+        ref_stack: &mut Vec<String>,
+    ) -> FormModel {
+        let (nulls, others): (Vec<&Value>, Vec<&Value>) = alternatives
+            .iter()
+            .partition(|alternative| is_null_schema(alternative));
+        let is_nullable = !nulls.is_empty();
+        match others.as_slice() {
+            [] => unknown(meta_of(obj, is_nullable), raw),
+            [only] => {
+                let mut model = self.build(only, ref_stack);
+                overlay_meta(model.meta_mut(), obj);
+                model.meta_mut().nullable |= is_nullable;
+                model
+            }
+            many => self.build_alternatives(obj, many, is_nullable, ref_stack),
+        }
+    }
+
+    /// Returns the model of the schema's `type`, inferred when it has none.
+    ///
+    /// With several types, each is an alternative.
+    fn build_by_type(
+        &self,
+        obj: &Map<String, Value>,
+        raw: &Value,
+        ref_stack: &mut Vec<String>,
+    ) -> FormModel {
         let types = declared_types(obj);
         let non_null: Vec<&str> = types.iter().copied().filter(|t| *t != "null").collect();
-        nullable |= types.len() != non_null.len();
-        let inferred;
-        let ty = match non_null.as_slice() {
-            [single] => *single,
-            [] => {
-                inferred = infer_type(obj);
-                match inferred {
-                    Some(t) => t,
-                    None => {
-                        return FormModel::Unknown {
-                            meta: meta_of(obj, nullable),
-                            raw: raw.clone(),
-                        };
-                    }
-                }
-            }
+        let is_nullable = types.len() != non_null.len();
+        let only = match non_null.as_slice() {
+            [] => infer_type(obj),
+            [only] => Some(*only),
             many => {
-                // Several concrete types: offer each as an alternative.
-                let alts: Vec<Value> = many
-                    .iter()
-                    .map(|t| {
-                        let mut sub = obj.clone();
-                        sub.insert("type".into(), Value::String((*t).to_owned()));
-                        Value::Object(sub)
-                    })
-                    .collect();
-                let refs: Vec<&Value> = alts.iter().collect();
-                return self.build_alternatives(obj, &refs, nullable, ref_stack);
+                let alternatives: Vec<Value> =
+                    many.iter().map(|name| with_type(obj, name)).collect();
+                let alternatives: Vec<&Value> = alternatives.iter().collect();
+                return self.build_alternatives(obj, &alternatives, is_nullable, ref_stack);
             }
         };
-
-        let meta = meta_of(obj, nullable);
-        match ty {
-            "string" => FormModel::Text {
+        let meta = meta_of(obj, is_nullable);
+        match only {
+            Some("string") => FormModel::Text {
                 meta,
                 format: str_of(obj, "format"),
                 min_length: u64_of(obj, "minLength"),
                 max_length: u64_of(obj, "maxLength"),
                 pattern: str_of(obj, "pattern"),
             },
-            "number" => FormModel::Number {
+            Some("number") => FormModel::Number {
                 meta,
                 bounds: bounds_of(obj),
             },
-            "integer" => FormModel::Integer {
+            Some("integer") => FormModel::Integer {
                 meta,
                 bounds: bounds_of(obj),
             },
-            "boolean" => FormModel::Bool { meta },
-            "object" => self.build_properties(obj, meta, raw, ref_stack),
-            "array" => match obj.get("items") {
+            Some("boolean") => FormModel::Bool { meta },
+            Some("object") => self.build_properties(obj, meta, raw, ref_stack),
+            Some("array") => match obj.get("items") {
                 Some(items @ (Value::Object(_) | Value::Bool(true))) => FormModel::Array {
                     meta,
                     items: Box::new(self.build(items, ref_stack)),
@@ -175,15 +161,9 @@ impl Builder<'_> {
                     max_items: u64_of(obj, "maxItems"),
                 },
                 // Tuple validation (`items: [...]`, `prefixItems`) or untyped arrays.
-                _ => FormModel::Unknown {
-                    meta,
-                    raw: raw.clone(),
-                },
+                _ => unknown(meta, raw),
             },
-            _ => FormModel::Unknown {
-                meta,
-                raw: raw.clone(),
-            },
+            _ => unknown(meta, raw),
         }
     }
 
@@ -221,10 +201,7 @@ impl Builder<'_> {
                     fields: Vec::new(),
                 }
             }
-            _ => FormModel::Unknown {
-                meta,
-                raw: raw.clone(),
-            },
+            _ => unknown(meta, raw),
         }
     }
 
@@ -307,18 +284,12 @@ impl Builder<'_> {
                 None => Some(part),
             };
             let Some(Value::Object(p)) = resolved else {
-                return FormModel::Unknown {
-                    meta: meta_of(obj, false),
-                    raw: raw.clone(),
-                };
+                return unknown(meta_of(obj, false), raw);
             };
             let is_object = p.get("type").and_then(Value::as_str) == Some("object")
                 || p.contains_key("properties");
             if !is_object {
-                return FormModel::Unknown {
-                    meta: meta_of(obj, false),
-                    raw: raw.clone(),
-                };
+                return unknown(meta_of(obj, false), raw);
             }
             if let Some(Value::Object(props)) = p.get("properties") {
                 for (k, v) in props {
@@ -347,6 +318,41 @@ impl Builder<'_> {
         // JSON Pointer unescaping is handled by serde_json.
         self.root.pointer(pointer)
     }
+}
+
+/// Returns the model of a schema that no form fits.
+fn unknown(meta: Meta, schema: &Value) -> FormModel {
+    FormModel::Unknown {
+        meta,
+        raw: schema.clone(),
+    }
+}
+
+/// Returns the model of an `enum`: its values, but for `null`.
+fn choice_of(obj: &Map<String, Value>, values: &[Value]) -> FormModel {
+    let is_nullable = values.iter().any(Value::is_null);
+    FormModel::Enum {
+        meta: meta_of(obj, is_nullable),
+        options: values
+            .iter()
+            .filter(|value| !value.is_null())
+            .map(option_of)
+            .collect(),
+    }
+}
+
+fn option_of(value: &Value) -> EnumOption {
+    EnumOption {
+        value: value.clone(),
+        label: label_of(value),
+    }
+}
+
+/// Returns the schema `obj` with `name` as its only type.
+fn with_type(obj: &Map<String, Value>, name: &str) -> Value {
+    let mut schema = obj.clone();
+    schema.insert("type".into(), Value::String(name.to_owned()));
+    Value::Object(schema)
 }
 
 fn is_null_schema(schema: &Value) -> bool {
