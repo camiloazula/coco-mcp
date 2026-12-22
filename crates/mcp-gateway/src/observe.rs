@@ -1,12 +1,14 @@
 //! What the gateway reports about the traffic it relays.
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use mcp_core::EventKind;
 use serde_json::Value;
 
 use crate::Direction;
 use crate::frame::{Kind, kind};
+use crate::upstream::StderrSink;
 
 /// Who the agent says it is, from its `initialize` request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,6 +108,95 @@ pub trait Observer: Send + Sync + 'static {
 pub struct Silent;
 
 impl Observer for Silent {}
+
+/// The log of one connection to one server, written through the observer.
+#[derive(Clone)]
+pub(crate) struct ConnectionLog {
+    observer: Arc<dyn Observer>,
+    pub(crate) namespace: String,
+    session: String,
+}
+
+impl ConnectionLog {
+    /// Creates the log of `session`'s connection to `namespace`.
+    pub(crate) fn new(observer: Arc<dyn Observer>, namespace: &str, session: &str) -> Self {
+        Self {
+            observer,
+            namespace: namespace.to_owned(),
+            session: session.to_owned(),
+        }
+    }
+
+    /// Says that the agent connected.
+    pub(crate) fn opened(&self) {
+        self.observer.opened(&self.namespace, &self.session);
+    }
+
+    /// Says who the agent is.
+    pub(crate) fn client(&self, info: ClientInfo) {
+        self.observer.client(&self.namespace, &self.session, info);
+    }
+
+    /// Records a message on its way to the server.
+    pub(crate) fn outbound(&self, frame: &Value) {
+        let traffic = Traffic {
+            direction: Direction::Outbound,
+            frame,
+            method: None,
+            elapsed: None,
+        };
+        self.observer.frame(&self.namespace, &self.session, traffic);
+    }
+
+    /// Records a message on its way to the agent, and what it `answers`.
+    pub(crate) fn inbound(&self, frame: &Value, answers: Option<&Asked>) {
+        let traffic = Traffic {
+            direction: Direction::Inbound,
+            frame,
+            method: answers.map(|asked| asked.method.as_str()),
+            elapsed: answers.map(|asked| asked.at.elapsed()),
+        };
+        self.observer.frame(&self.namespace, &self.session, traffic);
+    }
+
+    /// Writes a line beside what the server writes to its stderr.
+    pub(crate) fn line(&self, line: &str) {
+        self.observer.stderr(&self.namespace, &self.session, line);
+    }
+
+    /// Returns where to send what the server writes to its stderr.
+    pub(crate) fn stderr_sink(&self) -> StderrSink {
+        let log = self.clone();
+        Arc::new(move |line| log.line(&line))
+    }
+
+    /// Says that the connection ended, and why.
+    pub(crate) fn closed(&self, reason: &str) {
+        self.observer.closed(&self.namespace, &self.session, reason);
+    }
+}
+
+/// A request that went to a server, until its response comes.
+#[derive(Debug)]
+pub(crate) struct Asked {
+    method: String,
+    at: Instant,
+}
+
+impl Asked {
+    /// Notes a request for `method` that goes out now.
+    pub(crate) fn now(method: &str) -> Self {
+        Self {
+            method: method.to_owned(),
+            at: Instant::now(),
+        }
+    }
+
+    /// Whether the request was for `method`.
+    pub(crate) fn is_for(&self, method: &str) -> bool {
+        self.method == method
+    }
+}
 
 #[cfg(test)]
 mod tests {

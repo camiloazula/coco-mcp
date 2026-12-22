@@ -5,7 +5,6 @@ bool-literals	crates/mcp-gateway/tests/gateway/root.rs	11
 bool-literals	crates/mcp-gateway/tests/gateway/root_trouble.rs	4
 compressed-sentence	apps/desktop/src	1
 compressed-sentence	crates/coco-update/src	1
-compressed-sentence	crates/mcp-gateway/src	1
 compressed-sentence	crates/mcp-store/src	1
 duplicate-file-name	apps/desktop::actions.rs	2
 duplicate-file-name	apps/desktop::gateway.rs	2
@@ -17,8 +16,6 @@ duplicate-type-name	apps/desktop::Selection	2
 duplicate-type-name	apps/desktop::Settings	2
 duplicate-type-name	apps/desktop::Status	2
 duplicate-type-name	crates/mcp-gateway::Session	2
-duplicate-type-name	crates/mcp-gateway::State	2
-duplicate-type-name	crates/mcp-gateway::Waiting	2
 expect-too_many_arguments	apps/desktop/src/views/json/lines.rs	1
 foreign-impl	apps/desktop::AddServerForm	2
 foreign-impl	apps/desktop::ExportDocs	3
@@ -28,7 +25,6 @@ foreign-impl	apps/desktop::Workspace	10
 foreign-impl	crates/mcp-schema-form::FormModel	2
 long-file	apps/desktop/src/gateway.rs	1
 long-file	apps/desktop/src/state.rs	1
-long-file	crates/mcp-gateway/src/aggregate.rs	1
 long-page-sentence	AGENTS.md	1
 long-page-sentence	CONTRIBUTING.md	4
 long-page-sentence	GUIDELINES.md	4
@@ -72,7 +68,7 @@ long-summary	crates/mcp-diff/src	1
 long-summary	crates/mcp-docs/src	38
 long-summary	crates/mcp-docs/tests	2
 long-summary	crates/mcp-exchange/src	8
-long-summary	crates/mcp-gateway/src	41
+long-summary	crates/mcp-gateway/src	26
 long-summary	crates/mcp-gateway/tests	6
 long-summary	crates/mcp-mockserver/src	34
 long-summary	crates/mcp-mockserver/tests	2
@@ -97,7 +93,7 @@ run-on-summary	crates/mcp-core/src	27
 run-on-summary	crates/mcp-diff/src	1
 run-on-summary	crates/mcp-docs/src	13
 run-on-summary	crates/mcp-exchange/src	8
-run-on-summary	crates/mcp-gateway/src	16
+run-on-summary	crates/mcp-gateway/src	11
 run-on-summary	crates/mcp-gateway/tests	1
 run-on-summary	crates/mcp-mockserver/src	9
 run-on-summary	crates/mcp-schema-form/src	5
@@ -182,7 +178,6 @@ short-name	crates/mcp-docs/src/html/overview.rs	5
 short-name	crates/mcp-docs/src/lib.rs	1
 short-name	crates/mcp-docs/src/readme.rs	3
 short-name	crates/mcp-exchange/src/value.rs	3
-short-name	crates/mcp-gateway/src/aggregate.rs	54
 short-name	crates/mcp-gateway/src/http.rs	2
 short-name	crates/mcp-gateway/tests/gateway/rich_server.rs	3
 short-name	crates/mcp-gateway/tests/gateway/root.rs	5
@@ -210,7 +205,6 @@ string-error	crates/mcp-auth/src/secrets.rs	13
 string-error	crates/mcp-core/src/command.rs	1
 string-error	crates/mcp-core/src/handler.rs	2
 string-error	crates/mcp-exchange/src/config.rs	2
-string-error	crates/mcp-gateway/src/aggregate.rs	3
 string-error	crates/mcp-gateway/src/http.rs	3
 stringified-error	apps/cli/src/args.rs	2
 stringified-error	apps/cli/src/context.rs	9
@@ -230,7 +224,6 @@ stringified-error	apps/desktop/src/views/form.rs	2
 stringified-error	apps/desktop/src/views/form/inputs.rs	1
 stringified-error	crates/mcp-auth/src/secrets.rs	5
 stringified-error	crates/mcp-exchange/src/config.rs	1
-stringified-error	crates/mcp-gateway/src/aggregate.rs	2
 summary-verb	apps/cli/src	25
 summary-verb	apps/desktop/src	545
 summary-verb	apps/desktop/tests	111
@@ -243,7 +236,7 @@ summary-verb	crates/mcp-diff/src	8
 summary-verb	crates/mcp-docs/src	71
 summary-verb	crates/mcp-docs/tests	1
 summary-verb	crates/mcp-exchange/src	22
-summary-verb	crates/mcp-gateway/src	86
+summary-verb	crates/mcp-gateway/src	49
 summary-verb	crates/mcp-gateway/tests	7
 summary-verb	crates/mcp-mockserver/src	61
 summary-verb	crates/mcp-mockserver/tests	1
@@ -251,9 +244,7 @@ summary-verb	crates/mcp-schema-form/src	15
 summary-verb	crates/mcp-schema-form/tests	1
 summary-verb	crates/mcp-store/src	32
 vague-name	crates/coco-update/src/channel.rs	1
-vague-name	crates/mcp-gateway/src/aggregate.rs	1
 vague-name	crates/mcp-gateway/src/observe.rs	1
-vague-name	crates/mcp-gateway/src/server.rs	1
 wide-module	apps/desktop/src/views/mod.rs	34
 wide-struct	apps/desktop/src/state.rs:AppState	31
 wide-struct	apps/desktop/src/state.rs:ServerEntry	30
