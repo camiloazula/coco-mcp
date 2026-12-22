@@ -102,7 +102,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   and past 800 lines `x/tests.rs` is the map and its tests are
   `x/tests/<topic>.rs`; a scenario across modules is `tests/<topic>.rs`.
   A file's own inline test module is 80 lines at most *(ratchet:
-  `long-file`, `inline-tests`)*. [Contributing](CONTRIBUTING.md#where-a-test-goes)
+  `long-file`; limit: `inline-tests`)*. [Contributing](CONTRIBUTING.md#where-a-test-goes)
 - **A test file is named by what it checks**, never by a ticket, an issue
   or a review.
 - **A long scenario is a fixture with a method for each part**, not one
