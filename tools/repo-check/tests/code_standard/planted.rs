@@ -73,6 +73,13 @@ fn a_root_file_declares_no_type() {
 }
 
 #[test]
+fn an_import_is_named_but_for_a_prelude() {
+    assert_counts("glob-import", "use super::*; use a::{b::*, C};", 2);
+    let named = "use super::a; use a::prelude::*; #[cfg(test)] mod tests { use super::*; }";
+    assert_counts("glob-import", named, 0);
+}
+
+#[test]
 fn a_struct_is_wide_past_20_named_fields() {
     let wide = |fields: usize| {
         let fields: Vec<String> = (0..fields).map(|n| format!("f{n}: u8")).collect();

@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,8 +22,6 @@ use gpui_kit::{
 use crate::actions::{Cancel, DIALOG, DialogAccept};
 use crate::state::AppState;
 use crate::theme::tokens;
-use crate::update;
-use crate::views::{muted, text_tab};
 
 mod gateway;
 mod general;

@@ -51,7 +51,7 @@ tracing-appender.workspace = true
 # Needs the main thread (macOS platform) like gpui-kit's own rendering test.
 [[test]]
 name = "screenshots"
-path = "tests/screenshots.rs"
+path = "tests/screenshots/main.rs"
 harness = false
 
 [dev-dependencies]

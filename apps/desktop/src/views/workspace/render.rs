@@ -1,7 +1,29 @@
 //! Drawing the workspace: title bar, columns, log drawer and overlays, and
 //! the actions the window answers.
 
-use super::*;
+use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
+use gpui_kit::component::{Root, h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, AppContext as _, Context, Focusable, InteractiveElement, IntoElement,
+    ParentElement, Render, Styled, TestSupportExt as _, Window, div, px,
+};
+
+use super::Workspace;
+use crate::actions::{
+    AddServer, CancelCall, ClearHistory, ClearLog, CommandPalette, CompareSnapshotFile,
+    CopyBearerToken, CopyRequest, CopyRequestCurl, CopyResponse, CopyServerConfig, DeleteServer,
+    Disconnect, EditServer, ExportConfig, ExportDocs, ExportHistory, ExportLog, ExportSnapshot,
+    ForgetCredentials, ImportConfig, OpenSettings, Quit, Reconnect, SelectServer, ShowHistory,
+    ShowPrompts, ShowResources, ShowServer, ShowTools, ToggleDisplayNames, ToggleLog,
+    ToggleResponse, ToggleTheme, WORKSPACE, ZoomLog,
+};
+use crate::state::{AppState, Mode, Screen};
+use crate::theme::tokens;
+use crate::views::copy::Export;
+use crate::views::{
+    AddServerForm, banner, confirm_dialog, copy_menu, detail, export_docs, item_list, log_drawer,
+    palette, request_dialog, settings, sidebar, status_bar, update_notice,
+};
 
 impl Workspace {
     pub(super) fn columns(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

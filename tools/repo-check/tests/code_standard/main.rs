@@ -150,6 +150,7 @@ fn add_production_rows(file: &SourceFile, facts: &ItemFacts, rows: &mut Rows) {
     let is_long_view = path.starts_with(VIEWS) && lines > MAX_VIEW_LINES;
     add(rows, "long-view", path, usize::from(is_long_view));
     add(rows, "inline-tests", path, facts.long_test_modules);
+    add(rows, "glob-import", path, facts.glob_imports);
     let is_root = ["src/lib.rs", "src/main.rs"]
         .iter()
         .any(|root| *path == format!("{}/{root}", file.package));

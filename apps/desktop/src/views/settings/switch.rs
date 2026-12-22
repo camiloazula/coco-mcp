@@ -3,9 +3,15 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{ElementId, Role, SharedString, Toggled};
+use gpui_kit::component::h_flex;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Toggled, Window, div, px,
+};
 
-use super::*;
+use super::Settings;
+use crate::theme::tokens;
 
 impl Settings {
     /// A switch showing `on`, named `name` for a screen reader. `change` is

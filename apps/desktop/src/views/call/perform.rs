@@ -1,7 +1,13 @@
 //! Sending the selected call, moving into its detail, and opening a recorded
 //! call in its form.
 
-use super::*;
+use gpui_kit::{Context, Window};
+use mcp_store::CallKind;
+use serde_json::{Map, Value};
+
+use crate::state::{Mode, Screen};
+use crate::views::form::ToolForm;
+use crate::views::{Workspace, item_list};
 
 impl Workspace {
     /// Run the request for the current selection. Does nothing while the

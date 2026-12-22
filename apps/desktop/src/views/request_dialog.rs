@@ -7,25 +7,22 @@
 
 use std::rc::Rc;
 
-use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, hsla, px,
 };
 use mcp_core::{ElicitationMode, ServerRequestKind};
-use serde_json::Value;
 
 use crate::actions::{DIALOG, DialogAccept};
 use crate::features::{DEPRECATED, Feature};
 use crate::theme::tokens;
-use crate::views::json::{Fit, json_tree, json_tree_rc};
+use crate::views::json::{Fit, json_tree_rc};
 use crate::views::{Workspace, accent_button, mono, muted, tree_section};
 
 mod kinds;
 
-use kinds::*;
+use kinds::kind_body;
 
 /// Tree prefix of the dialog's request payload. One dialog is open at a time,
 /// so a single key is enough.

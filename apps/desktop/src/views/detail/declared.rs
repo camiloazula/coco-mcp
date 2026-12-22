@@ -1,7 +1,22 @@
 //! Resource, template and prompt details: arguments with suggestions,
 //! subscriptions and the declaration the server listed.
 
-use super::*;
+use std::rc::Rc;
+
+use gpui_kit::component::input::Input;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+};
+
+use super::{
+    MAX_SUGGESTIONS, Parts, ResourceFacts, Tabs, description, header, identifier, toolbar,
+};
+use crate::theme::tokens;
+use crate::views::json::{Fit, json_tree_rc};
+use crate::views::{Workspace, mono, muted, text_tab, tree_section};
 
 pub(super) fn resource_detail(
     ws: &mut Workspace,

@@ -2,7 +2,13 @@
 //! a link to its part, and the capabilities the server declared, as one
 //! compact row.
 
-use super::*;
+use std::fmt::Write as _;
+
+use mcp_core::Snapshot;
+
+use super::Part;
+use crate::text::escape;
+use crate::{ItemKind, Sections, icons};
 
 pub(super) fn overview(out: &mut String, snapshot: &Snapshot, sections: Sections, parts: &[Part]) {
     out.push_str(

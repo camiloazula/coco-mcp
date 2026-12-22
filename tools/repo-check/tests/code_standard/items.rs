@@ -9,7 +9,7 @@ use syn::spanned::Spanned as _;
 use syn::visit::{self, Visit};
 use syn::{
     Attribute, Expr, Fields, GenericArgument, ImplItem, Item, Meta, PathArguments, Signature,
-    Token, TraitItem, Type,
+    Token, TraitItem, Type, UseTree,
 };
 
 use crate::errors;
@@ -69,6 +69,8 @@ pub(crate) struct ItemFacts {
     pub(crate) inherent_impls: Vec<String>,
     /// How many structs, enums, unions and `impl`s it writes.
     pub(crate) type_items: usize,
+    /// How many of its imports are globs, a crate's `prelude` aside.
+    pub(crate) glob_imports: usize,
     /// How many of its inline test modules are too long.
     pub(crate) long_test_modules: usize,
     /// The line its first `#[cfg(test)]` item starts on, if it has one.
@@ -128,6 +130,20 @@ fn names_test(predicate: &Meta) -> bool {
             .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
             .is_ok_and(|inner| inner.iter().any(names_test)),
         _ => false,
+    }
+}
+
+/// Returns how many globs `tree` holds, but for those of a `prelude`.
+fn glob_imports(tree: &UseTree, in_prelude: bool) -> usize {
+    match tree {
+        UseTree::Path(path) => glob_imports(&path.tree, path.ident == "prelude"),
+        UseTree::Group(group) => group
+            .items
+            .iter()
+            .map(|tree| glob_imports(tree, in_prelude))
+            .sum(),
+        UseTree::Glob(_) => usize::from(!in_prelude),
+        UseTree::Name(_) | UseTree::Rename(_) => 0,
     }
 }
 
@@ -191,6 +207,7 @@ impl<'ast> Visit<'ast> for ItemFacts {
                 self.declare(&item.ident);
             }
             Item::Trait(item) => self.declare(&item.ident),
+            Item::Use(item) => self.glob_imports += glob_imports(&item.tree, false),
             Item::Impl(item) => {
                 self.type_items += 1;
                 if let (None, Type::Path(path)) = (&item.trait_, &*item.self_ty) {

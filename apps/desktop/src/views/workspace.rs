@@ -5,32 +5,19 @@ use std::collections::HashSet;
 use gpui_kit::component::IndexPath;
 use gpui_kit::component::command::CommandState;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::resizable::{ResizableState, h_resizable, resizable_panel, v_resizable};
+use gpui_kit::component::resizable::ResizableState;
 use gpui_kit::component::searchable_list::SearchableVec;
 use gpui_kit::component::select::{SelectEvent, SelectState};
-use gpui_kit::component::{Root, TitleBar, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement,
-    IntoElement, ParentElement, Render, ScrollHandle, ScrollStrategy, SharedString, Styled,
-    Subscription, TestSupportExt as _, UniformListScrollHandle, Window, div, px,
+    AppContext as _, Context, Entity, FocusHandle, Focusable, ScrollHandle, ScrollStrategy,
+    SharedString, Subscription, UniformListScrollHandle, Window,
 };
 
-use crate::actions::{
-    AddServer, Call, Cancel, CancelCall, ClearHistory, ClearLog, CommandPalette,
-    CompareSnapshotFile, CopyBearerToken, CopyRequest, CopyRequestCurl, CopyResponse,
-    CopyServerConfig, DeleteServer, Disconnect, EditServer, ExportConfig, ExportDocs,
-    ExportHistory, ExportLog, ExportSnapshot, ForgetCredentials, ImportConfig, OpenSettings, Quit,
-    Reconnect, SelectServer, ShowHistory, ShowPrompts, ShowResources, ShowServer, ShowTools,
-    ToggleDisplayNames, ToggleLog, ToggleResponse, ToggleTheme, WORKSPACE, ZoomLog,
-};
+use crate::actions::{Call, Cancel};
 use crate::state::{AppState, Changed, Gone, Mode, Screen, Status};
 use crate::theme::{self, tokens};
-use crate::views::copy::Export;
 use crate::views::kept::Decoded;
-use crate::views::{
-    AddServerForm, LogList, RequestUi, banner, confirm_dialog, copy_menu, detail, export_docs,
-    item_list, log_drawer, palette, request_dialog, settings, sidebar, status_bar, update_notice,
-};
+use crate::views::{AddServerForm, LogList, RequestUi, export_docs, log_drawer, settings};
 
 mod render;
 mod sheet;

@@ -34,7 +34,7 @@ switch: `Faults` ([mcp-mockserver](../crates/mcp-mockserver/src/lib.rs)).
 
 **flow**: one headless run of the real window against the mock server, which
 draws some of the renders
-([flows](../apps/desktop/tests/flows)).
+([flows](../apps/desktop/tests/screenshots)).
 
 **fold**: a tree node, a section or a log row that is closed. Everything starts
 open: `Folds` ([json.rs](../apps/desktop/src/views/json.rs)).

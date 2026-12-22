@@ -102,7 +102,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   and past 800 lines `x/tests.rs` is the map and its tests are
   `x/tests/<topic>.rs`; a scenario across modules is `tests/<topic>.rs`.
   A file's own inline test module is 80 lines at most *(ratchet:
-  `long-file`, `inline-tests`)*. [Contributing](CONTRIBUTING.md#where-a-test-goes)
+  `long-file`; limit: `inline-tests`)*. [Contributing](CONTRIBUTING.md#where-a-test-goes)
 - **A test file is named by what it checks**, never by a ticket, an issue
   or a review.
 - **A long scenario is a fixture with a method for each part**, not one
@@ -120,8 +120,8 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **A type name and a file name are unique in their package**
   *(ratchet: `duplicate-type-name`, `duplicate-file-name`)*.
 - **No history in a name or a comment**: no ticket, review or issue number;
-  a comment says what the code guards against *(limit: `ticket-number`;
-  ratchet: `history-word`)*.
+  a comment says what the code guards against *(limit: `ticket-number`,
+  `history-word`)*.
 - **A name says what the thing is or does**, with no vague verb or suffix
   *(ratchet: `vague-name`)*; a name outside its lists is review's.
 - **A name is written in full words** *(clippy: `min_ident_chars`,
@@ -157,8 +157,9 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   of the list `disallowed-names` in `clippy.toml`. The code keeps its own
   short words: `cx`, `id`, `io`, `fs`, `ui`, `os`, `tx`, `rx`, `rev`,
   `buf`, `env`, `dir`, `args`, `src`, `len`, `fmt`, `url`, `uri`.
-- **Imports are named, not globbed** (`clippy::wildcard_imports`);
-  `use super::*` in a test module is fine.
+- **Imports are named, not globbed** (`clippy::wildcard_imports`)
+  *(limit: `glob-import`)*; `use super::*` in a test module is fine, and so
+  is a crate's `prelude`.
 - **A lint exception is `#[expect(<lint>, reason = "...")]`, never
   `#[allow]`** (`clippy::allow_attributes`,
   `clippy::allow_attributes_without_reason`): an expectation fails once the
@@ -169,7 +170,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   module *(ratchet: `long-view`)*.
 - **A crate's root file is a map**: `src/lib.rs` and `src/main.rs` declare
   no `struct`, `enum`, `union` or `impl`; they hold `mod`, `use`, constants
-  and the entry functions *(ratchet: `root-type`)*.
+  and the entry functions *(limit: `root-type`)*.
 - **A module has at most 20 child modules** *(ratchet: `wide-module`)*.
 - **A type's inherent `impl` lives in the file that declares it, or in the
   file that declares one of its parts**: a part is a struct or enum the

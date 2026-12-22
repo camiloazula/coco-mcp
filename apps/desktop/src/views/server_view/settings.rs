@@ -3,7 +3,14 @@
 //! the form at once; this is what shows when the row is reached another way,
 //! such as with the keyboard or after leaving the form.
 
-use super::*;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
+};
+
+use crate::theme::tokens;
+use crate::views::{Workspace, accent_button, labelled, mono, muted};
 
 pub(super) fn settings(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
     let t = *tokens(cx);

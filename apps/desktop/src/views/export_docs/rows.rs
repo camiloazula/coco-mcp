@@ -1,7 +1,18 @@
 //! The sheet's rows: what the page documents, which files are written, and
 //! where.
 
-use super::*;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
+};
+use mcp_docs::Options;
+
+use super::ExportDocs;
+use super::parts::secondary_button;
+use crate::theme::tokens;
+use crate::views::muted;
 
 /// The sections the page can document, in page order (the instructions and
 /// the capabilities sit under the title, then the lists), with how each is

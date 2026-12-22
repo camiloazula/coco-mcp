@@ -11,23 +11,20 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, SharedString,
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, list, px,
 };
 
-use crate::clip;
 use crate::features::{Availability, DEPRECATED, Feature};
-use crate::state::{Dir, LogFilter, LogRow};
-use crate::theme::{Tokens, tokens};
-use crate::views::json::{Fit, json_tree};
-use crate::views::log_list::{LogView, fold_prefix};
-use crate::views::log_menu::row_entries;
+use crate::state::LogFilter;
+use crate::theme::tokens;
+use crate::views::log_list::LogView;
 use crate::views::{Workspace, mono};
 
 mod row;
 mod search;
 
-use row::*;
+use row::{Drawn, row};
 pub(crate) use search::Hits;
 
 /// The levels the header's dropdown offers. The protocol has eight; these four are the

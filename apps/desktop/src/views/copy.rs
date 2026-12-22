@@ -6,7 +6,7 @@
 //! what "copy the request" means.
 
 use futures::channel::oneshot;
-use gpui_kit::{App, AppContext as _, Context};
+use gpui_kit::{App, Context};
 use mcp_exchange::{ClientConfig, Curl, LogLine};
 use mcp_store::CallKind;
 use serde_json::{Map, Value, json};

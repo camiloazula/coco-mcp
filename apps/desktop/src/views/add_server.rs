@@ -6,22 +6,21 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::searchable_list::{SearchableListItem, SearchableVec};
-use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{ActiveTheme as _, IndexPath, h_flex, v_flex};
+use gpui_kit::component::select::{SelectEvent, SelectState};
+use gpui_kit::component::{IndexPath, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, TestSupportExt as _,
-    Window, div, px,
+    App, AppContext as _, Context, Div, Entity, FontWeight, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, px,
 };
 use mcp_core::{AuthRef, ProtocolMode, ServerSpec};
 
-use crate::state::{AppState, Screen, Status};
+use crate::state::AppState;
 use crate::theme::tokens;
-use crate::views::server_fields::{self, Kept, join_pairs, parse_command, parse_cwd, parse_pairs};
-use crate::views::{accent_button, kbd, muted, text_tab};
+use crate::views::muted;
+use crate::views::server_fields::{Kept, join_pairs};
 
 mod heading;
 mod submit;

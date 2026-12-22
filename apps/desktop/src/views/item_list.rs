@@ -10,20 +10,20 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, ScrollStrategy, StatefulInteractiveElement, Styled, TestSupportExt as _, Window,
-    div, px, uniform_list,
+    AnyElement, App, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    ScrollStrategy, StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+    uniform_list,
 };
 
-use crate::actions::{EditServer, ITEM_LIST, MoveDown, MoveUp, Open};
-use crate::state::{AppState, Item, Mode, SETTINGS_SECTION, Status};
+use crate::actions::{ITEM_LIST, MoveDown, MoveUp, Open};
+use crate::state::{AppState, Mode, SETTINGS_SECTION, Status};
 use crate::theme::tokens;
 use crate::views::list_failures::list_notice;
 use crate::views::{Workspace, mono, muted};
 
 mod row;
 
-use row::*;
+use row::{Row, item_row};
 
 /// Render the list column.
 pub(super) fn render(

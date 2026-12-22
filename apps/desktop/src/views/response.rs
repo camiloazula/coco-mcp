@@ -24,7 +24,7 @@ use crate::views::{Workspace, kbd, mono, muted};
 
 mod labels;
 
-use labels::*;
+use labels::{elapsed_label, meta, running_label};
 
 /// What the response section shows, borrowed from wherever it is kept.
 pub(super) struct Shown<'a> {

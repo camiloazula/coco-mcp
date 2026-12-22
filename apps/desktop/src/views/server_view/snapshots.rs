@@ -1,6 +1,14 @@
 //! The snapshots stored for a server, and the pickers that compare two.
 
-use super::*;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
+};
+
+use crate::theme::tokens;
+use crate::views::history::when_label;
+use crate::views::{Workspace, banner, labelled, mono, muted, text_tab};
 
 /// The snapshots stored for the server, two of them picked for comparison,
 /// and their diff in the change banner's terms.

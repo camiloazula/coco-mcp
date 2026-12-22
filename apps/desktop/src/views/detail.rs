@@ -1,35 +1,31 @@
 //! Right pane: empty state and the tool / resource / prompt detail with
 //! the response section underneath.
 
-use std::rc::Rc;
-
-use gpui_kit::component::input::Input;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
 };
 
 use crate::clip;
 use crate::state::{Mode, Status};
 use crate::theme::tokens;
 use crate::views::content::Draw;
-use crate::views::json::{Fit, Folds, json_tree, json_tree_rc};
+use crate::views::json::Folds;
 use crate::views::list_failures::detail_note;
 use crate::views::response::Shown;
 use crate::views::{
-    Workspace, accent_button, detail_header, history, kbd, mono, muted, response, split, text_tab,
-    tree_section,
+    Workspace, accent_button, detail_header, history, kbd, mono, response, split, text_tab,
 };
 
 mod declared;
 mod empty;
 mod tool;
 
-use declared::*;
-use empty::*;
-use tool::*;
+use declared::{prompt_detail, resource_detail};
+use empty::{centered_note, empty_state};
+use tool::tool_detail;
 
 /// Render the detail pane for the current selection.
 pub(super) fn render(

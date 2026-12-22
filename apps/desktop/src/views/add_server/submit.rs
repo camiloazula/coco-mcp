@@ -1,6 +1,12 @@
 //! Turning the add-server form into a server spec and saving it.
 
-use super::*;
+use gpui_kit::{App, Context};
+use mcp_core::{AuthRef, ServerSpec};
+
+use super::{AddServerForm, AuthKind, READING_TOKEN};
+use crate::state::Screen;
+use crate::views::server_fields;
+use crate::views::server_fields::{parse_command, parse_cwd, parse_pairs};
 
 impl AddServerForm {
     /// Build the name, the spec and a bearer token from the fields. Nothing

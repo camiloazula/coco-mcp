@@ -1,9 +1,22 @@
 //! Content blocks: text by its mime type, images and audio, and resource
 //! links.
 
-use super::*;
+use gpui_kit::component::text::TextView;
+use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, App, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
+    TestSupportExt as _, div, px,
+};
+use serde_json::Value;
 
-use gpui_kit::{InteractiveElement, TestSupportExt as _};
+use super::{Draw, text_field};
+use crate::clip;
+use crate::theme::tokens;
+use crate::views::blob::{blob_stem, render_blob};
+use crate::views::json::{Fit, json_tree, json_tree_rc};
+use crate::views::plain::PlainText;
+use crate::views::{labelled, muted};
 
 /// A Markdown text longer than this scrolls even beside other blocks: about
 /// five hundred lines, past which laying out every block costs a frame.

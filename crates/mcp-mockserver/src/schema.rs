@@ -1,0 +1,42 @@
+//! The two releases of the fictional server the mock serves.
+
+/// Which tool list to serve: two versions of the same fictional server, so
+/// `mcp-diff` can be exercised against a real upgrade (see the module docs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Schema {
+    /// The server as first published.
+    #[default]
+    V1,
+    /// A later release that breaks, extends and reworks parts of `V1`.
+    V2,
+}
+
+impl Schema {
+    /// Its name on the command line and in `--help`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::V1 => "v1",
+            Self::V2 => "v2",
+        }
+    }
+
+    /// Parse `v1`/`v2`, with a bare `1`/`2` accepted (case-insensitive).
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "v1" | "1" => Some(Self::V1),
+            "v2" | "2" => Some(Self::V2),
+            _ => None,
+        }
+    }
+
+    /// Read `MCP_MOCK_SCHEMA`, defaulting to [`Schema::V1`].
+    pub fn from_env() -> Self {
+        std::env::var("MCP_MOCK_SCHEMA")
+            .ok()
+            .and_then(|v| Self::parse(&v))
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests;

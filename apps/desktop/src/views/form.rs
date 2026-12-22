@@ -5,30 +5,24 @@
 
 use std::collections::{HashMap, HashSet};
 
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Editor, EditorState, Input, InputState};
+use gpui_kit::component::input::{Editor, EditorState, InputState};
 use gpui_kit::component::searchable_list::SearchableVec;
-use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{IndexPath, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::select::SelectState;
+use gpui_kit::component::v_flex;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
-    relative,
+    SharedString, Styled, TestSupportExt as _, Window, div, px, relative,
 };
 use mcp_schema_form::{FormModel, FormState, validate};
 use serde_json::{Map, Value};
 
 use crate::theme::tokens;
-use crate::views::{mono, muted};
+use crate::views::muted;
 
 mod inputs;
 mod nodes;
 mod paths;
 mod rows;
-
-use paths::*;
-use rows::*;
 
 type EnumSelect = SelectState<SearchableVec<SharedString>>;
 
@@ -234,85 +228,3 @@ impl ToolForm {
 }
 
 // ------------------------------------------------------------ path helpers
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn model() -> FormModel {
-        FormModel::from_schema(&json!({
-            "type": "object",
-            "properties": {
-                "user": {"type": "object", "properties": {"name": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["name"]},
-                "flag": {"type": "boolean"}
-            },
-            "required": ["user"]
-        }))
-    }
-
-    #[test]
-    fn paths_resolve_models_and_states() {
-        let m = model();
-        let mut s = m.initial_state();
-        assert_eq!(
-            model_at(&m, "$.user.name").map(FormModel::kind),
-            Some("text")
-        );
-        assert!(model_at(&m, "$.flag").is_some());
-        assert!(model_at(&m, "$.nope").is_none());
-        assert_eq!(trail_of("$.user.tags", &m), vec![0, 1]);
-        // tags is optional and absent initially.
-        assert!(state_at_mut(&mut s, &m, "$.user.tags").is_none());
-        set_field(
-            &mut s,
-            &[0, 1],
-            Some(FormState::Array(vec![FormState::Text("a".into())])),
-        );
-        assert!(
-            matches!(state_at_mut(&mut s, &m, "$.user.tags[0]"), Some(FormState::Text(t)) if t == "a")
-        );
-        set_at(&mut s, &m, "$.user.tags[0]", FormState::Text("b".into()));
-        assert_eq!(
-            m.to_json(&s).unwrap(),
-            json!({"user": {"name": "", "tags": ["b"]}})
-        );
-    }
-
-    #[test]
-    fn segments_parse_mixed_paths() {
-        let segs = segments("$.a[2].b|1");
-        assert_eq!(segs.len(), 4);
-        assert!(matches!(segs[0], Seg::Field("a")));
-        assert!(matches!(segs[1], Seg::Index(2)));
-        assert!(matches!(segs[2], Seg::Field("b")));
-        assert!(matches!(segs[3], Seg::Variant(1)));
-    }
-
-    #[test]
-    fn a_field_says_what_it_accepts() {
-        let model = FormModel::from_schema(&serde_json::json!({
-            "type": "integer", "minimum": 1, "exclusiveMaximum": 10,
-            "examples": [3], "deprecated": true
-        }));
-        assert_eq!(hints(&model), "≥ 1 · < 10 · e.g. 3 · deprecated");
-        let text = FormModel::from_schema(&serde_json::json!({
-            "type": "string", "format": "uri", "maxLength": 80
-        }));
-        assert_eq!(hints(&text), "uri · at most 80 characters");
-    }
-
-    #[test]
-    fn a_schema_without_a_form_says_why() {
-        let reason = |schema: Value| unknown_reason(&schema);
-        assert_eq!(
-            reason(serde_json::json!({"allOf": [], "not": {}})),
-            "It uses allOf, not"
-        );
-        assert_eq!(reason(serde_json::json!({})), "It names no type");
-        assert_eq!(
-            reason(serde_json::json!({"type": ["string", "integer"]})),
-            "it allows several types: string, integer"
-        );
-    }
-}

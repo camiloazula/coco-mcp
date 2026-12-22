@@ -1,6 +1,18 @@
 //! The body of each kind of server request: elicitation, sampling and roots.
 
-use super::*;
+use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled,
+    TestSupportExt as _, Window, div, px,
+};
+use mcp_core::{ElicitationMode, ServerRequestKind};
+use serde_json::Value;
+
+use crate::theme::tokens;
+use crate::views::json::{Fit, json_tree};
+use crate::views::{Workspace, mono, muted};
 
 pub(super) fn kind_body(
     ws: &mut Workspace,

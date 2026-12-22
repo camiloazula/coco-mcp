@@ -1,9 +1,21 @@
 //! Drawing the add-server form.
 
+use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::select::Select;
 use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+};
+use mcp_core::ProtocolMode;
 
 use super::heading::{Heading, Server, heading};
-use super::*;
+use super::{AddServerForm, AuthKind};
+use crate::state::{AppState, Screen};
+use crate::theme::tokens;
+use crate::views::{accent_button, kbd, muted, text_tab};
 
 /// What choosing `mode` does, beside its name in the Protocol menu.
 pub(super) fn protocol_note(mode: ProtocolMode) -> &'static str {
