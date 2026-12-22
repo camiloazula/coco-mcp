@@ -61,9 +61,9 @@ draw on. It fails when a render differs from its reference in
 - `main` takes pull requests only. Each gets one label, `enhancement`, `bug`,
   `documentation` or `skip-changelog`, and a title that reads as a line of the
   release notes ([Releasing](#releasing)).
-- Commits, titles and descriptions say what changed and carry no
-  attribution to a tool: no co-author trailer except for a person's GitHub
-  account, no "Generated with" line, and the author is the person who made
+- Commits, titles and descriptions say what changed and carry no attribution
+  to a tool. There is no co-author trailer except for a person's GitHub
+  account, and no "Generated with" line. The author is the person who made
   the change. The `attribution` workflow fails a pull request that breaks
   this; `just check-attribution` runs it locally.
 - A dependency change states the crate's licence in its commit message, and
@@ -95,30 +95,30 @@ it. Tags never move: a wrong release gets the next patch version.
    git push origin vX.Y.Z
    ```
 
-   Never `git push --tags`, and never `gh release create` for a version:
-   a release is immutable once published, nothing can be added to it
-   after, and a tag name an immutable release has used cannot be released
-   again. The workflow makes the release.
+   Never `git push --tags`, and never `gh release create` for a version. A
+   release is immutable once published: nothing can be added to it after,
+   and a tag name an immutable release has used cannot be released again.
+   The workflow makes the release.
 4. The tag starts `.github/workflows/release.yml`, which refuses a tag that
-   does not match `Cargo.toml`, builds the binary for macOS (arm64 and
-   x86_64), Linux (x86_64) and Windows (x86_64), then creates the release
+   does not match `Cargo.toml`. It builds the binary for macOS (arm64 and
+   x86_64), Linux (x86_64) and Windows (x86_64). Then it creates the release
    as a draft with the generated notes, attaches the archives and a
    `SHA256SUMS` file, and publishes it. Each archive holds the binary,
-   `README.md`, the two licence files and `THIRD-PARTY-NOTICES.md`, and
-   the workflow refuses a tag whose notices are behind its lockfile. The
-   notes can still be edited on the site afterwards; the files and the
-   tag cannot.
-5. The Homebrew formula and the npm packages follow on their own. Once
-   the release is published, the workflow sends a `release` dispatch with
-   the version to `camiloazula/homebrew-coco`, whose `bump` workflow points
-   the formula at the new archives and merges that through a pull request,
-   and to `camiloazula/coco-mcp-npm`, whose `publish` workflow publishes the
-   five packages through npm trusted publishing. Nothing is published from
-   a machine.
+   `README.md`, the two licence files and `THIRD-PARTY-NOTICES.md`, and the
+   workflow refuses a tag whose notices are behind its lockfile. The notes
+   can still be edited on the site afterwards; the files and the tag cannot.
+5. The Homebrew formula and the npm packages follow on their own. Once the
+   release is published, the workflow sends a `release` dispatch with the
+   version to two repositories:
 
-   The dispatch uses the secret `RELEASE_DISPATCH_TOKEN`: a fine-grained
-   token with Contents read and write on those two repositories. Without
-   it, or if a dispatch is refused, both workflows still take the release
+   - `camiloazula/homebrew-coco`, whose `bump` workflow points the formula
+     at the new archives and merges that through a pull request.
+   - `camiloazula/coco-mcp-npm`, whose `publish` workflow publishes the five
+     packages through npm trusted publishing.
+
+   Nothing is published from a machine. The dispatch uses the secret
+   `RELEASE_DISPATCH_TOKEN`: a fine-grained token with Contents read and
+   write on those two repositories. Without it, or if a dispatch is refused, both workflows still take the release
    on their hourly run. Either can also be run by hand from its Actions tab
    with a version.
 

@@ -1,8 +1,8 @@
 # The gateway
 
-The gateway stands between a coding agent and the servers Coco knows, so that
-Coco sees and records what the agent asks. `mcp-gateway` relays, and
-`apps/desktop/src/gateway.rs` runs it for the window.
+The gateway stands between a coding agent and the servers Coco knows, so
+that Coco sees and records what the agent asks. The relay is `mcp-gateway`,
+and `apps/desktop/src/gateway.rs` runs it for the window.
 
 ## A path per server
 

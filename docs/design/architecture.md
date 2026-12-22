@@ -26,21 +26,21 @@ gpui-kit WebView feature are banned in `deny.toml`.
 `gpui-kit`; everything the app does is reachable from a test without a
 window.
 
-The command line is the `coco-cli` library (`apps/cli`), UI-free and
-with no dependency on `mcp-mockserver`; the binary hands it the words
-after `--cli`. Its end-to-end tests live in `apps/desktop/tests/cli/`,
-run the one binary with `--cli`, and locate the standalone
-`mcp-mockserver` binary next to it in the shared target directory rather
-than importing the crate, so `just test-app` (and CI) build the mock
-server first; `just mock` runs it directly.
+The command line is the `coco-cli` library (`apps/cli`), UI-free and with no
+dependency on `mcp-mockserver`; the binary hands it the words after `--cli`.
+Its end-to-end tests live in `apps/desktop/tests/cli/` and run the one
+binary with `--cli`. They find the standalone `mcp-mockserver` binary next
+to it in the shared target directory rather than importing the crate. So
+`just test-app` (and CI) build the mock server first; `just mock` runs it
+directly.
 
 ## One binary
 
 **One binary, plainly built.** `cargo build --release` of the package
 `coco-mcp` is the whole build. The release workflow runs exactly that on
-each platform and attaches the result to the GitHub release; there is
-no installer, code signing, notarization or store pipeline, and no
-second binary: the command line is `coco-mcp --cli`.
+each platform and attaches the result to the GitHub release. There is no
+installer, code signing, notarization or store pipeline. There is no second
+binary either: the command line is `coco-mcp --cli`.
 
 ## The crates
 
@@ -72,18 +72,24 @@ app never asks the OS for a proprietary face.
 **Reuse crates before writing anything.** Hand-write only what has no
 adequate crate, and say why in a comment at the top of that module.
 
-State the licence of any new dependency in the commit message, and run
-`just notices` after any change to `Cargo.lock` or a manifest:
-`THIRD-PARTY-NOTICES.md` is generated from them by cargo-about 0.9.2
-through `about.toml` and `about.hbs` (`.github/scripts/notices.sh`), and
-names the digest of what it was generated from, which `just notices-check`
-fails on when any of it moved. It lists every crate the released binary
-is built from, for the four released targets, with its licence
-expression, then each licence's text once, as SPDX publishes it at the
-release the script pins, with the crates taken under it (Apache-2.0
-when a crate offers it, else the first licence of `about.toml`'s order
-it offers); the two fonts' notices close the file. The release archives
-carry it and the About window links to it.
+State the licence of any new dependency in the commit message, and run `just
+notices` after any change to `Cargo.lock` or a manifest. It generates
+`THIRD-PARTY-NOTICES.md` from them with cargo-about 0.9.2, through
+`about.toml` and `about.hbs` (`.github/scripts/notices.sh`). The file names
+the digest of what it was generated from, and `just notices-check` fails
+when any of it moved.
+
+The notices hold, in this order:
+
+- Every crate the released binary is built from, for the four released
+  targets, with its licence expression.
+- Each licence's text once, as SPDX publishes it at the release the script
+  pins, with the crates taken under it. A crate is taken under Apache-2.0
+  when it offers that, else under the first licence of `about.toml`'s order
+  it offers.
+- The two fonts' notices.
+
+The release archives carry the file and the About window links to it.
 
 ## The stack
 

@@ -13,21 +13,26 @@ otherwise.
 
 ## What counts
 
-Coco MCP runs the commands you give it, connects to the servers you point
-it at, stores what they return and sends the credentials you configure. A
+Coco MCP runs the commands you give it, connects to the servers you point it
+at, stores what they return and sends the credentials you configure. A
 report is in scope when a server, a file it imports, or a network peer can
-make the program do something the user did not ask for: run a program,
-open a URL of another scheme, read or write a file outside what the user
-chose, leak a token, or hang or exhaust the machine on crafted input. The
-README section "What to know before pointing it at a server" lists what is
-by design.
+make the program do something the user did not ask for. It may:
+
+- run a program;
+- open a URL of another scheme;
+- read or write a file outside what the user chose;
+- leak a token;
+- hang or exhaust the machine on crafted input.
+
+The README section "What to know before pointing it at a server" lists what
+is by design.
 
 ## Supported versions
 
-Fixes go to the latest release only. The app and the command line say when
-a newer one is out (README, "Updates"); that check asks GitHub's API for
-the latest release once a day with a `User-Agent` naming the version, and
-`COCO_NO_UPDATE_CHECK=1` or `DO_NOT_TRACK=1` turns it off.
+Fixes go to the latest release only. The app and the command line say when a
+newer one is out (README, "Updates"). That check asks GitHub's API for the
+latest release once a day with a `User-Agent` naming the version. It is off
+with `COCO_NO_UPDATE_CHECK=1` or `DO_NOT_TRACK=1`.
 
 ## Dependencies
 

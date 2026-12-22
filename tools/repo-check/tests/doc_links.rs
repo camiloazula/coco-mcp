@@ -1,6 +1,7 @@
 //! Every relative link of a page lands on a file.
 //!
-//! Its anchor, if it has one, lands on a heading of that file.
+//! Its anchor, if it has one, lands on a heading of that file. An item the
+//! glossary names is declared in the file linked beside it.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -92,6 +93,33 @@ fn broken_link(root: &Path, path: &str, target: &str) -> Option<String> {
     (!lands).then(|| format!("{path}: `{target}` names no heading"))
 }
 
+/// Returns each item of a glossary, with the file linked beside it.
+///
+/// An entry gives them as `` `Item` ([file.rs](path/to/file.rs)) ``.
+fn glossary_items(glossary: &str) -> Vec<(String, String)> {
+    let text = glossary.split_whitespace().collect::<Vec<_>>().join(" ");
+    text.split("` ([")
+        .zip(text.split("` ([").skip(1))
+        .filter_map(|(before, after)| {
+            let item = before.rsplit('`').next()?;
+            let file = after.split_once("](")?.1.split_once(')')?.0;
+            Some((item.to_owned(), file.to_owned()))
+        })
+        .collect()
+}
+
+/// Whether `code` declares `item`, a type or `Type::function`.
+fn declares(code: &str, item: &str) -> bool {
+    let name = item.rsplit("::").next().unwrap_or(item);
+    let words: Vec<&str> = code
+        .split(|letter: char| !letter.is_alphanumeric() && letter != '_')
+        .filter(|word| !word.is_empty())
+        .collect();
+    words.windows(2).any(|pair| {
+        matches!(pair[0], "struct" | "enum" | "trait" | "type" | "fn") && pair[1] == name
+    })
+}
+
 #[test]
 fn every_link_lands() {
     let root = repository_root();
@@ -106,6 +134,34 @@ fn every_link_lands() {
         .filter_map(|(path, target)| broken_link(&root, path, &target))
         .collect();
     assert!(broken.is_empty(), "{}", broken.join("\n"));
+}
+
+#[test]
+fn every_glossary_item_is_declared_where_it_links() {
+    let docs = repository_root().join("docs");
+    let glossary = fs::read_to_string(docs.join("glossary.md")).expect("the glossary");
+    let items = glossary_items(&glossary);
+    let missing: Vec<String> = items
+        .iter()
+        .filter(|(item, file)| {
+            let code = fs::read_to_string(docs.join(file)).unwrap_or_default();
+            !declares(&code, item)
+        })
+        .map(|(item, file)| format!("`{item}` is not declared in {file}"))
+        .collect();
+    assert!(!items.is_empty(), "the glossary names items");
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+#[test]
+fn a_glossary_item_is_read_with_its_file() {
+    let glossary = "**a**: one, `A`\n([a.rs](x/a.rs)). Two: `B::c` ([b.rs](b.rs)).";
+    let expected = [("A", "x/a.rs"), ("B::c", "b.rs")];
+    let expected = expected.map(|(item, file)| (item.to_owned(), file.to_owned()));
+    assert_eq!(glossary_items(glossary), expected);
+    assert!(declares("pub struct A {}", "A"));
+    assert!(declares("impl B { fn c() {} }", "B::c"));
+    assert!(!declares("use other::A;", "A"));
 }
 
 #[test]

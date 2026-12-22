@@ -1,16 +1,3 @@
-long-page-sentence	AGENTS.md	1
-long-page-sentence	CONTRIBUTING.md	4
-long-page-sentence	GUIDELINES.md	4
-long-page-sentence	README.md	50
-long-page-sentence	SECURITY.md	2
-long-page-sentence	docs/design/app.md	33
-long-page-sentence	docs/design/architecture.md	4
-long-page-sentence	docs/design/gateway.md	1
-long-page-sentence	docs/design/gpui.md	3
-long-page-sentence	docs/design/mock-server.md	2
-long-page-sentence	docs/design/rmcp.md	12
-long-page-sentence	docs/design/screens.md	5
-long-page-sentence	docs/design/update-notice.md	2
-long-page-sentence	docs/glossary.md	1
+long-page-sentence	README.md	1
 vague-name	crates/coco-update/src/channel.rs	1
 vague-name	crates/mcp-gateway/src/observe.rs	1
