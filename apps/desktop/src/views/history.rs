@@ -130,7 +130,8 @@ pub fn render(
                     .cursor_pointer()
                     .tooltip(|window, cx| Tooltip::new("Delete this call").build(window, cx))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.state.update(cx, |s, cx| s.delete_selected_call(cx));
+                        this.state
+                            .update(cx, super::super::state::AppState::delete_selected_call);
                     }))
                     .child(Icon::new(IconName::Trash).with_size(px(12.)))
                     .test_support(),

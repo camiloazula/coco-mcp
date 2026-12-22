@@ -25,7 +25,7 @@ use blocks::*;
 
 /// What drawing a body needs besides the result: the folds of its trees and
 /// the cache its blobs are decoded into.
-pub struct Draw<'a> {
+pub(super) struct Draw<'a> {
     /// Fold state of every tree in the window.
     pub folds: &'a Folds<'a>,
     /// Decoded blobs and parsed text, by element id.
@@ -39,13 +39,13 @@ fn text_field<'a>(value: &'a Value, name: &str) -> Option<&'a str> {
 /// A drawn body, and whether it takes the whole height it is given: a
 /// response that is one plain text block fills the response panel with its
 /// text area instead of scrolling the panel around it.
-pub struct Body {
+pub(super) struct Body {
     pub element: AnyElement,
     pub fills: bool,
 }
 
 /// The body of a `method` result, every element id under `prefix`.
-pub fn body(method: &str, raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
+pub(super) fn body(method: &str, raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
     match method {
         "resources/read" => resource_body(raw, prefix, draw, cx),
         "prompts/get" => prompt_body(raw, prefix, draw, cx),
@@ -133,9 +133,12 @@ fn rest_fields(raw: &Value, shown: &[&str]) -> Option<serde_json::Map<String, Va
         .as_object()?
         .iter()
         .filter(|(key, value)| {
-            !shown.contains(&key.as_str())
-                && !(key.as_str() == "isError" && **value == Value::Bool(false))
-                && !(key.as_str() == "resultType" && value.as_str() == Some("complete"))
+            let says_nothing = match key.as_str() {
+                "isError" => value.as_bool() == Some(false),
+                "resultType" => value.as_str() == Some("complete"),
+                _ => false,
+            };
+            !says_nothing && !shown.contains(&key.as_str())
         })
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect();

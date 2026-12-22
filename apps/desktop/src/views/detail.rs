@@ -32,7 +32,11 @@ use empty::*;
 use tool::*;
 
 /// Render the detail pane for the current selection.
-pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
+pub(super) fn render(
+    ws: &mut Workspace,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
     let (no_servers, server, mode) = {
         let state = ws.state.read(cx);
         (
@@ -272,8 +276,7 @@ fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>, tabs: Tabs, action: &'st
             .selection
             .form
             .as_ref()
-            .map(|f| f.read(cx).raw_mode)
-            .unwrap_or(false);
+            .is_some_and(|f| f.read(cx).raw_mode);
     let pending = ws.state.read(cx).response_pending();
     h_flex()
         .h(px(36.))

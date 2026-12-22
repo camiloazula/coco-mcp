@@ -7,9 +7,10 @@
 //! answered by `CocoClient::answer`, so the policy and the dialog are
 //! the same in either era.
 
-// Sampling and roots are deprecated by SEP-2577 but still widely used by
-// servers; a debugger has to support them.
-#![allow(deprecated)]
+#![expect(
+    deprecated,
+    reason = "servers still use the sampling and roots SEP-2577 deprecated"
+)]
 
 use std::time::Duration;
 
@@ -100,11 +101,11 @@ mod secs {
 
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    pub fn serialize<S: Serializer>(d: &Duration, s: S) -> Result<S::Ok, S::Error> {
+    pub(super) fn serialize<S: Serializer>(d: &Duration, s: S) -> Result<S::Ok, S::Error> {
         d.as_secs().serialize(s)
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error> {
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error> {
         u64::deserialize(d).map(Duration::from_secs)
     }
 }
@@ -272,7 +273,7 @@ pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, S
                 .to_owned();
             let url = params.get("url").and_then(Value::as_str);
             let mode = match (params.get("mode").and_then(Value::as_str), url) {
-                (Some("url"), Some(url)) | (None, Some(url)) => ElicitationMode::Url {
+                (Some("url") | None, Some(url)) => ElicitationMode::Url {
                     url: web_url(url)?,
                     elicitation_id: params
                         .get("elicitationId")
@@ -302,7 +303,7 @@ pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, S
 /// A URL a server asks the client to open, admitted only when a browser is
 /// what would open it: `http` or `https`, nothing that launches another
 /// program.
-fn web_url(url: &str) -> std::result::Result<String, String> {
+fn web_url(url: &str) -> Result<String, String> {
     match url::Url::parse(url) {
         Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => Ok(url.to_owned()),
         Ok(parsed) => Err(format!(
@@ -507,13 +508,13 @@ mod tests {
         );
         let sampling = json!({"messages": [], "maxTokens": 8});
         assert_eq!(
-            kind(json!({"method": "sampling/createMessage", "params": sampling.clone()})),
+            kind(json!({"method": "sampling/createMessage", "params": sampling})),
             Ok(ServerRequestKind::Sampling(sampling))
         );
         let schema = json!({"type": "object", "properties": {}});
         assert_eq!(
             kind(json!({"method": "elicitation/create", "params": {
-                "message": "name?", "requestedSchema": schema.clone()
+                "message": "name?", "requestedSchema": schema
             }})),
             Ok(ServerRequestKind::Elicitation {
                 message: "name?".into(),

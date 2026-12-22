@@ -3,6 +3,8 @@
 //! Protocol tabs, and a control that cannot run saying why. Each drives the
 //! real UI, against the mock server binary where a server is live.
 
+use std::collections::BTreeMap;
+
 use coco_mcp::calls::ResponseStatus;
 use coco_mcp::features::Feature;
 use coco_mcp::state::{AppState, Mode, Screen, Status};
@@ -27,7 +29,7 @@ fn agreed(live: &mut Live) -> String {
 /// A 2026-07-28 session: the Server view names the era, a request that needs
 /// input opens the usual dialog, changes arrive on the stream, the log level
 /// travels with each request, and saved roots send no notice.
-pub fn modern_session_flow() {
+pub(crate) fn modern_session_flow() {
     let mut live = live_in(ProtocolMode::Modern, &["--schema", "v1"], None);
     assert_eq!(agreed(&mut live), MODERN_VERSION);
     live.cx.update(|cx| {
@@ -89,7 +91,7 @@ pub fn modern_session_flow() {
     });
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx))
+            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx));
     });
     live.wait("the level is kept", |s| {
         s.servers[0].log_level.as_deref() == Some("error")
@@ -127,7 +129,7 @@ pub fn modern_session_flow() {
 
 /// Auto on a server that only knows the handshake: discovery is tried, the
 /// handshake follows, and the session is a legacy one.
-pub fn auto_fallback_flow() {
+pub(crate) fn auto_fallback_flow() {
     let mut live = live_in(
         ProtocolMode::Auto,
         &["--schema", "v1", "--legacy-only"],
@@ -142,7 +144,7 @@ pub fn auto_fallback_flow() {
 
 /// The server form's Protocol menu chooses the era a server is saved and
 /// connected in, and editing starts from the saved one.
-pub fn protocol_select_flow() {
+pub(crate) fn protocol_select_flow() {
     let mock = mock_binary();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let store = mcp_store::Store::open_in_memory().unwrap();
@@ -204,12 +206,12 @@ pub fn protocol_select_flow() {
 
 /// A control that cannot run for the selected server stays on screen, dimmed,
 /// and pressing it puts the reason in the status bar.
-pub fn disabled_control_flow() {
+pub(crate) fn disabled_control_flow() {
     let mut model = AppState::new(None, None);
     let spec = ServerSpec::Stdio {
         command: "quiet".into(),
         args: vec![],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     };
     let ix = model.add_demo_server("quiet", spec, Status::Connected);

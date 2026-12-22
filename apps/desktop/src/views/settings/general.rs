@@ -79,10 +79,10 @@ impl Settings {
         let (checks, env_off) = update::checks(cx);
         let theme = vec![
             self.choice("theme-dark", "Dark", dark, true, cx, |this, _, cx| {
-                this.set_dark(true, cx)
+                this.set_dark(true, cx);
             }),
             self.choice("theme-light", "Light", !dark, true, cx, |this, _, cx| {
-                this.set_dark(false, cx)
+                this.set_dark(false, cx);
             }),
         ];
         let list_names = vec![
@@ -94,7 +94,7 @@ impl Settings {
                 cx,
                 |this, _, cx| {
                     this.state
-                        .update(cx, |s, cx| s.set_display_names(false, cx))
+                        .update(cx, |s, cx| s.set_display_names(false, cx));
                 },
             ),
             self.choice(

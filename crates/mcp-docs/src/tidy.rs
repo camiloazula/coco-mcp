@@ -14,10 +14,12 @@
 //! - A link to the web opens in a new tab and sends no referrer.
 //! - Headings step down to `h4`-`h6`, under the page's own `h1`-`h3`.
 
+use std::fmt::Write as _;
+
 use crate::anchors::Anchors;
 
 /// `html` from the `markdown` crate, fitted to the page.
-pub fn tidy(html: &str, anchors: &Anchors) -> String {
+pub(crate) fn tidy(html: &str, anchors: &Anchors) -> String {
     tags(&shortcut_links(html, anchors), anchors)
 }
 
@@ -43,9 +45,11 @@ fn shortcut_links(html: &str, anchors: &Anchors) -> String {
         }
         match anchors.named(name) {
             Some(slug) => {
-                out.push_str(&format!("<a href=\"#{slug}\"><code>{name}</code></a>"));
+                let _ = write!(out, "<a href=\"#{slug}\"><code>{name}</code></a>");
             }
-            None => out.push_str(&format!("<code>{name}</code>")),
+            None => {
+                let _ = write!(out, "<code>{name}</code>");
+            }
         }
         rest = &after[end + CLOSE.len()..];
     }
@@ -106,9 +110,10 @@ fn tags(html: &str, anchors: &Anchors) -> String {
                 let alt = attribute(tag, "alt").unwrap_or_default();
                 let alt = if alt.trim().is_empty() { "image" } else { alt };
                 if !in_link && is_web(src) {
-                    out.push_str(&format!(
+                    let _ = write!(
+                        out,
                         "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"{src}\">{alt}</a>"
-                    ));
+                    );
                 } else {
                     out.push_str(alt);
                 }

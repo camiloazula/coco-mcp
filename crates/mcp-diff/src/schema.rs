@@ -56,7 +56,7 @@ struct Ctx<'a> {
 }
 
 /// Compare two schemas rooted at `path` and append classified changes.
-pub fn compare(
+pub(crate) fn compare(
     a: &Value,
     b: &Value,
     direction: Direction,
@@ -524,7 +524,7 @@ fn join(set: &BTreeSet<String>) -> String {
 }
 
 fn fmt(v: Option<f64>) -> String {
-    v.map(|n| n.to_string()).unwrap_or_else(|| "none".into())
+    v.map_or_else(|| "none".into(), |n| n.to_string())
 }
 
 #[cfg(test)]

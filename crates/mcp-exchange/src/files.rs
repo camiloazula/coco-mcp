@@ -1,6 +1,8 @@
 //! File formats: one JSON document per artefact, JSON Lines for the two
 //! streams, Markdown for a diff that is going into a pull request.
 
+use std::fmt::Write as _;
+
 use mcp_core::Snapshot;
 use mcp_diff::{ItemKind, SnapshotDiff};
 use mcp_store::CallRecord;
@@ -82,11 +84,12 @@ pub fn diff_markdown(server: &str, diff: &SnapshotDiff) -> String {
         } else {
             format!("`{}`", change.path)
         };
-        out.push_str(&format!(
-            "| {} | {item} | {path} | {} |\n",
+        let _ = writeln!(
+            out,
+            "| {} | {item} | {path} | {} |",
             change.severity.label(),
             cell(&change.summary)
-        ));
+        );
     }
     out
 }

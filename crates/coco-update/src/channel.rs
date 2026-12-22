@@ -11,7 +11,7 @@
 use std::path::Path;
 
 /// The variable the npm shim sets.
-pub const INSTALL_VAR: &str = "COCO_INSTALL";
+pub(crate) const INSTALL_VAR: &str = "COCO_INSTALL";
 
 /// The package manager behind a JavaScript install.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

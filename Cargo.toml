@@ -103,17 +103,57 @@ coco-cli = { path = "apps/cli" }
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"
 unused_must_use = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+elided_lifetimes_in_paths = "allow"  # part of rust_2018_idioms; pure style, 242 hits, no bug value
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+# Every public item is documented.
+missing_docs = "warn"
 
 [workspace.lints.clippy]
-too_many_arguments = "allow"   # until step 14
-disallowed_names = "allow"     # until step 15
+pedantic = { level = "warn", priority = -1 }
+# The one nursery lint with clear value.
+redundant_clone = "warn"
+# The code standard (GUIDELINES.md, "Code standard"), each rule a lint.
+# Several are in `pedantic` already; they are named so the standard reads
+# in one place. Thresholds are in clippy.toml.
+too_many_lines = "allow"             # until step 14
+too_many_arguments = "allow"         # until step 14
+fn_params_excessive_bools = "allow"  # until step 14
+struct_excessive_bools = "allow"     # until step 14
+disallowed_names = "allow"           # until step 15
+many_single_char_names = "allow"     # until step 15
+wildcard_imports = "allow"           # until step 9
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
 # No unwrap()/expect() outside tests: propagate errors instead.
 unwrap_used = "deny"
 expect_used = "deny"
+panic = "warn"
 dbg_macro = "deny"
 todo = "deny"
+unimplemented = "deny"
+mem_forget = "deny"
+exit = "warn"
 print_stdout = "warn"   # allowed explicitly in the CLI
 print_stderr = "warn"
+# Pedantic lints that only make noise in application code, each with why.
+module_name_repetitions = "allow"   # `state::AppState` style is fine
+missing_errors_doc = "allow"         # internal errors are not documented one by one
+missing_panics_doc = "allow"
+must_use_candidate = "allow"         # noisy for app code with builders
+return_self_not_must_use = "allow"
+similar_names = "allow"
+unused_async_trait_impl = "allow"    # a handler is async whether or not it waits
+assert_is_empty = "allow"            # `is_empty()` reads better than `[] as [Issue; 0]`
+unused_self = "allow"                # often intentional for trait-shaped methods
+match_same_arms = "allow"            # explicit arms read better than fall-through
+items_after_statements = "allow"
+match_wildcard_for_single_variants = "allow"
+needless_continue = "allow"
+needless_pass_by_value = "allow"     # owned data is passed in by design
+struct_field_names = "allow"
+cast_precision_loss = "allow"        # sizes shown as `1.5 KB`
 
 [profile.dev]
 # GPUI + tree-sitter are slow to compile unoptimised; keep deps optimised.

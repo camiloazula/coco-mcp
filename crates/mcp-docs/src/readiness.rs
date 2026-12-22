@@ -2,6 +2,8 @@
 //! anyone else reads it: a page is only as good as the text the server
 //! ships, and the person exporting is often the one who can fix it.
 
+use std::fmt::Write as _;
+
 use mcp_core::{Snapshot, list_method};
 
 use crate::Sections;
@@ -106,7 +108,7 @@ fn list(names: &[String]) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     if names.len() > SHOWN {
-        out.push_str(&format!(" and {} more", names.len() - SHOWN));
+        let _ = write!(out, " and {} more", names.len() - SHOWN);
     }
     out
 }
@@ -156,7 +158,7 @@ fn undescribed<'a>(items: impl Iterator<Item = (&'a str, Option<&'a str>)>) -> V
 }
 
 /// Read what a page of `snapshot` with `sections` will hold.
-pub fn readiness(snapshot: &Snapshot, sections: &Sections) -> Readiness {
+pub fn readiness(snapshot: &Snapshot, sections: Sections) -> Readiness {
     let mut out = Readiness::default();
     let wanted = [
         (sections.tools, list_method::TOOLS),
@@ -313,7 +315,7 @@ mod tests {
 
     #[test]
     fn finds_the_gaps_in_order() {
-        let ready = readiness(&snapshot(), &Sections::default());
+        let ready = readiness(&snapshot(), Sections::default());
         assert_eq!(ready.summary(), "2 tools");
         let lines: Vec<String> = ready.gaps.iter().map(Gap::text).collect();
         assert_eq!(
@@ -333,7 +335,7 @@ mod tests {
             prompts: false,
             ..Sections::default()
         };
-        let ready = readiness(&snapshot(), &sections);
+        let ready = readiness(&snapshot(), sections);
         assert!(ready.gaps.is_empty());
         assert_eq!(ready.summary(), "Nothing to document");
     }

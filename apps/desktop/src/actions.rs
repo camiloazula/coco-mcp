@@ -103,6 +103,10 @@ gpui_kit::actions!(
 );
 
 /// Select the server at `index` in the sidebar (dispatched by the palette).
+#[expect(
+    clippy::unsafe_derive_deserialize,
+    reason = "the unsafe method is the one `Action` derives"
+)]
 #[derive(Debug, Action, Clone, PartialEq, Deserialize)]
 #[action(namespace = coco, no_json)]
 pub struct SelectServer {

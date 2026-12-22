@@ -3,8 +3,13 @@
 //! credential reuse, and token refresh; and a server that refuses a
 //! token's scope.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test fails loudly"
+)]
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -18,7 +23,7 @@ use serde_json::json;
 fn http_spec(url: &str, auth: AuthRef) -> ServerSpec {
     ServerSpec::Http {
         url: url.into(),
-        headers: Default::default(),
+        headers: BTreeMap::default(),
         auth,
     }
 }

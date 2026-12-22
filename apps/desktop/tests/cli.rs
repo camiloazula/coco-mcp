@@ -2,8 +2,9 @@
 //! `--cli` first, against the standalone mock server binary (a
 //! dev-dependency, not something the CLI itself knows about).
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(clippy::expect_used, clippy::panic, reason = "a test fails loudly")]
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -621,7 +622,7 @@ fn a_saved_server_connects_in_its_saved_mode_unless_told_otherwise() {
     let spec = mcp_core::ServerSpec::Stdio {
         command: mock.to_str().unwrap().to_owned(),
         args: vec!["--schema".into(), "v1".into()],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     };
     let store = mcp_store::Store::open(&db).unwrap();
@@ -665,7 +666,7 @@ fn db_keeps_a_server_saved_under_its_unquoted_command_line() {
     let spec = mcp_core::ServerSpec::Stdio {
         command: command.clone(),
         args: vec!["--schema=v1".into()],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     };
     let name = format!("{command} --schema=v1");
@@ -890,7 +891,7 @@ fn diff_classifies_schemas_and_exits_1_on_breaking() {
 fn export_config_prints_saved_servers_without_secrets() {
     let db = temp_path("export.db");
     let store = mcp_store::Store::open(&db).unwrap();
-    let mut env = std::collections::BTreeMap::new();
+    let mut env = BTreeMap::new();
     env.insert("LOG".to_owned(), "debug".to_owned());
     store
         .add_server(
@@ -909,7 +910,7 @@ fn export_config_prints_saved_servers_without_secrets() {
             "remote",
             &mcp_core::ServerSpec::Http {
                 url: "https://x.test/mcp".into(),
-                headers: Default::default(),
+                headers: BTreeMap::default(),
                 auth: mcp_core::AuthRef::Bearer {
                     keyring_id: "server:abc".into(),
                 },

@@ -18,7 +18,7 @@ use mcp_core::{AuthRef, ServerSpec, Snapshot};
 
 /// Where a command reads its data from.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Source {
+pub(crate) enum Source {
     /// A live server.
     Server(ServerSpec),
     /// A snapshot saved earlier.
@@ -34,7 +34,11 @@ pub enum Source {
 
 /// Parse `source`, appending `trailing` (the words after `--`) to a stdio
 /// command and `headers` (`Name: value` or `Name=value`) to an HTTP spec.
-pub fn parse(source: &str, trailing: &[String], headers: &[String]) -> Result<Source, String> {
+pub(crate) fn parse(
+    source: &str,
+    trailing: &[String],
+    headers: &[String],
+) -> Result<Source, String> {
     if let Some(rest) = source.strip_prefix("stdio:") {
         let words = mcp_core::split_command_line(rest).map_err(|e| format!("`{source}`: {e}"))?;
         return stdio(words, trailing);
@@ -98,7 +102,7 @@ fn stdio(mut words: Vec<String>, trailing: &[String]) -> Result<Source, String> 
 }
 
 /// Load a snapshot file.
-pub fn load_snapshot(path: &std::path::Path) -> Result<Snapshot, String> {
+pub(crate) fn load_snapshot(path: &std::path::Path) -> Result<Snapshot, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     serde_json::from_str(&text).map_err(|e| format!("{}: not a snapshot: {e}", path.display()))
 }

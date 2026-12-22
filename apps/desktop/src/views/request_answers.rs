@@ -123,7 +123,7 @@ impl Workspace {
                     let Some(form) = ui.form.clone() else {
                         return;
                     };
-                    let Some(content) = form.update(cx, |f, cx| f.validated_json(cx)) else {
+                    let Some(content) = form.update(cx, ToolForm::validated_json) else {
                         cx.notify();
                         return;
                     };

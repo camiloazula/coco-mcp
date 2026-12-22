@@ -13,7 +13,7 @@ impl Workspace {
         if self.settings.is_none() {
             let sheet = cx.new(|cx| settings::Settings::new(self.state.clone(), window, cx));
             let sub = cx.subscribe_in(&sheet, window, |this, _, _: &DismissEvent, window, cx| {
-                this.close_settings(window, cx)
+                this.close_settings(window, cx);
             });
             self.settings = Some((sheet, sub));
         }
@@ -45,7 +45,7 @@ impl Workspace {
             self.close_settings(window, cx);
             let sheet = cx.new(|cx| export_docs::ExportDocs::new(target, cx));
             let sub = cx.subscribe_in(&sheet, window, |this, _, _: &DismissEvent, window, cx| {
-                this.close_export_docs(window, cx)
+                this.close_export_docs(window, cx);
             });
             self.export_docs = Some((sheet, sub));
         }

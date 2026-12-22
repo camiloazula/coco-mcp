@@ -127,17 +127,17 @@ pub fn install(cx: &mut App) {
         cx.defer(|cx| {
             with_model(cx, |s, cx| {
                 let dark = !s.dark;
-                s.set_dark(dark, cx)
-            })
-        })
+                s.set_dark(dark, cx);
+            });
+        });
     });
     cx.on_action(|_: &ToggleDisplayNames, cx| {
         cx.defer(|cx| {
             with_model(cx, |s, cx| {
                 let on = !s.display_names;
-                s.set_display_names(on, cx)
-            })
-        })
+                s.set_display_names(on, cx);
+            });
+        });
     });
     cx.on_action(|_: &CheckForUpdates, cx| crate::update::check(true, cx));
     cx.on_action(|_: &ToggleUpdateChecks, cx| crate::update::toggle_checks(cx));
@@ -256,6 +256,8 @@ fn menu_bar(a: Available) -> Vec<Menu> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
 
     fn disabled(items: &[MenuItem], name: &str) -> bool {
@@ -278,7 +280,7 @@ mod tests {
         assert!(!disabled(&none[3].items, "Add Server…"));
         let spec = ServerSpec::Http {
             url: "https://remote.test/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: AuthRef::Bearer {
                 keyring_id: "k".into(),
             },

@@ -14,7 +14,7 @@ use crate::theme::tokens;
 use crate::views::{Workspace, muted};
 
 /// The overlay, when a confirmation is pending.
-pub fn render(
+pub(super) fn render(
     ws: &mut Workspace,
     _window: &mut Window,
     cx: &mut Context<Workspace>,
@@ -50,7 +50,8 @@ pub fn render(
         .key_context(DIALOG)
         .track_focus(&ws.dialog_focus)
         .on_action(cx.listener(|this, _: &DialogAccept, _, cx| {
-            this.state.update(cx, |s, cx| s.confirm(cx));
+            this.state
+                .update(cx, super::super::state::AppState::confirm);
         }))
         .w(px(440.))
         .bg(t.bg)
@@ -97,7 +98,8 @@ pub fn render(
                         .hover(|s| s.text_color(t.fg))
                         .cursor_pointer()
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.state.update(cx, |s, cx| s.cancel_confirm(cx));
+                            this.state
+                                .update(cx, super::super::state::AppState::cancel_confirm);
                         }))
                         .child("Cancel")
                         .test_support(),
@@ -114,7 +116,8 @@ pub fn render(
                         .font_weight(FontWeight::MEDIUM)
                         .cursor_pointer()
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.state.update(cx, |s, cx| s.confirm(cx));
+                            this.state
+                                .update(cx, super::super::state::AppState::confirm);
                         }))
                         .child(action)
                         .test_support(),

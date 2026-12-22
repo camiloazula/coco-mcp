@@ -151,7 +151,7 @@ mod tests {
     fn an_excerpt_starts_a_little_before_its_match() {
         let text = format!("{}needle{}", "a".repeat(100), "b".repeat(400));
         let (shown, hit) = excerpt(&text, 100..106);
-        assert_eq!(&shown[hit.clone()], "needle");
+        assert_eq!(&shown[hit], "needle");
         assert!(shown.starts_with(&format!("…{}needle", "a".repeat(LEAD))));
         assert!(shown.ends_with('…'));
         assert_eq!(shown.chars().count(), LENGTH + 2);

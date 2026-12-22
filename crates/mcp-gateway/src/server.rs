@@ -428,56 +428,55 @@ async fn post(shared: &Arc<Shared>, namespace: &str, headers: &HeaderMap, body: 
         );
     }
     let root = namespace.is_empty();
-    let (relay, created, first) = match session_of(headers) {
-        Some(id) => match shared.relay(id, namespace) {
+    let (relay, created, first) = if let Some(id) = session_of(headers) {
+        match shared.relay(id, namespace) {
             Some(relay) => (relay, false, None),
             None => {
                 return rpc_error(StatusCode::NOT_FOUND, -32600, "Unknown or ended session");
             }
-        },
-        None => {
-            // A connection starts a process or a session of its own, so a
-            // message that is not the start of one does not make it. The
-            // root only speaks the `initialize` handshake.
-            let method = value.get("method").and_then(Value::as_str);
-            let starts = if root {
-                method == Some("initialize")
+        }
+    } else {
+        // A connection starts a process or a session of its own, so a
+        // message that is not the start of one does not make it. The
+        // root only speaks the `initialize` handshake.
+        let method = value.get("method").and_then(Value::as_str);
+        let starts = if root {
+            method == Some("initialize")
+        } else {
+            matches!(method, Some("initialize" | "server/discover"))
+        };
+        if !starts {
+            let (status, code, message) = if root && method == Some("server/discover") {
+                (
+                    StatusCode::BAD_REQUEST,
+                    -32601,
+                    "Method not found: the root speaks initialize",
+                )
             } else {
-                matches!(method, Some("initialize" | "server/discover"))
+                (
+                    StatusCode::BAD_REQUEST,
+                    -32600,
+                    "Start with initialize, and send the Mcp-Session-Id it answers with",
+                )
             };
-            if !starts {
-                let (status, code, message) = if root && method == Some("server/discover") {
-                    (
-                        StatusCode::BAD_REQUEST,
-                        -32601,
-                        "Method not found: the root speaks initialize",
-                    )
-                } else {
-                    (
-                        StatusCode::BAD_REQUEST,
-                        -32600,
-                        "Start with initialize, and send the Mcp-Session-Id it answers with",
-                    )
-                };
-                return rpc_error(status, code, message);
+            return rpc_error(status, code, message);
+        }
+        if root {
+            match connect_root(shared, &value).await {
+                Ok((session, result)) => (session, true, Some(result)),
+                Err(response) => return *response,
             }
-            if root {
-                match connect_root(shared, &value).await {
-                    Ok((session, result)) => (session, true, Some(result)),
-                    Err(response) => return *response,
-                }
-            } else {
-                let Some(connector) = shared.connector(namespace) else {
-                    return rpc_error(
-                        StatusCode::NOT_FOUND,
-                        -32600,
-                        "No server answers on this path",
-                    );
-                };
-                match connect(shared, namespace, &connector).await {
-                    Ok(relay) => (relay, true, None),
-                    Err(response) => return *response,
-                }
+        } else {
+            let Some(connector) = shared.connector(namespace) else {
+                return rpc_error(
+                    StatusCode::NOT_FOUND,
+                    -32600,
+                    "No server answers on this path",
+                );
+            };
+            match connect(shared, namespace, &connector).await {
+                Ok(relay) => (relay, true, None),
+                Err(response) => return *response,
             }
         }
     };

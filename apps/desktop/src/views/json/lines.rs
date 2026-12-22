@@ -50,7 +50,7 @@ pub(super) struct Plan {
 
 impl Plan {
     /// The steps from the root to the node of line `ix`.
-    pub fn path(&self, ix: usize) -> Vec<Segment> {
+    pub(super) fn path(&self, ix: usize) -> Vec<Segment> {
         let mut path = Vec::new();
         let mut at = ix;
         loop {
@@ -69,7 +69,7 @@ impl Plan {
     }
 
     /// The fold key of the node of line `ix`.
-    pub fn key_of(&self, path: &[Segment]) -> String {
+    pub(super) fn key_of(&self, path: &[Segment]) -> String {
         path.iter()
             .fold(self.key.clone(), |key, segment| child_key(&key, segment))
     }
@@ -94,9 +94,14 @@ fn is_container(value: &Value) -> bool {
     }
 }
 
-// One node of a tree is planned from the tree's whole context; a struct for
-// a single call site would only rename it.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a struct for the one call site would only rename the tree's context"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a tree of 2^32 lines does not fit in memory"
+)]
 fn push(
     lines: &mut Vec<Line>,
     value: &Value,

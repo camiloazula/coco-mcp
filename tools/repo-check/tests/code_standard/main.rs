@@ -17,6 +17,7 @@
 
 #![expect(
     clippy::expect_used,
+    clippy::panic,
     reason = "a file the scan cannot read fails the test loudly"
 )]
 

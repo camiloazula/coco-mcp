@@ -70,7 +70,10 @@ pub trait Upstream: Send + Sync + 'static {
 }
 
 /// A server just opened, and what it will say.
-#[allow(missing_debug_implementations)]
+#[expect(
+    missing_debug_implementations,
+    reason = "an upstream is a trait object"
+)]
 pub struct Opened {
     /// Where to send messages.
     pub upstream: Arc<dyn Upstream>,

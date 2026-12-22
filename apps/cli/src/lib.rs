@@ -7,9 +7,7 @@
 //! could not compare because one side failed to read it).
 
 #![forbid(unsafe_code)]
-#![allow(clippy::print_stdout, clippy::print_stderr)]
-// unwrap()/expect() are denied in shipped code but fine inside tests.
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
+#![expect(clippy::print_stdout, reason = "a command line prints")]
 
 mod import;
 mod saved;
@@ -18,6 +16,7 @@ mod style;
 mod update;
 
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -754,21 +753,25 @@ fn diff_text(diff: &mcp_diff::SnapshotDiff) -> String {
         } else {
             format!("{kind} {}", change.name)
         };
-        out.push_str(&format!(
-            "{} {subject}{path}: {}\n",
+        let _ = writeln!(
+            out,
+            "{} {subject}{path}: {}",
             style::paint(
                 severity_style(change.severity),
                 format!("{:<11}", change.severity.label())
             ),
             change.summary
-        ));
+        );
     }
     out
 }
 
 fn with_elapsed(mut raw: Value, elapsed: Duration) -> Value {
     if let Some(obj) = raw.as_object_mut() {
-        obj.insert("_elapsedMs".into(), json!(elapsed.as_millis() as u64));
+        obj.insert(
+            "_elapsedMs".into(),
+            json!(u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)),
+        );
     }
     raw
 }
@@ -840,7 +843,7 @@ fn write_docs(
         return Err("--format names no file to write".into());
     }
     mcp_docs::write(dir, &files).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let ready = mcp_docs::readiness(snapshot, &options.sections);
+    let ready = mcp_docs::readiness(snapshot, options.sections);
     let names: Vec<&str> = files.iter().map(|f| f.name).collect();
     style::status(
         "Wrote",

@@ -8,12 +8,12 @@ pub(super) fn running_label(elapsed: Duration) -> String {
 }
 
 /// `0.4 ms` under ten milliseconds, whole milliseconds above.
-pub fn elapsed_label(elapsed: std::time::Duration) -> String {
+pub(super) fn elapsed_label(elapsed: Duration) -> String {
     let ms = crate::clock::elapsed(elapsed).as_secs_f64() * 1000.0;
     if ms < 10.0 {
         format!("{ms:.1} ms")
     } else {
-        format!("{} ms", ms.round() as u64)
+        format!("{:.0} ms", ms.round())
     }
 }
 

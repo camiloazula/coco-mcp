@@ -67,7 +67,7 @@ pub async fn check(client: &reqwest::Client, url: &str, path: &Path) -> Result<S
     let state = State::update(path, |state| {
         state.checked_at = Some(now);
         if let Ok(Some((release, etag))) = &answer {
-            state.latest = release.clone();
+            state.latest.clone_from(release);
             state.etag.clone_from(etag);
         }
     })?;

@@ -15,14 +15,14 @@ use crate::protocol::{Live, live};
 
 /// A confirmation takes Esc and Enter, a server request takes Enter, and the
 /// window's shortcuts wait while either is open.
-pub fn dialog_keyboard_flow() {
+pub(crate) fn dialog_keyboard_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "to be cleared"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
     live.show(Mode::History);
     live.wait("the call is listed", |s| s.count(Mode::History) == Some(1));
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.request_clear_history(cx)));
+        .update(|cx| live.state.update(cx, AppState::request_clear_history));
     live.ui(|window, _| assert!(window.try_find("confirm-dialog").is_some()));
     // ⌘E would open the edit form behind the dialog.
     live.ui(|window, cx| window.press("cmd-e", cx));
@@ -40,7 +40,7 @@ pub fn dialog_keyboard_flow() {
     );
 
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.request_clear_history(cx)));
+        .update(|cx| live.state.update(cx, AppState::request_clear_history));
     live.ui(|window, cx| window.press("enter", cx));
     live.wait("Enter confirms", |s| {
         s.confirm.is_none() && s.count(Mode::History) == Some(0)
@@ -66,12 +66,12 @@ pub fn dialog_keyboard_flow() {
 
 /// An empty list, a filter that hides everything and an empty log each say
 /// so rather than show a blank.
-pub fn empty_states_flow() {
+pub(crate) fn empty_states_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.show(Mode::Tools);
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter("no such tool".into(), cx))
+            .update(cx, |s, cx| s.set_filter("no such tool".into(), cx));
     });
     live.ui(|window, _| {
         assert!(window.try_find("list-empty").is_some(), "filtered out");
@@ -84,7 +84,7 @@ pub fn empty_states_flow() {
     snap(&mut live.cx, live.handle, "46-nothing-matches");
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter(String::new(), cx))
+            .update(cx, |s, cx| s.set_filter(String::new(), cx));
     });
     live.ui(|window, _| assert!(window.try_find("list-empty").is_none()));
 
@@ -100,7 +100,7 @@ pub fn empty_states_flow() {
                 s.toggle_drawer(cx);
             }
             s.set_log_filter(LogFilter::Errors, cx);
-        })
+        });
     });
     live.ui(|window, _| {
         assert!(window.try_find("log-empty").is_some(), "no errors logged");
@@ -108,11 +108,11 @@ pub fn empty_states_flow() {
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
             s.set_log_filter(LogFilter::All, cx);
-        })
+        });
     });
     live.ui(|window, _| assert!(window.try_find("log-empty").is_none()));
     live.cx
-        .update(|cx| live.state.update(cx, |s, cx| s.clear_log(cx)));
+        .update(|cx| live.state.update(cx, AppState::clear_log));
     live.ui(|window, _| {
         assert!(window.try_find("log-empty").is_some(), "cleared");
     });
@@ -121,7 +121,7 @@ pub fn empty_states_flow() {
 /// A resource is listed by its URI until the button after the count switches
 /// the list to display names; the filter finds it by either, and its
 /// declaration is one tab away.
-pub fn titles_and_declaration_flow() {
+pub(crate) fn titles_and_declaration_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.ui(|window, _| assert!(window.try_find("server-rows").is_some()));
     live.show(Mode::Resources);
@@ -137,7 +137,7 @@ pub fn titles_and_declaration_flow() {
     for needle in ["text/hello", "hello"] {
         live.cx.update(|cx| {
             live.state
-                .update(cx, |s, cx| s.set_filter(needle.into(), cx))
+                .update(cx, |s, cx| s.set_filter(needle.into(), cx));
         });
         assert_eq!(
             live.cx.update(|cx| live.state.read(cx).items().len()),
@@ -148,12 +148,12 @@ pub fn titles_and_declaration_flow() {
     live.ui(|window, cx| window.click("display-names", cx));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter(String::new(), cx))
+            .update(cx, |s, cx| s.set_filter(String::new(), cx));
     });
     assert_eq!(label(&mut live), "mock://text/hello", "back to the URI");
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_filter("text/hello".into(), cx))
+            .update(cx, |s, cx| s.set_filter("text/hello".into(), cx));
     });
     live.select(Mode::Resources, "mock://text/hello");
     live.ui(|window, _| {
@@ -175,7 +175,7 @@ pub fn titles_and_declaration_flow() {
 /// after another in one scrolling column: a long block is capped at
 /// [`MAX_TREE_ROWS`] and scrolls inside, and the blocks under it follow
 /// right away and are drawn once scrolled to.
-pub fn schema_blocks_flow() {
+pub(crate) fn schema_blocks_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Tools, "declared");
     live.ui(|window, cx| window.click("tab-schema", cx));
@@ -222,7 +222,7 @@ pub fn schema_blocks_flow() {
 /// A wheel over a tree that scrolls inside the tab moves the tree and not
 /// the tab around it, until the tree reaches its end; then the tab takes
 /// the wheel.
-pub fn tree_takes_the_wheel_flow() {
+pub(crate) fn tree_takes_the_wheel_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Tools, "declared");
     live.ui(|window, cx| window.click("tab-schema", cx));
@@ -255,7 +255,7 @@ pub fn tree_takes_the_wheel_flow() {
             row("outschema", "$.properties.id"),
             2. * LINE_HEIGHT,
             cx,
-        )
+        );
     });
     live.ui(|window, _| {
         assert_eq!(top(window, row("schema", "$")), tab, "the tab stays put");
@@ -334,7 +334,7 @@ pub fn tree_takes_the_wheel_flow() {
 /// row of a long result can be scrolled to and is drawn inside it; the
 /// split used to be as tall as the whole pane and overflowed it by the
 /// height of the header and toolbar, the last rows with it.
-pub fn response_fits_the_pane_flow() {
+pub(crate) fn response_fits_the_pane_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("rows", json!({"count": 200}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -377,7 +377,7 @@ pub fn response_fits_the_pane_flow() {
 
 /// A recorded call cannot be replayed without a session, and the row says
 /// why instead of ignoring the press.
-pub fn replay_needs_session_flow() {
+pub(crate) fn replay_needs_session_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "again"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -408,7 +408,7 @@ pub fn replay_needs_session_flow() {
 /// The drawer's level dropdown hides server log messages below the chosen
 /// level, those already shown included, keeps rows without a level, and asks
 /// the server to send from that level.
-pub fn log_level_filter_flow() {
+pub(crate) fn log_level_filter_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("log", json!({"level": "info", "message": "chatty"}));
     assert_eq!(live.text(), "logged=true");
@@ -428,7 +428,7 @@ pub fn log_level_filter_flow() {
     live.ui(|window, cx| window.click("toggle-log", cx));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx))
+            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx));
     });
     live.wait("the server is asked", |s| {
         s.servers[0].log_level.as_deref() == Some("error")
@@ -466,7 +466,7 @@ pub fn log_level_filter_flow() {
 
 /// A plain-text result is a read-only text area, whatever its length, and
 /// on its own it fills the response panel.
-pub fn plain_text_flow() {
+pub(crate) fn plain_text_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("text", json!({"kilobytes": 8}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -491,7 +491,7 @@ pub fn plain_text_flow() {
 
 /// A long Markdown result is rendered in a scrolling document that fills
 /// the response panel, drawn a block at a time as it comes into view.
-pub fn markdown_result_flow() {
+pub(crate) fn markdown_result_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("markdown", json!({"kilobytes": 64}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -503,7 +503,7 @@ pub fn markdown_result_flow() {
     for _ in 0..20 {
         std::thread::sleep(std::time::Duration::from_millis(25));
         live.cx.run_until_parked();
-        live.ui(|window, cx| window.render_frame(cx));
+        live.ui(gpui_kit::test::TestWindowExt::render_frame);
     }
     live.ui(|window, _| {
         assert!(window.try_find(doc.clone()).is_some(), "the document box");
@@ -514,7 +514,7 @@ pub fn markdown_result_flow() {
 
 /// The zoomed drawer takes the columns' place until it is restored; hiding
 /// it drops the zoom; and Esc leaves the drawer as it is.
-pub fn log_zoom_flow() {
+pub(crate) fn log_zoom_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "read me in full"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -570,7 +570,7 @@ pub fn log_zoom_flow() {
 /// ones left, the field's button shows every row again, Esc neither empties
 /// the field nor hides the drawer, and a narrow window keeps the header's
 /// buttons.
-pub fn log_text_filter_flow() {
+pub(crate) fn log_text_filter_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("echo", json!({"text": "Find Me in the log"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -630,7 +630,7 @@ pub fn log_text_filter_flow() {
         assert!(
             live.state.read(cx).drawer_open,
             "the field is not the toggle"
-        )
+        );
     });
     live.ui(|window, cx| window.click_at("log-header", gpui_kit::point(px(60.), px(14.)), cx));
     live.wait("hidden", |s| !s.drawer_open);
@@ -667,7 +667,7 @@ pub fn log_text_filter_flow() {
 
 /// Double-clicking a server disconnects it when connected and connects it
 /// again when off.
-pub fn double_click_server_flow() {
+pub(crate) fn double_click_server_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.ui(|window, cx| window.double_click(("server", 0usize), cx));
     live.wait("it disconnects", |s| s.servers[0].status == Status::Off);

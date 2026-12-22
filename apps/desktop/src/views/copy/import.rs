@@ -54,8 +54,7 @@ impl Workspace {
             };
             let name = path
                 .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "a file".to_owned());
+                .map_or_else(|| "a file".to_owned(), |n| n.to_string_lossy().into_owned());
             let read = cx
                 .background_spawn(async move {
                     let text = std::fs::read_to_string(&path)
@@ -77,6 +76,7 @@ impl Workspace {
         .detach();
     }
 
+    /// Imports the servers of a client config, and says how many came in.
     pub fn import_config(&mut self, text: &str, cx: &mut Context<Self>) {
         match mcp_exchange::read_client_config(text) {
             Ok(config) => {

@@ -18,11 +18,11 @@ use gpui_kit::{
 
 /// Rows a text block takes at most when drawn beside other blocks: about
 /// half a tall window. The block scrolls inside for the rest.
-pub const MAX_ROWS: usize = 30;
+pub(super) const MAX_ROWS: usize = 30;
 
 /// A response's text, as the text area under `id`.
 #[derive(IntoElement)]
-pub struct PlainText {
+pub(super) struct PlainText {
     id: SharedString,
     text: SharedString,
     stamp: u64,
@@ -40,7 +40,7 @@ struct Kept {
 impl PlainText {
     /// `text`, drawn as `id`; `stamp` tells one text from another under the
     /// same id without comparing them.
-    pub fn new(id: impl Into<SharedString>, text: SharedString, stamp: u64) -> Self {
+    pub(super) fn new(id: impl Into<SharedString>, text: SharedString, stamp: u64) -> Self {
         Self {
             id: id.into(),
             text,
@@ -51,7 +51,7 @@ impl PlainText {
 
     /// Fill the height given rather than take the rows the text needs: for
     /// the one block of a response, which has the whole response panel.
-    pub fn fill(mut self, fill: bool) -> Self {
+    pub(super) fn fill(mut self, fill: bool) -> Self {
         self.fill = fill;
         self
     }

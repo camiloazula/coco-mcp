@@ -335,7 +335,7 @@ fn type_label(root: &Value, schema: &Value, depth: usize) -> String {
             } else if resolved.get("properties").is_some() {
                 "object".into()
             } else {
-                reference.clone().unwrap_or_else(|| "any".into())
+                reference.unwrap_or_else(|| "any".into())
             }
         }
     };

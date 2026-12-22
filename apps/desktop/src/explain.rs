@@ -145,12 +145,14 @@ fn is_type_path(inner: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
 
     fn http(auth: AuthRef) -> ServerSpec {
         ServerSpec::Http {
             url: "http://127.0.0.1:9/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth,
         }
     }
@@ -210,7 +212,7 @@ mod tests {
         let stdio = ServerSpec::Stdio {
             command: "nope".into(),
             args: Vec::new(),
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         assert_eq!(

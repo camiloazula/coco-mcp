@@ -25,7 +25,7 @@ pub(super) fn settings(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElemen
     let state = ws.state.clone();
     let edit = accent_button(cx, "Edit server", 24.)
         .id("edit-server-settings")
-        .on_click(move |_, _, cx| state.update(cx, |s, cx| s.show_edit_selected(cx)))
+        .on_click(move |_, _, cx| state.update(cx, crate::state::AppState::show_edit_selected))
         .test_support();
     let body = v_flex()
         .gap(px(6.))

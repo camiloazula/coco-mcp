@@ -22,7 +22,7 @@ use crate::views::{mono, muted};
 const WIDTH: f32 = 300.;
 
 /// The status bar's note, when there is a release to announce.
-pub fn note(cx: &App) -> Option<AnyElement> {
+pub(super) fn note(cx: &App) -> Option<AnyElement> {
     let notice = cx.try_global::<Update>()?.notice()?;
     let t = *tokens(cx);
     let label = format!("{} available", notice.latest.version);
@@ -42,7 +42,7 @@ pub fn note(cx: &App) -> Option<AnyElement> {
 }
 
 /// The popover, when open.
-pub fn render(cx: &App) -> Option<AnyElement> {
+pub(super) fn render(cx: &App) -> Option<AnyElement> {
     let update = cx.try_global::<Update>()?;
     if !update.open {
         return None;

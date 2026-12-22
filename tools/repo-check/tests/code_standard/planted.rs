@@ -75,8 +75,8 @@ fn a_root_file_declares_no_type() {
 #[test]
 fn a_struct_is_wide_past_20_named_fields() {
     let wide = |fields: usize| {
-        let fields: String = (0..fields).map(|n| format!("f{n}: u8, ")).collect();
-        format!("struct Wide {{ {fields} }}")
+        let fields: Vec<String> = (0..fields).map(|n| format!("f{n}: u8")).collect();
+        format!("struct Wide {{ {} }}", fields.join(", "))
     };
     assert_counts("wide-struct", &wide(20), 0);
     assert_counts("wide-struct", &wide(21), 21);
@@ -84,7 +84,10 @@ fn a_struct_is_wide_past_20_named_fields() {
 
 #[test]
 fn a_module_is_wide_past_20_child_modules() {
-    let modules = |count: usize| -> String { (0..count).map(|n| format!("mod m{n};")).collect() };
+    let modules = |count: usize| {
+        let modules: Vec<String> = (0..count).map(|n| format!("mod m{n};")).collect();
+        modules.concat()
+    };
     let tested = format!("{}#[cfg(test)] mod tests;", modules(20));
     assert_counts("wide-module", &tested, 0);
     assert_counts("wide-module", &modules(21), 21);

@@ -121,7 +121,7 @@ impl Workspace {
             (Mode::History, None) => state.selected_call()?.result.as_ref()?,
             _ => return None,
         };
-        let empty = raw.as_object().is_some_and(|o| o.is_empty());
+        let empty = raw.as_object().is_some_and(Map::is_empty);
         (!empty).then(|| mcp_exchange::pretty(raw))
     }
 
@@ -208,7 +208,7 @@ fn export_of(
     kind: Export,
     server: Option<&ServerEntry>,
 ) -> Option<(String, Vec<u8>)> {
-    let name = server.map(|s| s.record.name.as_str()).unwrap_or("");
+    let name = server.map_or("", |s| s.record.name.as_str());
     let (contents, extension) = match kind {
         Export::Snapshot => (mcp_exchange::snapshot_json(server?.snapshot()?), "json"),
         Export::Log => {

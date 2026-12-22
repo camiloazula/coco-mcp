@@ -12,7 +12,7 @@ use crate::theme::tokens;
 use crate::views::{Workspace, kbd};
 
 /// Render the status bar.
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
+pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
     let t = *tokens(cx);
     // A confirmation takes the line for a few seconds: the status bar is
     // already where the app says what just happened.
@@ -101,7 +101,7 @@ fn written_links(cx: &mut Context<Workspace>) -> Vec<AnyElement> {
             .flex_none()
             .text_color(t.accent)
             .cursor_pointer()
-            .hover(|s| s.underline())
+            .hover(Styled::underline)
             .on_click(move |_, _, cx| {
                 if let Err(e) = open::that_detached(&path) {
                     crate::clip::announce_nothing(format!("Cannot open it: {e}"), cx);

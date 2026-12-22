@@ -17,7 +17,7 @@ fn svg(class: &str, shapes: &str) -> String {
 
 /// A wrench for a tool, a page for a resource, braces for a template and a
 /// speech bubble for a prompt.
-pub fn kind(kind: ItemKind) -> String {
+pub(crate) fn kind(kind: ItemKind) -> String {
     match kind {
         ItemKind::Tool => svg(
             "i-tool",
@@ -43,7 +43,7 @@ pub fn kind(kind: ItemKind) -> String {
 }
 
 /// Two links of a chain, for a permalink.
-pub fn link() -> String {
+pub(crate) fn link() -> String {
     svg(
         "i-link",
         "<path d=\"M6.6 9.4l2.8-2.8M7.2 4.6l.9-.9a2.6 2.6 0 0 1 3.7 3.7l-.9.9\
@@ -52,7 +52,7 @@ pub fn link() -> String {
 }
 
 /// Two overlapping sheets, for Copy.
-pub fn copy() -> String {
+pub(crate) fn copy() -> String {
     svg(
         "i-copy",
         "<rect x=\"5.5\" y=\"5.5\" width=\"8\" height=\"8\" rx=\"1.5\"/>\
@@ -62,7 +62,7 @@ pub fn copy() -> String {
 }
 
 /// A sun, shown in the dark theme: the light one is a click away.
-pub fn sun() -> String {
+pub(crate) fn sun() -> String {
     svg(
         "i-sun when-dark",
         "<circle cx=\"8\" cy=\"8\" r=\"2.8\"/><path d=\"M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4\
@@ -71,7 +71,7 @@ pub fn sun() -> String {
 }
 
 /// A crescent moon, shown in the light theme.
-pub fn moon() -> String {
+pub(crate) fn moon() -> String {
     svg(
         "i-moon when-light",
         "<path d=\"M13.4 9.6A5.6 5.6 0 0 1 6.4 2.6a5.6 5.6 0 1 0 7 7z\"/>",
@@ -79,7 +79,7 @@ pub fn moon() -> String {
 }
 
 /// A chevron for a `<summary>`, turned down when it is open.
-pub fn chevron() -> String {
+pub(crate) fn chevron() -> String {
     svg("i-chevron", "<path d=\"M6 3.8l4.2 4.2L6 12.2\"/>")
 }
 

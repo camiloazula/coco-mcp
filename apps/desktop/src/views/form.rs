@@ -255,7 +255,10 @@ mod tests {
     fn paths_resolve_models_and_states() {
         let m = model();
         let mut s = m.initial_state();
-        assert_eq!(model_at(&m, "$.user.name").map(|m| m.kind()), Some("text"));
+        assert_eq!(
+            model_at(&m, "$.user.name").map(FormModel::kind),
+            Some("text")
+        );
         assert!(model_at(&m, "$.flag").is_some());
         assert!(model_at(&m, "$.nope").is_none());
         assert_eq!(trail_of("$.user.tags", &m), vec![0, 1]);

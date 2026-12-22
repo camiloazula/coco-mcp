@@ -58,6 +58,8 @@ pub(crate) fn row_entries(row: &LogRow, spec: &ServerSpec) -> Vec<MenuEntry> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use crate::state::{LOG_PAYLOAD_LIMIT, log_row, size_label};
     use mcp_core::{Direction, EventKind, EventSink};
@@ -66,7 +68,7 @@ mod tests {
     fn http() -> ServerSpec {
         ServerSpec::Http {
             url: "https://api.example.com/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::Bearer {
                 keyring_id: "remote-token".into(),
             },
@@ -77,7 +79,7 @@ mod tests {
         ServerSpec::Stdio {
             command: "weather".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         }
     }

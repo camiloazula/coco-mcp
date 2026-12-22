@@ -2,34 +2,35 @@
 //! PNGs to `target/screenshots/` for design review. Also asserts the frame
 //! renders and that key elements exist. Skipped on other platforms.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stderr)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::print_stderr,
+    reason = "a flow fails loudly, and a skipped one says so"
+)]
 
-#[cfg(target_os = "macos")]
 #[path = "flows/protocol.rs"]
 mod protocol;
 
-#[cfg(target_os = "macos")]
 #[path = "flows/stored.rs"]
 mod stored;
 
-#[cfg(target_os = "macos")]
 #[path = "flows/interaction.rs"]
 mod interaction;
 
-#[cfg(target_os = "macos")]
 #[path = "flows/unhappy.rs"]
 mod unhappy;
 
-#[cfg(target_os = "macos")]
 #[path = "flows/eras.rs"]
 mod eras;
 
-#[cfg(target_os = "macos")]
 #[path = "flows/gateway.rs"]
 mod gateway;
 
-#[cfg(target_os = "macos")]
 mod macos {
+    use std::collections::BTreeMap;
+    use std::fmt::Write as _;
     use std::path::PathBuf;
 
     use coco_mcp::persistence::Persistence;
@@ -89,7 +90,7 @@ mod macos {
             let spec = ServerSpec::Stdio {
                 command: name.into(),
                 args: vec![],
-                env: Default::default(),
+                env: BTreeMap::default(),
                 cwd: None,
             };
             state.add_demo_server(name, spec, status);
@@ -625,7 +626,7 @@ mod macos {
         let spec = ServerSpec::Stdio {
             command: mock.display().to_string(),
             args: vec!["--schema".into(), "v1".into()],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let record = store
@@ -635,7 +636,7 @@ mod macos {
             let spec = ServerSpec::Stdio {
                 command: "in-process".into(),
                 args: vec![],
-                env: Default::default(),
+                env: BTreeMap::default(),
                 cwd: None,
             };
             let session = mcp_core::Session::connect_with_transport(
@@ -830,7 +831,7 @@ mod macos {
         .unwrap();
         // Hover the pencil long enough for its caption to appear.
         cx.update_window(handle.into(), |_, window, cx| {
-            window.hover("edit-server", cx)
+            window.hover("edit-server", cx);
         })
         .unwrap();
         for _ in 0..12 {
@@ -960,7 +961,7 @@ mod macos {
         let spec = ServerSpec::Stdio {
             command: mock.display().to_string(),
             args: vec!["--schema".into(), "v1".into()],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let record = store
@@ -1058,7 +1059,7 @@ mod macos {
         let weather = ServerSpec::Stdio {
             command: "weather".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         store.add_server("weather", &weather, &policy).unwrap();
@@ -1093,7 +1094,7 @@ mod macos {
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             // Off, the pane is its settings already; open the edit screen itself.
-            state.update(cx, |s, cx| s.show_edit_selected(cx));
+            state.update(cx, AppState::show_edit_selected);
             window.render_frame(cx);
         })
         .unwrap();
@@ -1215,7 +1216,7 @@ mod macos {
         let store = mcp_store::Store::open_in_memory().unwrap();
         let remote = ServerSpec::Http {
             url: "https://remote.test/mcp".into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth: mcp_core::AuthRef::Bearer {
                 keyring_id: "remote-token".into(),
             },
@@ -1250,7 +1251,7 @@ mod macos {
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             // Off, the pane is its settings already; open the edit screen itself.
-            state.update(cx, |s, cx| s.show_edit_selected(cx));
+            state.update(cx, AppState::show_edit_selected);
             window.render_frame(cx);
             assert!(
                 window.find("token").value().unwrap_or_default().is_empty(),
@@ -1275,11 +1276,11 @@ mod macos {
         assert_eq!(secrets.get("remote-token").unwrap().as_deref(), Some("old"));
 
         // A token typed before the read lands is not overwritten by it.
-        cx.update(|cx| state.update(cx, |s, cx| s.cancel_add_server(cx)));
+        cx.update(|cx| state.update(cx, AppState::cancel_add_server));
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             // Off, the pane is its settings already; open the edit screen itself.
-            state.update(cx, |s, cx| s.show_edit_selected(cx));
+            state.update(cx, AppState::show_edit_selected);
             window.render_frame(cx);
             window.click("token", cx);
             window.input("typed", cx);
@@ -1295,7 +1296,7 @@ mod macos {
 
         cx.update(|cx| {
             cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("before".into()));
-            workspace.update(cx, |ws, cx| ws.copy_bearer_token(cx));
+            workspace.update(cx, Workspace::copy_bearer_token);
             assert_eq!(
                 cx.read_from_clipboard()
                     .and_then(|item| item.text())
@@ -1320,7 +1321,7 @@ mod macos {
             let spec = ServerSpec::Stdio {
                 command: name.into(),
                 args: vec![],
-                env: Default::default(),
+                env: BTreeMap::default(),
                 cwd: None,
             };
             let record = store.add_server(name, &spec, &policy).unwrap();
@@ -1503,7 +1504,7 @@ mod macos {
             args: ["--schema", "v1", "--no-templates", "--broken-resources"]
                 .map(String::from)
                 .to_vec(),
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let record = store
@@ -1595,7 +1596,7 @@ mod macos {
         let spec = ServerSpec::Stdio {
             command: "files".into(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let ix = model.add_demo_server("files", spec, Status::Connected);
@@ -1708,7 +1709,7 @@ mod macos {
             window.click(("item", 3usize), cx);
             assert_eq!(state.read(cx).selected_name().as_deref(), Some("tool-0003"));
 
-            let down = gpui_kit::point(px(0.), px(-2800.));
+            let down = point(px(0.), px(-2800.));
             window.scroll("item-rows", gpui_kit::ScrollDelta::Pixels(down), cx);
             window.render_frame(cx);
             assert!(window.try_find(("item", 100usize)).is_some(), "scrolled");
@@ -1762,7 +1763,7 @@ mod macos {
         let store = mcp_store::Store::open_in_memory().unwrap();
         let http = |url: &str, auth| ServerSpec::Http {
             url: url.into(),
-            headers: Default::default(),
+            headers: BTreeMap::default(),
             auth,
         };
         let policy = mcp_core::ServerRequestPolicy::default();
@@ -1824,7 +1825,7 @@ mod macos {
             state.update(cx, |s, cx| {
                 s.servers[0].record = saved.clone();
                 cx.notify();
-            })
+            });
         });
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
@@ -1836,7 +1837,7 @@ mod macos {
         cx.run_until_parked();
         match store.get_server(&alpha.id).unwrap().unwrap().spec {
             ServerSpec::Http { auth, .. } => {
-                assert_eq!(auth, oauth, "the entry holding the login is kept")
+                assert_eq!(auth, oauth, "the entry holding the login is kept");
             }
             other => panic!("expected an HTTP spec, got {other:?}"),
         }
@@ -1880,7 +1881,7 @@ mod macos {
 
     fn edit_form_round_trip_flow() {
         let store = mcp_store::Store::open_in_memory().unwrap();
-        let stored_env: std::collections::BTreeMap<String, String> = [
+        let stored_env: BTreeMap<String, String> = [
             ("LOG", "debug"),
             (
                 "CERT",
@@ -1913,7 +1914,7 @@ mod macos {
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             // Off, the pane is its settings already; open the edit screen itself.
-            state.update(cx, |s, cx| s.show_edit_selected(cx));
+            state.update(cx, AppState::show_edit_selected);
             window.render_frame(cx);
             assert!(
                 window.try_find("cwd").is_some(),
@@ -1937,7 +1938,7 @@ mod macos {
 
         cx.update_window(handle.into(), |_, window, cx| {
             // Off, the pane is its settings already; open the edit screen itself.
-            state.update(cx, |s, cx| s.show_edit_selected(cx));
+            state.update(cx, AppState::show_edit_selected);
             window.render_frame(cx);
             window.click("command", cx);
             window.press("cmd-a", cx);
@@ -1993,7 +1994,7 @@ mod macos {
         let spec = ServerSpec::Stdio {
             command: "srv".into(),
             args: vec!["--verbose".into(), "server name".into()],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: Some("/tmp/work dir".into()),
         };
         let record = store
@@ -2013,7 +2014,7 @@ mod macos {
             window.click(("server", 0usize), cx);
             window.render_frame(cx);
             // Off, the pane is its settings already; open the edit screen itself.
-            state.update(cx, |s, cx| s.show_edit_selected(cx));
+            state.update(cx, AppState::show_edit_selected);
         })
         .unwrap();
         cx.run_until_parked();
@@ -2078,7 +2079,7 @@ mod macos {
             assert!(window.find("cwd").value().unwrap_or_default().is_empty());
         })
         .unwrap();
-        cx.update(|cx| state.update(cx, |s, cx| s.show_edit_selected(cx)));
+        cx.update(|cx| state.update(cx, AppState::show_edit_selected));
         cx.run_until_parked();
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
@@ -2121,7 +2122,7 @@ mod macos {
             ServerSpec::Stdio {
                 command: mock.display().to_string(),
                 args: vec!["--bogus".into()],
-                env: Default::default(),
+                env: BTreeMap::default(),
                 cwd: None,
             },
             Status::Off,
@@ -2197,7 +2198,7 @@ mod macos {
         let stdio = |command: String, args: Vec<String>| ServerSpec::Stdio {
             command,
             args,
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         let bridge = coco_mcp::bridge::Bridge::new().unwrap();
@@ -2249,7 +2250,7 @@ mod macos {
         let counted = changes.clone();
         let counting = cx.update(|cx| {
             cx.subscribe(&state, move |_, _: &Changed, _| {
-                counted.set(counted.get() + 1)
+                counted.set(counted.get() + 1);
             })
         });
         let key = (id.clone(), Mode::Tools, "log".to_owned());
@@ -2367,7 +2368,7 @@ mod macos {
             state.update(cx, |s, cx| {
                 s.request_delete_selected(cx);
                 s.confirm(cx);
-            })
+            });
         });
         for _ in 0..200 {
             std::thread::sleep(Duration::from_millis(25));
@@ -2503,7 +2504,7 @@ mod macos {
         // takes them all away.
         let rows = "hist:call-large$.rows";
         cx.update_window(handle.into(), |_, window, cx| {
-            let bottom = gpui_kit::point(px(0.), px(-4_000_000.));
+            let bottom = point(px(0.), px(-4_000_000.));
             window.scroll(row(0), gpui_kit::ScrollDelta::Pixels(bottom), cx);
             window.render_frame(cx);
             assert!(
@@ -2514,7 +2515,7 @@ mod macos {
                 window.try_find(row(0)).is_none(),
                 "the start is out of view"
             );
-            let top = gpui_kit::point(px(0.), px(4_000_000.));
+            let top = point(px(0.), px(4_000_000.));
             window.scroll(row(19_999), gpui_kit::ScrollDelta::Pixels(top), cx);
             window.render_frame(cx);
             assert!(window.try_find(row(0)).is_some(), "and back");
@@ -2564,7 +2565,7 @@ mod macos {
         let spec = ServerSpec::Stdio {
             command: mock.display().to_string(),
             args: vec![],
-            env: Default::default(),
+            env: BTreeMap::default(),
             cwd: None,
         };
         model.add_demo_server("mock", spec, Status::Off);
@@ -3138,7 +3139,7 @@ mod macos {
         }
         let (total, filter) = cx.update(|cx| {
             let s = state.read(cx);
-            (s.server().map(|e| e.log().len()).unwrap_or(0), s.log_filter)
+            (s.server().map_or(0, |e| e.log().len()), s.log_filter)
         });
         assert!(
             rows >= 2,
@@ -3256,7 +3257,7 @@ mod macos {
             "remote",
             ServerSpec::Http {
                 url: "https://api.example.com/mcp".into(),
-                headers: Default::default(),
+                headers: BTreeMap::default(),
                 auth: AuthRef::Bearer {
                     keyring_id: "remote-token".into(),
                 },
@@ -3359,7 +3360,7 @@ mod macos {
         assert!(!curl.contains("s3cret"), "the token stays in the keyring");
         assert!(curl.contains("text/event-stream"), "{curl}");
         // The one action named for the token does produce it.
-        let token = cx.update(|cx| workspace.read_with(cx, |ws, cx| ws.bearer_token(cx)));
+        let token = cx.update(|cx| workspace.read_with(cx, Workspace::bearer_token));
         assert_eq!(token.as_deref(), Some("s3cret"));
 
         // A client configuration read back in: the servers it names are added,
@@ -3423,7 +3424,7 @@ mod macos {
                 s.servers[remote].push_log(log_row(&event).unwrap());
                 s.drawer_open = true;
                 cx.notify();
-            })
+            });
         });
         // The drawer follows the newest row, so address the one just logged.
         let newest = cx.update(|cx| state.read(cx).servers[remote].log().len() - 1);
@@ -3483,7 +3484,7 @@ mod macos {
             state.update(cx, |s, cx| {
                 s.servers[remote].push_log(row);
                 cx.notify();
-            })
+            });
         });
         let newest = cx.update(|cx| state.read(cx).servers[remote].log().len() - 1);
         cx.update_window(handle.into(), |_, window, cx| {
@@ -3863,7 +3864,7 @@ mod macos {
             (Box::new(ToggleDisplayNames), (false, true, false, true)),
         ] {
             cx.update_window(main.into(), |_, window, cx| {
-                window.dispatch_action(action, cx)
+                window.dispatch_action(action, cx);
             })
             .unwrap();
             cx.run_until_parked();
@@ -3905,7 +3906,7 @@ mod macos {
         // The × closes it too.
         open_settings_sheet(&mut cx, main);
         cx.update_window(main.into(), |_, window, cx| {
-            window.click("close-settings", cx)
+            window.click("close-settings", cx);
         })
         .unwrap();
         cx.run_until_parked();
@@ -3931,7 +3932,7 @@ mod macos {
             Box::new(OpenSettings),
         ] {
             cx.update_window(about.into(), |_, window, cx| {
-                window.dispatch_action(action, cx)
+                window.dispatch_action(action, cx);
             })
             .unwrap();
             cx.run_until_parked();
@@ -3940,7 +3941,7 @@ mod macos {
         assert!(sheet_open(&mut cx, main), "Settings, from About");
         // The palette asked for over the sheet takes its place.
         cx.update_window(main.into(), |_, window, cx| {
-            window.dispatch_action(Box::new(CommandPalette), cx)
+            window.dispatch_action(Box::new(CommandPalette), cx);
         })
         .unwrap();
         cx.run_until_parked();
@@ -4034,7 +4035,7 @@ mod macos {
                 s.drawer_open = true;
                 s.drawer_zoomed = true;
                 cx.notify();
-            })
+            });
         });
         open_settings_sheet(&mut cx, main);
         press_in(&mut cx, main, "escape");
@@ -4058,7 +4059,7 @@ mod macos {
             cx.set_global(
                 Update::fixed(bridge.clone(), Channel::Homebrew, State::default())
                     .with_env_off(true),
-            )
+            );
         });
         let state = cx.update(|cx| cx.new(|_| AppState::new(Some(bridge), None)));
         let main = settings_main(&mut cx, &state);
@@ -4294,7 +4295,10 @@ mod macos {
             let mut s = String::new();
             let mut n = 1;
             while s.len() < bytes {
-                s.push_str(&format!("Line {n}: the quick brown fox jumps over the lazy dog and reads the log again.\n"));
+                let _ = writeln!(
+                    s,
+                    "Line {n}: the quick brown fox jumps over the lazy dog and reads the log again."
+                );
                 n += 1;
             }
             s
@@ -4304,7 +4308,10 @@ mod macos {
             let mut s = String::from("# Long\n\n");
             let mut n = 1;
             while s.len() < bytes {
-                s.push_str(&format!("## Section {n}\n\nParagraph {n} with **bold** and `code`.\n\n- one\n- two\n\n```json\n{{\"n\": {n}}}\n```\n\n"));
+                let _ = write!(
+                    s,
+                    "## Section {n}\n\nParagraph {n} with **bold** and `code`.\n\n- one\n- two\n\n```json\n{{\"n\": {n}}}\n```\n\n"
+                );
                 n += 1;
             }
             json!({"content": [{"type": "resource", "resource": {"uri": "mock://md/long", "mimeType": "text/markdown", "text": s}}]})
@@ -4343,7 +4350,7 @@ mod macos {
                 let reveal = gpui_kit::SharedString::from(format!("hist:{id}-reveal"));
                 if window.try_find(reveal.clone()).is_some() {
                     let t = std::time::Instant::now();
-                    window.click(reveal.clone(), cx);
+                    window.click(reveal, cx);
                     let clicked = t.elapsed();
                     window.render_frame(cx);
                     eprintln!(
@@ -4387,20 +4394,14 @@ mod macos {
                 }
                 let root = format!("hist:{id}{tree}$");
                 let key = gpui_kit::SharedString::from(if tree == "c0" {
-                    root.clone()
+                    root
                 } else {
                     format!("{root}.rows")
                 });
                 if window.try_find(key.clone()).is_some() {
-                    window.click(key.clone(), cx);
+                    window.click(key, cx);
                     window.render_frame(cx);
                     time(window, cx, "root folded");
-                    let deeper = gpui_kit::SharedString::from(format!("{key}[+2000]"));
-                    if false && window.try_find(deeper.clone()).is_some() {
-                        window.click(deeper.clone(), cx);
-                        window.render_frame(cx);
-                        time(window, cx, "4000 rows");
-                    }
                 }
             })
             .unwrap();
@@ -4457,7 +4458,7 @@ mod macos {
         }
     }
 
-    pub fn run() {
+    pub(crate) fn run() {
         if std::env::var_os("COCO_TIMING").is_some() {
             timing_flow();
             return;
@@ -4680,8 +4681,10 @@ mod macos {
 }
 
 fn main() {
-    #[cfg(target_os = "macos")]
-    macos::run();
-    #[cfg(not(target_os = "macos"))]
-    eprintln!("screenshots: skipped; no headless renderer on this platform");
+    // Compiled everywhere, so every platform's gate checks the flows.
+    if cfg!(target_os = "macos") {
+        macos::run();
+    } else {
+        eprintln!("screenshots: skipped; no headless renderer on this platform");
+    }
 }

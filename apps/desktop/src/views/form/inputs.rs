@@ -64,8 +64,7 @@ impl ToolForm {
             (FormModel::Unknown { .. }, FormState::Raw(text)) => FormState::Raw(
                 self.editors
                     .get(path)
-                    .map(|e| e.read(cx).value().to_string())
-                    .unwrap_or_else(|| text.clone()),
+                    .map_or_else(|| text.clone(), |e| e.read(cx).value().to_string()),
             ),
             (_, other) => other.clone(),
         }
@@ -74,8 +73,7 @@ impl ToolForm {
     pub(super) fn text_at(&self, path: &str, fallback: &str, cx: &Context<Self>) -> String {
         self.inputs
             .get(path)
-            .map(|i| i.read(cx).value().to_string())
-            .unwrap_or_else(|| fallback.to_owned())
+            .map_or_else(|| fallback.to_owned(), |i| i.read(cx).value().to_string())
     }
 
     /// Structural change: capture leaf values first, then drop stale entities.

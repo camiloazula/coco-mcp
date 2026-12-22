@@ -13,7 +13,7 @@ use rmcp::model::{
     RequestMetaObject, ServerResult, SubscribeRequestParams, UnsubscribeRequestParams,
 };
 // Logging is deprecated by SEP-2577 but still what servers implement.
-#[allow(deprecated)]
+#[expect(deprecated, reason = "servers still use what SEP-2577 deprecated")]
 use rmcp::model::{LoggingLevel, SetLevelRequestParams};
 use rmcp::service::{
     ClientInitializeError, ClientLifecycleMode, PeerRequestOptions, RunningService,
@@ -227,7 +227,7 @@ struct Inner {
     peer: Peer<RoleClient>,
     sink: EventSink,
     state: watch::Sender<ConnectionState>,
-    cancel: tokio_util::sync::CancellationToken,
+    cancel: CancellationToken,
     era: Era,
     /// Answers the input requests of a round trip, as it answers a legacy
     /// server's own requests.
@@ -241,18 +241,18 @@ struct Inner {
     /// so a request given up on is struck from it (see `send`).
     heard: Heard,
     // Kept so the tasks are aborted when the last handle drops.
-    _stderr_task: Option<tokio::task::JoinHandle<()>>,
+    stderr_task: Option<tokio::task::JoinHandle<()>>,
     _wait_task: tokio::task::JoinHandle<()>,
-    _keepalive_task: Option<tokio::task::JoinHandle<()>>,
+    keepalive_task: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl Drop for Inner {
     fn drop(&mut self) {
         self.cancel.cancel();
-        if let Some(task) = &self._stderr_task {
+        if let Some(task) = &self.stderr_task {
             task.abort();
         }
-        if let Some(task) = &self._keepalive_task {
+        if let Some(task) = &self.keepalive_task {
             task.abort();
         }
     }
@@ -385,7 +385,7 @@ impl Session {
             options.policy.clone(),
             Implementation::new(options.client_name.clone(), options.client_version.clone()),
         );
-        let cancel = tokio_util::sync::CancellationToken::new();
+        let cancel = CancellationToken::new();
         let mut started = start(
             handler.clone(),
             opened,
@@ -548,9 +548,9 @@ impl Session {
                 listener,
                 request_timeout: options.request_timeout,
                 heard,
-                _stderr_task: stderr_task,
+                stderr_task,
                 _wait_task: wait_task,
-                _keepalive_task: keepalive_task,
+                keepalive_task,
             }),
         })
     }
@@ -612,7 +612,7 @@ impl Session {
     /// What every request of this session carries besides its params: on a
     /// modern session, the log level last chosen, which 2026-07-28 sends in
     /// each request's `_meta` rather than with `logging/setLevel`.
-    #[allow(deprecated)]
+    #[expect(deprecated, reason = "servers still use what SEP-2577 deprecated")]
     fn request_options(&self) -> PeerRequestOptions {
         let level = self
             .inner
@@ -1102,14 +1102,14 @@ impl Session {
             .await?;
         let elapsed = started.elapsed();
         let raw = serde_json::to_value(&result)?;
-        Ok(PromptOutcome { elapsed, raw })
+        Ok(PromptOutcome { raw, elapsed })
     }
 
     /// Subscribe to changes of `uri`: `resources/subscribe` on a legacy
     /// session; on a modern one, the `subscriptions/listen` stream opened
     /// again with `uri` in it, which fails when the server leaves it out.
     /// Changes arrive as [`EventKind::ResourceUpdated`] either way.
-    #[allow(deprecated)]
+    #[expect(deprecated, reason = "servers still use what SEP-2577 deprecated")]
     pub async fn subscribe_resource(&self, uri: &str) -> Result<()> {
         if let Some(listener) = &self.inner.listener {
             return listener.subscribe(uri).await;
@@ -1123,7 +1123,7 @@ impl Session {
     }
 
     /// Cancel a resource subscription (see [`Self::subscribe_resource`]).
-    #[allow(deprecated)]
+    #[expect(deprecated, reason = "servers still use what SEP-2577 deprecated")]
     pub async fn unsubscribe_resource(&self, uri: &str) -> Result<()> {
         if let Some(listener) = &self.inner.listener {
             return listener.unsubscribe(uri).await;
@@ -1141,7 +1141,7 @@ impl Session {
     /// modern one sends nothing now: it keeps the level and puts it in the
     /// `_meta` of every request after, and its server sends log messages
     /// only while one of them runs.
-    #[allow(deprecated)]
+    #[expect(deprecated, reason = "servers still use what SEP-2577 deprecated")]
     pub async fn set_log_level(&self, level: &str) -> Result<()> {
         let parsed: LoggingLevel = serde_json::from_value(Value::String(level.to_owned()))
             .map_err(|_| Error::InvalidArguments(format!("unknown log level `{level}`")))?;
@@ -1179,9 +1179,10 @@ impl Session {
             )?);
         }
         let request = ClientRequest::CompleteRequest(CompleteRequest::new(params));
-        let result = match self.send(request, &RequestControl::new()).await? {
-            ServerResult::CompleteResult(result) => result,
-            _ => return Err(Error::Transport("unexpected response".into())),
+        let ServerResult::CompleteResult(result) =
+            self.send(request, &RequestControl::new()).await?
+        else {
+            return Err(Error::Transport("unexpected response".into()));
         };
         Ok(Completion {
             values: result.completion.values,
@@ -1194,7 +1195,6 @@ impl Session {
     /// (`notifications/roots/list_changed`), so it asks for them again. A
     /// modern session sends nothing: 2026-07-28 has no such notification, and
     /// its server receives the roots when it asks during a request.
-    #[allow(deprecated)]
     pub async fn notify_roots_changed(&self) -> Result<()> {
         if self.inner.era == Era::Modern {
             return Ok(());
@@ -1260,7 +1260,9 @@ async fn keepalive_loop(
                 () = cancel.cancelled() => return,
             }
         }
-        let ping = peer.send_request(ClientRequest::PingRequest(Default::default()));
+        let ping = peer.send_request(ClientRequest::PingRequest(
+            rmcp::model::RequestNoParam::default(),
+        ));
         let answered = tokio::select! {
             answered = tokio::time::timeout(interval, ping) => answered,
             () = cancel.cancelled() => return,

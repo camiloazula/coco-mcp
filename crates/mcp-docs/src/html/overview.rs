@@ -4,7 +4,7 @@
 
 use super::*;
 
-pub(super) fn overview(out: &mut String, snapshot: &Snapshot, sections: &Sections, parts: &[Part]) {
+pub(super) fn overview(out: &mut String, snapshot: &Snapshot, sections: Sections, parts: &[Part]) {
     out.push_str(
         "<section class=\"overview\" id=\"overview\" aria-labelledby=\"overview-title\">\
          <h2 class=\"label\" id=\"overview-title\">Overview</h2>\n<ul class=\"counts\">",

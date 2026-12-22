@@ -46,7 +46,7 @@ impl Parts {
 
     /// Remove the parts, written or not. Every one is tried; the first
     /// failure is returned.
-    fn remove(&self, entries: &dyn SecretStore, key: &str) -> std::result::Result<(), String> {
+    fn remove(&self, entries: &dyn SecretStore, key: &str) -> Result<(), String> {
         let mut removed = Ok(());
         for index in 0..self.count {
             removed = removed.and(entries.delete(&self.entry(key, index)));
@@ -61,10 +61,7 @@ fn parts_of(entries: &dyn SecretStore, key: &str) -> Option<Parts> {
 }
 
 /// Read the secret under `key`, joining its parts.
-pub(crate) fn get(
-    entries: &dyn SecretStore,
-    key: &str,
-) -> std::result::Result<Option<String>, String> {
+pub(crate) fn get(entries: &dyn SecretStore, key: &str) -> Result<Option<String>, String> {
     let Some(entry) = entries.get(key)? else {
         return Ok(None);
     };
@@ -96,7 +93,7 @@ pub(crate) fn set(
     limit: usize,
     key: &str,
     value: &str,
-) -> std::result::Result<(), String> {
+) -> Result<(), String> {
     let replaced = parts_of(entries, key);
     if value.encode_utf16().count() <= limit && !value.starts_with(HEADER) {
         entries.set(key, value)?;
@@ -128,7 +125,7 @@ pub(crate) fn set(
 
 /// Remove the secret under `key` and its parts. The parts go first, so a
 /// removal that fails midway can be tried again.
-pub(crate) fn delete(entries: &dyn SecretStore, key: &str) -> std::result::Result<(), String> {
+pub(crate) fn delete(entries: &dyn SecretStore, key: &str) -> Result<(), String> {
     if let Some(parts) = parts_of(entries, key) {
         parts.remove(entries, key)?;
     }
@@ -170,11 +167,11 @@ mod tests {
     }
 
     impl SecretStore for Capped {
-        fn get(&self, key: &str) -> std::result::Result<Option<String>, String> {
+        fn get(&self, key: &str) -> Result<Option<String>, String> {
             self.entries.get(key)
         }
 
-        fn set(&self, key: &str, value: &str) -> std::result::Result<(), String> {
+        fn set(&self, key: &str, value: &str) -> Result<(), String> {
             if self.full.load(Ordering::Relaxed) {
                 return Err("full".into());
             }
@@ -184,7 +181,7 @@ mod tests {
             self.entries.set(key, value)
         }
 
-        fn delete(&self, key: &str) -> std::result::Result<(), String> {
+        fn delete(&self, key: &str) -> Result<(), String> {
             self.entries.delete(key)
         }
     }

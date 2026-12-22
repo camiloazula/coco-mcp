@@ -105,7 +105,7 @@ pub struct AddServerForm {
 
 /// Auth choice for HTTP servers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AuthKind {
+pub(super) enum AuthKind {
     /// No credentials.
     None,
     /// Bearer token kept in the keyring.
@@ -160,7 +160,7 @@ impl AddServerForm {
         let mut protocol = ProtocolMode::default();
         let mut editing = None;
         if let Some(record) = existing {
-            name_v = record.name.clone();
+            name_v.clone_from(&record.name);
             protocol = record.protocol;
             match &record.spec {
                 ServerSpec::Stdio {
@@ -186,7 +186,7 @@ impl AddServerForm {
                     auth: auth_ref,
                 } => {
                     stdio = false;
-                    url_v = url.clone();
+                    url_v.clone_from(url);
                     headers_v = join_pairs(headers, ':');
                     stored_headers = Some(headers.clone());
                     auth = match auth_ref {
@@ -199,7 +199,7 @@ impl AddServerForm {
                     };
                 }
             }
-            editing = Some(record.id.clone());
+            editing = Some(record.id);
         }
         let command = cx.new(|cx| {
             InputState::new(window, cx)
@@ -374,7 +374,7 @@ impl AddServerForm {
         let t = *tokens(cx);
         h_flex()
             .gap(px(16.))
-            .when(top, |el| el.items_start())
+            .when(top, Styled::items_start)
             .child(
                 div()
                     .w(px(140.))

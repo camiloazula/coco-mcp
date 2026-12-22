@@ -2,8 +2,14 @@
 //! what works differently once connected: input requests, subscriptions,
 //! the log level, roots.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test fails loudly"
+)]
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -21,7 +27,7 @@ fn spec() -> ServerSpec {
     ServerSpec::Stdio {
         command: "in-process".into(),
         args: vec![],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     }
 }
@@ -129,7 +135,7 @@ async fn a_snapshot_reads_the_same_in_either_era() {
         "{:?}",
         modern.list_failures
     );
-    let mut same_version = modern.clone();
+    let mut same_version = modern;
     same_version.protocol_version = legacy.protocol_version.clone();
     assert_eq!(same_version.content(), legacy.content());
 }

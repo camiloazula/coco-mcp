@@ -15,7 +15,7 @@ use crate::clip;
 use crate::theme::tokens;
 
 /// The overlay, when a menu is open.
-pub fn render(cx: &App) -> Option<AnyElement> {
+pub(super) fn render(cx: &App) -> Option<AnyElement> {
     let (entries, position) = clip::menu(cx)?;
     let t = *tokens(cx);
     let rows = entries.into_iter().enumerate().map(|(ix, entry)| {
@@ -33,7 +33,7 @@ pub fn render(cx: &App) -> Option<AnyElement> {
                 clip::copy(entry.text.clone(), &entry.what, cx);
                 clip::close_menu(cx);
             })
-            .child(entry.label.clone())
+            .child(entry.label)
             .test_support()
     });
     Some(

@@ -4,6 +4,7 @@
 //! Server view and roots, and requests a server withdraws. Each drives the
 //! real UI against the mock server binary.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use coco_mcp::calls::ResponseStatus;
@@ -45,7 +46,7 @@ pub(crate) fn live_in(
     let spec = ServerSpec::Stdio {
         command: mock.display().to_string(),
         args: args.iter().map(|a| (*a).to_owned()).collect(),
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     };
     store
@@ -178,7 +179,7 @@ impl Live {
 
 /// A call that reports progress shows it with a running clock, and Cancel
 /// (the button, then ⌘.) stops it and tells the server.
-pub fn cancel_and_progress_flow() {
+pub(crate) fn cancel_and_progress_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("progress", json!({"steps": 200, "delay_ms": 40}));
     live.wait("progress is reported", |s| {
@@ -200,14 +201,14 @@ pub fn cancel_and_progress_flow() {
 
     // ⌘. does the same while the next call waits.
     live.call("sleep", json!({"millis": 5000}));
-    live.wait("the call is sent", |s| s.response_pending());
+    live.wait("the call is sent", AppState::response_pending);
     live.ui(|window, cx| window.press("cmd-.", cx));
     assert_eq!(live.answered().0, ResponseStatus::Cancelled);
 }
 
 /// A result whose `structuredContent` breaks the tool's declared output
 /// schema is flagged above the result; a conforming one is not.
-pub fn output_schema_flow() {
+pub(crate) fn output_schema_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("add", json!({"a": 2, "b": 3}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -227,7 +228,7 @@ pub fn output_schema_flow() {
 
 /// A server that announces a changed list has it read again in place: the
 /// session stays, and the new item is marked until it is selected.
-pub fn list_changed_flow() {
+pub(crate) fn list_changed_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call("add_resource", json!({"name": "notes"}));
     assert_eq!(live.answered().0, ResponseStatus::Ok);
@@ -253,7 +254,7 @@ pub fn list_changed_flow() {
 
 /// Subscribing to a resource marks its row, and a change the server
 /// reports reads it again under the response already shown.
-pub fn subscription_flow() {
+pub(crate) fn subscription_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Resources, "mock://counter");
     live.ui(|window, cx| window.click("subscribe", cx));
@@ -281,14 +282,14 @@ pub fn subscription_flow() {
 
 /// The drawer sets the server's log level, and a server error it logs is
 /// shown, and filtered, as an error.
-pub fn log_level_flow() {
+pub(crate) fn log_level_flow() {
     use coco_mcp::state::LogFilter;
     let mut live = live(&["--schema", "v1"], None);
     live.ui(|window, cx| window.click("toggle-log", cx));
     live.ui(|window, _| assert!(window.try_find("log-level").is_some()));
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx))
+            .update(cx, |s, cx| s.choose_log_level(Some("error"), cx));
     });
     live.wait("the level is set", |s| {
         s.servers[0].log_level.as_deref() == Some("error")
@@ -305,7 +306,7 @@ pub fn log_level_flow() {
     });
     live.cx.update(|cx| {
         live.state
-            .update(cx, |s, cx| s.set_log_filter(LogFilter::Errors, cx))
+            .update(cx, |s, cx| s.set_log_filter(LogFilter::Errors, cx));
     });
     live.cx.update(|cx| {
         let s = live.state.read(cx);
@@ -322,7 +323,7 @@ pub fn log_level_flow() {
 
 /// Prompt arguments and template variables are completed by the server as
 /// they are typed; a suggestion fills the input.
-pub fn completion_flow() {
+pub(crate) fn completion_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.select(Mode::Prompts, "greet");
     live.ui(|window, cx| {
@@ -386,7 +387,7 @@ pub fn completion_flow() {
 
 /// A server that stops answering while its transport stays open is noticed
 /// by the keepalive and shown as failed, instead of reading as connected.
-pub fn keepalive_flow() {
+pub(crate) fn keepalive_flow() {
     let mut live = live(
         &["--schema", "v1", "--ignore-pings"],
         Some(Duration::from_millis(200)),
@@ -404,7 +405,7 @@ pub fn keepalive_flow() {
 /// The Server view shows what the server said about itself and which lists
 /// came back; roots saved there are stored, announced to the server and
 /// offered when it asks.
-pub fn server_view_flow() {
+pub(crate) fn server_view_flow() {
     let mut live = live(&["--schema", "v1", "--no-templates"], None);
     live.show(Mode::Server);
     live.ui(|window, _| {
@@ -445,7 +446,7 @@ pub fn server_view_flow() {
 }
 
 /// A request the server withdraws closes its dialog without an answer.
-pub fn withdrawn_request_flow() {
+pub(crate) fn withdrawn_request_flow() {
     let mut live = live(&["--schema", "v1"], None);
     live.call(
         "elicit",
@@ -464,7 +465,7 @@ pub fn withdrawn_request_flow() {
 /// A server that turns a connect away for want of authorization is shown as
 /// its settings, where credentials are set; one with OAuth also offers
 /// Authorize, which runs the browser flow again, stored credentials dropped.
-pub fn authorize_flow() {
+pub(crate) fn authorize_flow() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -493,7 +494,7 @@ pub fn authorize_flow() {
     }));
     let http = |auth| ServerSpec::Http {
         url: server.url.clone(),
-        headers: Default::default(),
+        headers: BTreeMap::default(),
         auth,
     };
     model.add_demo_server("plain", http(mcp_core::AuthRef::None), Status::Off);
@@ -529,7 +530,7 @@ pub fn authorize_flow() {
             s.selected_server = Some(1);
             s.servers[1].connect_failed(&mcp_core::Error::AuthRequired { challenge: None });
             cx.notify();
-        })
+        });
     });
     live.ui(|window, _| {
         assert!(window.try_find("connect-error").is_some(), "the failure");
@@ -608,7 +609,7 @@ pub fn authorize_flow() {
             s.oauth_open = Some(Arc::new(|_: String| {}));
             s.oauth_timeout = Some(Duration::from_millis(300));
             s.authorize(1, cx);
-        })
+        });
     });
     live.wait("the sign-in gives up", |s| {
         matches!(s.servers[1].status, Status::Error(_))

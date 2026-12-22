@@ -94,8 +94,8 @@ impl LogView {
         let server = state.server();
         Self {
             server: server.map(|s| s.record.id.clone()),
-            first: server.map_or(0, |s| s.first_log_id()),
-            next: server.map_or(0, |s| s.next_log_id()),
+            first: server.map_or(0, super::super::state::ServerEntry::first_log_id),
+            next: server.map_or(0, super::super::state::ServerEntry::next_log_id),
             visible: state.visible_log(),
             filter: state.log_filter,
             min_level: state.log_min_level,
@@ -158,10 +158,10 @@ impl LogList {
             .symmetric_difference(&log.expanded)
             .copied()
             .collect();
-        let remeasured: Vec<u64> = if collapse_rev != self.collapse_rev {
-            self.expanded.union(&log.expanded).copied().collect()
-        } else {
+        let remeasured: Vec<u64> = if collapse_rev == self.collapse_rev {
             toggled.clone()
+        } else {
+            self.expanded.union(&log.expanded).copied().collect()
         };
         for pos in remeasured.into_iter().filter_map(position) {
             self.state.splice(pos..pos + 1, 1);

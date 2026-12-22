@@ -80,7 +80,7 @@ pub(super) fn segments(path: &str) -> Vec<Seg<'_>> {
                 i = end;
             }
             b'[' => {
-                let end = rest[i..].find(']').map(|e| i + e).unwrap_or(bytes.len());
+                let end = rest[i..].find(']').map_or(bytes.len(), |e| i + e);
                 out.push(Seg::Index(rest[i + 1..end].parse().unwrap_or(0)));
                 i = end + 1;
             }

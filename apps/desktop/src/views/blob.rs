@@ -28,7 +28,7 @@ pub(super) fn decode(text: &str, format: Option<ImageFormat>) -> Contents {
 
 /// File stem for a saved blob: the last meaningful part of its URI, so
 /// `weather://city/paris.png` saves as `paris.png`.
-pub fn blob_stem(content: &Value) -> String {
+pub(super) fn blob_stem(content: &Value) -> String {
     let uri = content.get("uri").and_then(Value::as_str).unwrap_or("");
     let tail = uri
         .rsplit(['/', ':'])
@@ -69,7 +69,7 @@ fn extension(mime: &str) -> &'static str {
 /// Base64 blob by mime: images are decoded and drawn; anything else shows its
 /// size. Either way the bytes can be saved, which is the only route out of
 /// the app for a binary resource.
-pub fn render_blob(
+pub(super) fn render_blob(
     blob: &str,
     mime: &str,
     stem: &str,

@@ -5,8 +5,8 @@
 //! [`Transport`] itself. [`TracedTransport`] does exactly that and nothing
 //! else; all protocol logic stays in `rmcp`.
 
-use std::collections::HashMap;
-use std::fmt;
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::{self, Write as _};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -89,7 +89,7 @@ impl Transport<RoleClient> for HttpTransport {
 pub fn spawn_stdio(
     command: &str,
     args: &[String],
-    env: &std::collections::BTreeMap<String, String>,
+    env: &BTreeMap<String, String>,
     cwd: Option<&std::path::Path>,
 ) -> Result<(TokioChildProcess, Option<tokio::process::ChildStderr>)> {
     let mut cmd = tokio::process::Command::new(command);
@@ -165,7 +165,7 @@ fn stderr_line(bytes: &[u8], dropped: usize) -> String {
     let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
     let mut text = String::from_utf8_lossy(bytes).into_owned();
     if dropped > 0 {
-        text.push_str(&format!(" … [{dropped} more bytes]"));
+        let _ = write!(text, " … [{dropped} more bytes]");
     }
     text
 }
@@ -198,7 +198,7 @@ fn is_loopback(url: &str) -> bool {
 /// Build a streamable-HTTP transport for `url`.
 pub fn build_http(
     url: &str,
-    headers: &std::collections::BTreeMap<String, String>,
+    headers: &BTreeMap<String, String>,
     options: &TransportOptions,
 ) -> Result<HttpTransport> {
     let mut config = StreamableHttpClientTransportConfig::with_uri(url.to_owned());
@@ -559,7 +559,7 @@ mod tests {
         assert!(
             check_spec(&ServerSpec::Http {
                 url: "ftp://x".into(),
-                headers: Default::default(),
+                headers: BTreeMap::default(),
                 auth: crate::AuthRef::None,
             })
             .is_err()
@@ -567,7 +567,7 @@ mod tests {
         assert!(
             check_spec(&ServerSpec::Http {
                 url: "https://example.com/mcp".into(),
-                headers: Default::default(),
+                headers: BTreeMap::default(),
                 auth: crate::AuthRef::None,
             })
             .is_ok()

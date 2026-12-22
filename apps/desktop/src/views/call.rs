@@ -232,8 +232,7 @@ impl Workspace {
         self.state
             .read(cx)
             .server()
-            .map(|s| s.record.id.clone())
-            .unwrap_or_else(|| "none".to_owned())
+            .map_or_else(|| "none".to_owned(), |s| s.record.id.clone())
     }
 
     /// Tree prefix of the response under the current selection. Keyed by the

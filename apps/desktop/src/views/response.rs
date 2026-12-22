@@ -27,7 +27,7 @@ mod labels;
 use labels::*;
 
 /// What the response section shows, borrowed from wherever it is kept.
-pub struct Shown<'a> {
+pub(super) struct Shown<'a> {
     method: &'static str,
     raw: Cow<'a, Value>,
     status: ResponseStatus,
@@ -44,7 +44,7 @@ pub struct Shown<'a> {
 
 impl<'a> Shown<'a> {
     /// A response of this session.
-    pub fn live(response: &'a Response) -> Self {
+    pub(super) fn live(response: &'a Response) -> Self {
         Self {
             method: response.method,
             raw: Cow::Borrowed(&response.raw),
@@ -59,17 +59,20 @@ impl<'a> Shown<'a> {
 
     /// The running clock and latest progress of `waiting`, the request this
     /// response waits for, if any.
-    pub fn waiting(mut self, waiting: Option<&Waiting>) -> Self {
+    pub(super) fn waiting(mut self, waiting: Option<&Waiting>) -> Self {
         if let Some(waiting) = waiting {
             self.started = Some(waiting.started);
-            self.progress = waiting.progress.as_ref().map(|p| p.label());
+            self.progress = waiting
+                .progress
+                .as_ref()
+                .map(super::super::calls::Progress::label);
         }
         self
     }
 
     /// A recorded call. A record never changes, and its id is in every key
     /// it is drawn under.
-    pub fn stored(record: &'a CallRecord) -> Self {
+    pub(super) fn stored(record: &'a CallRecord) -> Self {
         let raw = match &record.result {
             Some(result) => Cow::Borrowed(result),
             None => Cow::Owned(Value::Object(Map::new())),
@@ -94,7 +97,7 @@ impl<'a> Shown<'a> {
 }
 
 /// Render the response section.
-pub fn render(
+pub(super) fn render(
     shown: Shown<'_>,
     prefix: &str,
     draw: &mut Draw<'_>,
@@ -127,7 +130,8 @@ pub fn render(
         .cursor_pointer()
         .hover(|s| s.bg(t.hover))
         .on_click(cx.listener(|ws, _, _, cx| {
-            ws.state.update(cx, |s, cx| s.toggle_response(cx));
+            ws.state
+                .update(cx, super::super::state::AppState::toggle_response);
         }))
         .child(
             h_flex()
@@ -165,7 +169,8 @@ pub fn render(
                         .cursor_pointer()
                         .child("Cancel")
                         .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.state.update(cx, |s, cx| s.cancel_response(cx));
+                            ws.state
+                                .update(cx, super::super::state::AppState::cancel_response);
                         }))
                         .test_support()
                 }))
@@ -184,7 +189,8 @@ pub fn render(
                 .child(
                     clip::icon_button(cx, "toggle-response", toggle_icon, toggle_caption)
                         .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.state.update(cx, |s, cx| s.toggle_response(cx));
+                            ws.state
+                                .update(cx, super::super::state::AppState::toggle_response);
                         }))
                         .test_support(),
                 ),
@@ -276,7 +282,7 @@ pub fn render(
                 .id("response-body")
                 .flex_1()
                 .min_h_0()
-                .when(!fills, |body| body.overflow_y_scroll())
+                .when(!fills, StatefulInteractiveElement::overflow_y_scroll)
                 .when(fills, |body| body.flex().flex_col())
                 .child(column)
                 .test_support(),

@@ -2,7 +2,9 @@
 //! talk to: every tool, resource, template and prompt it offers is on the
 //! page, at its anchor, and the spec is the snapshot.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![expect(clippy::unwrap_used, reason = "a test fails loudly")]
+
+use std::collections::BTreeMap;
 
 use mcp_core::{ServerSpec, Session, SessionOptions, Snapshot};
 use mcp_docs::{Options, Sections, html, readiness, render};
@@ -12,7 +14,7 @@ async fn snapshot() -> Snapshot {
     let spec = ServerSpec::Stdio {
         command: "in-process".into(),
         args: vec![],
-        env: Default::default(),
+        env: BTreeMap::default(),
         cwd: None,
     };
     let session = Session::connect_with_transport(
@@ -28,7 +30,7 @@ async fn snapshot() -> Snapshot {
 #[tokio::test]
 async fn every_item_has_its_anchor() {
     let snap = snapshot().await;
-    let page = html(&snap, &Sections::default());
+    let page = html(&snap, Sections::default());
     assert!(page.starts_with("<!DOCTYPE html>"));
     for tool in &snap.tools {
         assert!(
@@ -62,7 +64,7 @@ async fn every_item_has_its_anchor() {
 #[tokio::test]
 async fn every_link_lands() {
     let snap = snapshot().await;
-    let page = html(&snap, &Sections::default());
+    let page = html(&snap, Sections::default());
     let ids: Vec<&str> = page
         .split(" id=\"")
         .skip(1)
@@ -84,7 +86,7 @@ async fn every_link_lands() {
 
 #[tokio::test]
 async fn the_page_fetches_nothing() {
-    let page = html(&snapshot().await, &Sections::default());
+    let page = html(&snapshot().await, Sections::default());
     assert!(page.contains("default-src 'none'"));
     assert!(!page.contains("unsafe-inline"));
     assert!(
@@ -105,7 +107,7 @@ async fn sections_left_out_are_left_out() {
         capabilities: false,
         ..Sections::default()
     };
-    let page = html(&snap, &sections);
+    let page = html(&snap, sections);
     assert!(!page.contains("id=\"tool-"));
     assert!(!page.contains("id=\"capabilities\""));
     assert!(page.contains("id=\"prompt-"));
@@ -127,13 +129,13 @@ async fn the_spec_is_the_snapshot() {
     assert!(files[1].contents.contains("[spec.json](spec.json)"));
     // The page links to the spec written beside it, and only then.
     assert!(files[0].contents.contains("href=\"spec.json\""));
-    assert!(!html(&snap, &Sections::default()).contains("href=\"spec.json\""));
+    assert!(!html(&snap, Sections::default()).contains("href=\"spec.json\""));
 }
 
 #[tokio::test]
 async fn readiness_counts_what_the_page_holds() {
     let snap = snapshot().await;
-    let ready = readiness(&snap, &Sections::default());
+    let ready = readiness(&snap, Sections::default());
     assert_eq!(ready.tools, snap.tools.len());
     assert_eq!(ready.prompts, snap.prompts.len());
     assert!(ready.summary().contains("tools"));

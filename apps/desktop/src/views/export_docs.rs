@@ -146,7 +146,7 @@ impl ExportDocs {
         let mut sheet = Self {
             focus: cx.focus_handle(),
             store,
-            ready: mcp_docs::readiness(&snapshot, &options.sections),
+            ready: mcp_docs::readiness(&snapshot, options.sections),
             replaced: Vec::new(),
             server_id,
             server_name,
@@ -168,7 +168,7 @@ impl ExportDocs {
     /// Read what the page will hold and what the folder has again, after a
     /// change.
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
-        self.ready = mcp_docs::readiness(&self.snapshot, &self.options.sections);
+        self.ready = mcp_docs::readiness(&self.snapshot, self.options.sections);
         self.error = None;
         self.check_folder();
         cx.notify();
@@ -280,6 +280,8 @@ pub fn overlay(sheet: &Entity<ExportDocs>) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use gpui_kit::component::Root;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, WindowHandle};
@@ -303,7 +305,7 @@ mod tests {
             let spec = ServerSpec::Stdio {
                 command: "weather".into(),
                 args: vec![],
-                env: Default::default(),
+                env: BTreeMap::default(),
                 cwd: None,
             };
             let ix = state.add_demo_server("weather", spec, Status::Off);
@@ -504,7 +506,7 @@ mod tests {
             ws.read(cx)
                 .state
                 .clone()
-                .update(cx, |s, _| s.servers[0].set_snapshot(None))
+                .update(cx, |s, _| s.servers[0].set_snapshot(None));
         });
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);

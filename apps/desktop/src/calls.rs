@@ -575,8 +575,7 @@ impl AppState {
                 let uri = record
                     .args
                     .as_str()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| record.name.clone());
+                    .map_or_else(|| record.name.clone(), str::to_owned);
                 self.read_resource_as(key, record.name.clone(), uri, cx);
             }
             CallKind::Prompt => {
@@ -742,7 +741,7 @@ mod tests {
         let raw = serde_json::json!({ "content": [{ "type": "text", "text": text }] });
         outcome(
             "tools/call",
-            Some(Ok((raw.clone(), Duration::from_millis(1), false))),
+            Some(Ok((raw, Duration::from_millis(1), false))),
             None,
         )
     }
@@ -917,7 +916,7 @@ mod tests {
         let (response, result) = run(true, Ok((raw.clone(), Duration::from_millis(2), false)));
         assert_eq!(response.raw, raw);
         assert_eq!(result, Some(raw.clone()), "the history row's own copy");
-        let (_, unrecorded) = run(false, Ok((raw.clone(), Duration::ZERO, false)));
+        let (_, unrecorded) = run(false, Ok((raw, Duration::ZERO, false)));
         assert_eq!(unrecorded, None, "nothing is copied without a database");
         let (_, empty) = run(true, Ok((serde_json::json!({}), Duration::ZERO, false)));
         assert_eq!(empty, None, "nothing to record");
