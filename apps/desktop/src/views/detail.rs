@@ -8,27 +8,31 @@ use gpui_kit::{
     StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
 };
 
+use super::lists::list_failures::detail_note;
 use crate::clip;
 use crate::state::{Mode, Status};
 use crate::theme::tokens;
 use crate::views::content::Draw;
 use crate::views::json::Folds;
-use crate::views::list_failures::detail_note;
-use crate::views::response::Shown;
-use crate::views::{
-    Workspace, accent_button, detail_header, history, kbd, mono, response, split, text_tab,
-};
-
-mod declared;
-mod empty;
-mod tool;
-
+use crate::views::{Workspace, accent_button, detail_header, kbd, mono, text_tab};
 use declared::{prompt_detail, resource_detail};
 use empty::{centered_note, empty_state};
+use response::Shown;
 use tool::tool_detail;
 
+pub(super) mod banner;
+pub(super) mod call;
+mod declared;
+mod empty;
+pub mod form;
+pub mod recorded_call;
+mod response;
+pub(super) mod server_view;
+pub(super) mod split;
+mod tool;
+
 /// Render the detail pane for the current selection.
-pub(super) fn render(
+pub(crate) fn render(
     ws: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
@@ -59,7 +63,7 @@ pub(super) fn render(
         if ws.state.read(cx).history_reading() {
             return centered_note(cx, "Reading history…");
         }
-        return history::render(ws, window, cx)
+        return recorded_call::render(ws, window, cx)
             .unwrap_or_else(|| centered_note(cx, "Select a call to see it"));
     }
     // Without a session the pane is the server's settings, which the
@@ -75,18 +79,18 @@ pub(super) fn render(
     }
     ws.sync_selection(window, cx);
     if mode == Mode::Server {
-        return crate::views::server_view::render(ws, window, cx);
+        return server_view::render(ws, window, cx);
     }
     let selection = {
         let state = ws.state.read(cx);
         match mode {
-            Mode::Tools => state.selected_tool().cloned().map(Selection::Tool),
+            Mode::Tools => state.selected_tool().cloned().map(SelectedItem::Tool),
             Mode::Resources => state
                 .selected_resource()
                 .cloned()
-                .map(Selection::Resource)
-                .or_else(|| state.selected_template().cloned().map(Selection::Template)),
-            Mode::Prompts => state.selected_prompt().cloned().map(Selection::Prompt),
+                .map(SelectedItem::Resource)
+                .or_else(|| state.selected_template().cloned().map(SelectedItem::Template)),
+            Mode::Prompts => state.selected_prompt().cloned().map(SelectedItem::Prompt),
             Mode::History | Mode::Server => None,
         }
     };
@@ -95,8 +99,8 @@ pub(super) fn render(
         body,
         fills,
     } = match selection {
-        Some(Selection::Tool(tool)) => tool_detail(ws, &tool, &meta, window, cx),
-        Some(Selection::Resource(r)) => {
+        Some(SelectedItem::Tool(tool)) => tool_detail(ws, &tool, &meta, window, cx),
+        Some(SelectedItem::Resource(r)) => {
             let declared = serde_json::to_value(&r).unwrap_or_default();
             let facts = ResourceFacts {
                 declared,
@@ -110,7 +114,7 @@ pub(super) fn render(
             };
             resource_detail(ws, facts, &meta, window, cx)
         }
-        Some(Selection::Template(t)) => {
+        Some(SelectedItem::Template(t)) => {
             let declared = serde_json::to_value(&t).unwrap_or_default();
             let facts = ResourceFacts {
                 declared,
@@ -124,7 +128,7 @@ pub(super) fn render(
             };
             resource_detail(ws, facts, &meta, window, cx)
         }
-        Some(Selection::Prompt(p)) => prompt_detail(ws, &p, &meta, window, cx),
+        Some(SelectedItem::Prompt(p)) => prompt_detail(ws, &p, &meta, window, cx),
         None => {
             let (failures, empty) = {
                 let state = ws.state.read(cx);
@@ -198,7 +202,7 @@ struct Parts {
     fills: bool,
 }
 
-enum Selection {
+enum SelectedItem {
     Tool(mcp_core::Tool),
     Resource(mcp_core::Resource),
     Template(mcp_core::ResourceTemplate),

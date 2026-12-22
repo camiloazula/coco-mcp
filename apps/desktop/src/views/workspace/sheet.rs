@@ -5,7 +5,7 @@
 use gpui_kit::{App, AppContext as _, Context, DismissEvent, FocusHandle, Window};
 
 use super::Workspace;
-use crate::views::{export_docs, settings};
+use crate::views::sheets::{export_docs, settings};
 
 impl Workspace {
     /// Open the Settings sheet over the window, or keep the one already open.

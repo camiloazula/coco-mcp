@@ -118,7 +118,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **One word, one meaning.** A new word that names something already named
   uses that name. [Glossary](docs/glossary.md)
 - **A type name and a file name are unique in their package**
-  *(ratchet: `duplicate-type-name`, `duplicate-file-name`)*.
+  *(limit: `duplicate-type-name`, `duplicate-file-name`)*.
 - **No history in a name or a comment**: no ticket, review or issue number;
   a comment says what the code guards against *(limit: `ticket-number`,
   `history-word`)*.
@@ -171,7 +171,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **A crate's root file is a map**: `src/lib.rs` and `src/main.rs` declare
   no `struct`, `enum`, `union` or `impl`; they hold `mod`, `use`, constants
   and the entry functions *(limit: `root-type`)*.
-- **A module has at most 20 child modules** *(ratchet: `wide-module`)*.
+- **A module has at most 20 child modules** *(limit: `wide-module`)*.
 - **A type's inherent `impl` lives in the file that declares it, or in the
   file that declares one of its parts**: a part is a struct or enum the
   type holds by value in a named field, to any depth

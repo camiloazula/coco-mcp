@@ -25,13 +25,13 @@ use std::sync::Arc;
 use gpui_kit::{Context, EventEmitter};
 use mcp_core::Snapshot;
 use mcp_store::{ServerRecord, Store};
-use preferences::{DISPLAY_NAMES_SETTING, THEME_SETTING};
 use serde_json::Value;
 
 use crate::bridge::Bridge;
 use crate::calls::Responses;
 use crate::features::Features;
 use crate::persistence::Persistence;
+use preferences::{DISPLAY_NAMES_SETTING, THEME_SETTING};
 
 pub use call_history::{CallHistory, HistoryLoad, MAX_HISTORY, SEARCH_TEXT_LIMIT};
 pub use change_banner::ChangeBanner;

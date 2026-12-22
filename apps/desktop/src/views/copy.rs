@@ -11,11 +11,11 @@ use mcp_exchange::{ClientConfig, Curl, LogLine};
 use mcp_store::CallKind;
 use serde_json::{Map, Value, json};
 
+use super::detail::recorded_call::method;
 use crate::state::{AppState, Dir, HistoryLoad, Mode, Screen, ServerEntry};
 use crate::views::Workspace;
-use crate::views::history::method;
 
-mod actions;
+mod clipboard;
 mod import;
 
 /// A file the app can write.

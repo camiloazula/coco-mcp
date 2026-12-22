@@ -1,7 +1,7 @@
 //! Which kept keys go with the rows, servers and calls they were for.
 
 use super::*;
-use crate::views::log_list::fold_prefix;
+use crate::views::log::log_list::fold_prefix;
 
 const A: &str = "0198f3a2-7c1e-7000-8000-00000000000a";
 const B: &str = "0198f3a2-7c1e-7000-8000-00000000000b";

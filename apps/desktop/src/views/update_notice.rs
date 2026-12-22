@@ -42,7 +42,7 @@ pub(super) fn note(cx: &App) -> Option<AnyElement> {
 }
 
 /// The popover, when open.
-pub(super) fn render(cx: &App) -> Option<AnyElement> {
+pub(crate) fn render(cx: &App) -> Option<AnyElement> {
     let update = cx.try_global::<Update>()?;
     if !update.open {
         return None;

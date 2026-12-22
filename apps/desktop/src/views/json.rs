@@ -33,10 +33,9 @@ use serde_json::Value;
 
 use crate::clip;
 use crate::theme::tokens;
+use lines::{Plan, line_element, plan};
 
 mod lines;
-
-use lines::{Plan, line_element, plan};
 
 /// Height of one line: mono 12px at line height 1.6.
 pub const LINE_HEIGHT: f32 = 19.2;

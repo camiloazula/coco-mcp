@@ -5,9 +5,9 @@
 
 use std::collections::HashSet;
 
+use super::log::log_list::fold_row;
 use crate::state::Gone;
 use crate::views::Workspace;
-use crate::views::log_list::fold_row;
 
 impl Workspace {
     /// Drop what the workspace kept for rows or a server that are gone.

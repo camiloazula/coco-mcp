@@ -20,10 +20,12 @@ use crate::actions::{
 use crate::state::{AppState, Mode, Screen};
 use crate::theme::tokens;
 use crate::views::copy::Export;
-use crate::views::{
-    AddServerForm, banner, confirm_dialog, copy_menu, detail, export_docs, item_list, log_drawer,
-    palette, request_dialog, settings, sidebar, status_bar, update_notice,
-};
+use crate::views::detail::banner;
+use crate::views::dialogs::{confirm_dialog, copy_menu, palette, request_dialog};
+use crate::views::lists::{item_list, sidebar};
+use crate::views::log::log_drawer;
+use crate::views::sheets::{export_docs, settings};
+use crate::views::{AddServerForm, detail, status_bar, update_notice};
 
 impl Workspace {
     pub(super) fn columns(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

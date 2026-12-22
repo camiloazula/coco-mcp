@@ -11,14 +11,16 @@ use gpui_kit::{AnyElement, App, IntoElement, ParentElement, SharedString, Styled
 use serde_json::Value;
 
 use crate::theme::tokens;
-use crate::views::blob::{blob_stem, render_blob};
 use crate::views::json::{Fit, Folds, json_tree, json_tree_rc};
-use crate::views::kept::Decoded;
 use crate::views::{muted, tree_section};
-
-mod blocks;
-
+use blob::{blob_stem, render_blob};
 use blocks::{content_block, render_text};
+use kept::Decoded;
+
+mod blob;
+mod blocks;
+pub(super) mod kept;
+mod plain;
 
 /// What drawing a body needs besides the result: the folds of its trees and
 /// the cache its blobs are decoded into.
@@ -42,7 +44,7 @@ pub(super) struct Body {
 }
 
 /// The body of a `method` result, every element id under `prefix`.
-pub(super) fn body(method: &str, raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
+pub(crate) fn body(method: &str, raw: &Value, prefix: &str, draw: &mut Draw<'_>, cx: &App) -> Body {
     match method {
         "resources/read" => resource_body(raw, prefix, draw, cx),
         "prompts/get" => prompt_body(raw, prefix, draw, cx),

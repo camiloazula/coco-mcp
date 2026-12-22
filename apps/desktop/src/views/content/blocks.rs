@@ -10,12 +10,12 @@ use gpui_kit::{
 };
 use serde_json::Value;
 
+use super::blob::{blob_stem, render_blob};
+use super::plain::PlainText;
 use super::{Draw, text_field};
 use crate::clip;
 use crate::theme::tokens;
-use crate::views::blob::{blob_stem, render_blob};
 use crate::views::json::{Fit, json_tree, json_tree_rc};
-use crate::views::plain::PlainText;
 use crate::views::{labelled, muted};
 
 /// A Markdown text longer than this scrolls even beside other blocks: about

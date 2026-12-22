@@ -13,11 +13,14 @@ use gpui_kit::{
     SharedString, Subscription, UniformListScrollHandle, Window,
 };
 
+use super::content::kept::Decoded;
+use super::log::log_drawer;
+use super::sheets::{export_docs, settings};
 use crate::actions::{Call, Cancel};
 use crate::state::{AppState, Changed, Gone, Mode, Screen, Status};
-use crate::theme::{self, tokens};
-use crate::views::kept::Decoded;
-use crate::views::{AddServerForm, LogList, RequestUi, export_docs, log_drawer, settings};
+use crate::theme;
+use crate::theme::tokens;
+use crate::views::{AddServerForm, LogList, RequestUi};
 
 mod render;
 mod sheet;
@@ -86,7 +89,7 @@ pub struct Workspace {
     /// once not drawn.
     pub decoded: Decoded,
     /// Where the separator between input and response sits, per selection.
-    pub(crate) splits: crate::views::split::Splits,
+    pub(crate) splits: super::detail::split::Splits,
     /// The diff-banner row whose before/after values are open, identified by
     /// the change itself so it cannot follow an index onto another server.
     pub expanded_change: Option<String>,
@@ -183,7 +186,7 @@ impl Workspace {
             collapsed: HashSet::new(),
             collapse_rev: 0,
             decoded: Decoded::default(),
-            splits: crate::views::split::Splits::default(),
+            splits: super::detail::split::Splits::default(),
             expanded_change: None,
             roots_editor: None,
             _subscriptions: subscriptions,

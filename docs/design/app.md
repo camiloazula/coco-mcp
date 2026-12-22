@@ -189,7 +189,7 @@ matched on, and [The log](#the-log) for `find::lower`.
 - The detail pane is split once a selection has a response: the header,
   description and toolbar stay put, and the input (form, arguments or
   declaration) and the response scroll each on their own, with a draggable
-  separator between them (`views/split.rs`). The separator starts where a
+  separator between them (`views/detail/split.rs`). The separator starts where a
   scrolling input body ends (its height is read back from a canvas in the
   scroll view and the panel resized to it, half the pane at most), so a
   short form leaves the response the rest; a body that fills (the schema
@@ -199,7 +199,7 @@ matched on, and [The log](#the-log) for `find::lower`.
   forced on another's; a deleted server or a cleared call takes its splits
   with it. Before the first call the input has the whole pane.
 - A plain-text block of a response is a read-only text area
-  (`views/plain.rs`, on gpui-kit's input engine): the text sits in a rope
+  (`views/content/plain.rs`, on gpui-kit's input engine): the text sits in a rope
   and only the lines in view are laid out, so a block of any length costs a
   frame the same, and it can be selected and copied. The text area is kept
   by the block's element id while the block is drawn and its text set again
