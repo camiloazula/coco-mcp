@@ -38,15 +38,23 @@ pub(crate) fn timing_flow() {
         let v = json!({"rows": rows(n)});
         json!({"structuredContent": v, "content": [{"type": "text", "text": v.to_string()}]})
     };
-    state.servers[0].push_call(call(
+    state.servers[0].history.push(call(
         "call-base",
         "baseline",
         json!({"content": [{"type": "text", "text": "hi"}]}),
     ));
-    state.servers[0].push_call(call("call-t1k", "text_1k", text(1_000)));
-    state.servers[0].push_call(call("call-t8k", "text_8k", text(8_000)));
-    state.servers[0].push_call(call("call-t100k", "text_100k", text(100_000)));
-    state.servers[0].push_call(call("call-s8k", "structured_8k", structured(8_000)));
+    state.servers[0]
+        .history
+        .push(call("call-t1k", "text_1k", text(1_000)));
+    state.servers[0]
+        .history
+        .push(call("call-t8k", "text_8k", text(8_000)));
+    state.servers[0]
+        .history
+        .push(call("call-t100k", "text_100k", text(100_000)));
+    state.servers[0]
+        .history
+        .push(call("call-s8k", "structured_8k", structured(8_000)));
     let prose = |bytes: usize| {
         let mut s = String::new();
         let mut n = 1;
@@ -72,9 +80,15 @@ pub(crate) fn timing_flow() {
         }
         json!({"content": [{"type": "resource", "resource": {"uri": "mock://md/long", "mimeType": "text/markdown", "text": s}}]})
     };
-    state.servers[0].push_call(call("call-p256", "plain_256k", plain(256 * 1024)));
-    state.servers[0].push_call(call("call-p2m", "plain_2m", plain(2 * 1024 * 1024)));
-    state.servers[0].push_call(call("call-m256", "markdown_256k", md(256 * 1024)));
+    state.servers[0]
+        .history
+        .push(call("call-p256", "plain_256k", plain(256 * 1024)));
+    state.servers[0]
+        .history
+        .push(call("call-p2m", "plain_2m", plain(2 * 1024 * 1024)));
+    state.servers[0]
+        .history
+        .push(call("call-m256", "markdown_256k", md(256 * 1024)));
     let state = cx.update(|cx| cx.new(|_| state));
     let state_for_window = state.clone();
     let handle = cx

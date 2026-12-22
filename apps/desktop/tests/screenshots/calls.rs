@@ -485,26 +485,29 @@ pub(crate) fn drive_calls(
         window.click("requests", cx);
         window.render_frame(cx);
         assert!(
-            state.read(cx).drawer_open,
+            state.read(cx).log_view.is_open,
             "filter click keeps the drawer open"
         );
         assert_eq!(
-            state.read(cx).log_filter,
+            state.read(cx).log_view.filter,
             coco_mcp::state::LogFilter::Requests
         );
         window.click("all", cx);
         window.render_frame(cx);
-        assert!(state.read(cx).drawer_open);
+        assert!(state.read(cx).log_view.is_open);
         // A click in the gap between the controls is swallowed too.
         window.click("log-controls", cx);
         window.render_frame(cx);
         assert!(
-            state.read(cx).drawer_open,
+            state.read(cx).log_view.is_open,
             "gap click keeps the drawer open"
         );
         window.click("clear-log", cx);
         window.render_frame(cx);
-        assert!(state.read(cx).drawer_open, "clear keeps the drawer open");
+        assert!(
+            state.read(cx).log_view.is_open,
+            "clear keeps the drawer open"
+        );
     })
     .unwrap();
     // Rows keep arriving after a clear; expand one and make sure the rows
@@ -538,7 +541,10 @@ pub(crate) fn drive_calls(
     }
     let (total, filter) = cx.update(|cx| {
         let s = state.read(cx);
-        (s.server().map_or(0, |e| e.log().len()), s.log_filter)
+        (
+            s.server().map_or(0, |e| e.log.rows().len()),
+            s.log_view.filter,
+        )
     });
     assert!(
         rows >= 2,
@@ -551,9 +557,9 @@ pub(crate) fn drive_calls(
         // The element is named by the row's index, the model names the
         // row by its id, which the Clear above did not start again.
         let entry = &state.read(cx).servers[0];
-        let first = entry.log()[0].row_id;
+        let first = entry.log.rows()[0].row_id;
         assert!(first > 0, "ids carry on after Clear");
-        assert_eq!(state.read(cx).expanded_log, [first].into());
+        assert_eq!(state.read(cx).log_view.expanded, [first].into());
         assert!(
             window.try_find(("log-row", 1usize)).is_some(),
             "next row still rendered"
@@ -585,7 +591,7 @@ pub(crate) fn drive_calls(
     // Rows open independently: the second joins the first, and each
     // closes on its own.
     let ids: Vec<u64> = cx.update(|cx| {
-        state.read(cx).servers[0].log()[..2]
+        state.read(cx).servers[0].log.rows()[..2]
             .iter()
             .map(|r| r.row_id)
             .collect()
@@ -594,7 +600,7 @@ pub(crate) fn drive_calls(
         window.click(("log-row", 1usize), cx);
         window.render_frame(cx);
         assert_eq!(
-            state.read(cx).expanded_log,
+            state.read(cx).log_view.expanded,
             ids.iter().copied().collect(),
             "both rows open"
         );
@@ -604,11 +610,11 @@ pub(crate) fn drive_calls(
     cx.update_window(handle.into(), |_, window, cx| {
         window.click(("log-row", 1usize), cx);
         window.render_frame(cx);
-        assert_eq!(state.read(cx).expanded_log, [ids[0]].into());
+        assert_eq!(state.read(cx).log_view.expanded, [ids[0]].into());
         window.click(("log-row", 0usize), cx);
         window.render_frame(cx);
         assert!(
-            state.read(cx).expanded_log.is_empty(),
+            state.read(cx).log_view.expanded.is_empty(),
             "second click collapses"
         );
     })

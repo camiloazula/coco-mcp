@@ -12,7 +12,7 @@ use crate::theme::tokens;
 use crate::views::{Workspace, kbd};
 
 /// Render the status bar.
-pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
+pub(crate) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
     let t = *tokens(cx);
     // A confirmation takes the line for a few seconds: the status bar is
     // already where the app says what just happened.
@@ -21,7 +21,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement 
         let state = ws.state.read(cx);
         // The selected server's failure is on screen when the form drawn in
         // the pane writes it, and the zoomed log does not cover the pane.
-        let covered = state.drawer_open && state.drawer_zoomed;
+        let covered = state.log_view.is_open && state.log_view.is_zoomed;
         let failure_shown = !covered
             && state.selected_server.is_some()
             && ws

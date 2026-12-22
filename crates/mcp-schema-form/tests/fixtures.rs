@@ -9,7 +9,7 @@
     reason = "a test fails loudly"
 )]
 
-use mcp_schema_form::{FormModel, validate};
+use mcp_schema_form::{FormModel, FormState, validate};
 use serde_json::Value;
 
 fn fixture(name: &str) -> Vec<(String, Value)> {
@@ -64,8 +64,8 @@ fn check_all(name: &str) -> Vec<(String, FormModel)> {
             issues.is_empty(),
             "{name}/{tool}: default {value} failed: {issues:?}"
         );
-        let state = model.state_from_value(&value).expect("state from default");
-        assert_eq!(model.to_json(&state).unwrap(), value, "{name}/{tool}");
+        let state = FormState::from_value(&model, &value).expect("state from default");
+        assert_eq!(state.to_json(&model).unwrap(), value, "{name}/{tool}");
         out.push((tool, model));
     }
     out

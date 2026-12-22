@@ -4,19 +4,22 @@
 use std::rc::Rc;
 
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
-};
+use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, px};
 
-use super::{
-    MAX_SUGGESTIONS, Parts, ResourceFacts, Tabs, description, header, identifier, toolbar,
-};
+use super::title_block::{description, header, identifier};
+use super::toolbar::{Tabs, toolbar};
+use super::{Parts, ResourceFacts};
 use crate::theme::tokens;
+use crate::views::detail::call::template::template_vars;
 use crate::views::json::{Fit, json_tree_rc};
-use crate::views::{Workspace, mono, muted, text_tab, tree_section};
+use crate::views::{Workspace, mono, muted, tree_section};
+use arguments::{arg_row, with_suggestions};
+use subscription::subscription;
+
+mod arguments;
+mod subscription;
 
 pub(super) fn resource_detail(
     ws: &mut Workspace,
@@ -32,7 +35,7 @@ pub(super) fn resource_detail(
             usize::try_from(size).unwrap_or(usize::MAX),
         ));
     }
-    let vars = Workspace::template_vars(&facts.uri);
+    let vars = template_vars(&facts.uri);
     let watch = facts
         .concrete
         .then(|| subscription(ws, &facts.uri, cx))
@@ -193,139 +196,5 @@ pub(super) fn declaration(
             .flex_1()
             .min_h_0(),
         )
-        .into_any_element()
-}
-
-/// Subscribe or Unsubscribe for the concrete resource `uri`, with when it
-/// last changed and why a subscription was refused. Where subscriptions
-/// cannot run, the control stays, disabled, and says why.
-pub(super) fn subscription(
-    ws: &Workspace,
-    uri: &str,
-    cx: &mut Context<Workspace>,
-) -> Option<AnyElement> {
-    let t = *tokens(cx);
-    let (subscribed, updated, refused, cannot) = {
-        let state = ws.state.read(cx);
-        let server = state.server()?;
-        (
-            server.is_subscribed(uri),
-            server.resource_updated_at(uri).map(str::to_owned),
-            server
-                .subscription_error
-                .clone()
-                .filter(|(failed, _)| failed == uri)
-                .map(|(_, e)| e),
-            server
-                .features()
-                .get(crate::features::Feature::Subscriptions)
-                .reason(),
-        )
-    };
-    let target = uri.to_owned();
-    let control = match cannot {
-        Some(reason) => crate::views::disabled_control(cx, "subscribe", "Subscribe", reason)
-            .test_support()
-            .into_any_element(),
-        None => text_tab(
-            cx,
-            if subscribed {
-                "Unsubscribe"
-            } else {
-                "Subscribe"
-            },
-            false,
-        )
-        .id("subscribe")
-        .text_color(t.accent)
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            let uri = target.clone();
-            ws.state.update(cx, |s, cx| s.toggle_subscription(uri, cx));
-        }))
-        .test_support()
-        .into_any_element(),
-    };
-    Some(
-        h_flex()
-            .gap(px(12.))
-            .items_center()
-            .child(control)
-            .children(updated.map(|at| {
-                muted(cx, 12., format!("Changed at {at}"))
-                    .id("resource-updated")
-                    .test_support()
-            }))
-            .children(refused.map(|e| div().text_size(px(12.)).text_color(t.err).child(e)))
-            .into_any_element(),
-    )
-}
-
-/// An argument input with the server's suggestions for it underneath; a
-/// suggestion clicked fills the input.
-pub(super) fn with_suggestions(
-    ws: &Workspace,
-    arg: &str,
-    control: AnyElement,
-    cx: &mut Context<Workspace>,
-) -> AnyElement {
-    let t = *tokens(cx);
-    let values = ws
-        .selection
-        .suggestions
-        .get(arg)
-        .map(|values| {
-            values
-                .iter()
-                .take(MAX_SUGGESTIONS)
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    let chips: Vec<AnyElement> = values
-        .into_iter()
-        .enumerate()
-        .map(|(i, value)| {
-            let arg = arg.to_owned();
-            mono(cx, 12., value.clone())
-                .id(SharedString::from(format!("suggest-{arg}-{i}")))
-                .text_color(t.muted)
-                .hover(|s| s.text_color(t.fg))
-                .cursor_pointer()
-                .on_click(cx.listener(move |ws, _, window, cx| {
-                    ws.choose_suggestion(&arg, value.clone(), window, cx);
-                }))
-                .test_support()
-                .into_any_element()
-        })
-        .collect();
-    v_flex()
-        .gap(px(4.))
-        .child(control)
-        .when(!chips.is_empty(), |el| {
-            el.child(h_flex().gap(px(12.)).flex_wrap().children(chips))
-        })
-        .into_any_element()
-}
-
-pub(super) fn arg_row(
-    cx: &Context<Workspace>,
-    name: &str,
-    required: bool,
-    control: AnyElement,
-) -> AnyElement {
-    let t = *tokens(cx);
-    h_flex()
-        .gap(px(16.))
-        .child(
-            h_flex()
-                .w(px(140.))
-                .flex_none()
-                .gap(px(4.))
-                .child(mono(cx, 12., name.to_owned()).text_color(t.muted))
-                .when(required, |el| {
-                    el.child(div().text_size(px(12.)).text_color(t.accent).child("*"))
-                }),
-        )
-        .child(div().flex_1().min_w_0().child(control))
         .into_any_element()
 }

@@ -71,9 +71,10 @@ impl Streams {
         rx
     }
 
-    /// Hand `message`, the response, to the request waiting under `key`.
-    /// `false` when nothing waits there.
-    pub(crate) async fn answer(&self, key: &str, message: Value) -> bool {
+    /// Hands `message`, the response, to the request waiting under `key`.
+    ///
+    /// It gives the message back when nothing waits there.
+    pub(crate) async fn answer(&self, key: &str, message: Value) -> Option<Value> {
         let target = self.state.lock().ok().and_then(|mut state| {
             state.order.retain(|k| k != key);
             state.waiting.remove(key)
@@ -81,9 +82,17 @@ impl Streams {
         match target {
             Some(target) => {
                 let _ = target.send(message).await;
-                true
+                None
             }
-            None => false,
+            None => Some(message),
+        }
+    }
+
+    /// Drop the request waiting under `key`, whose message was never sent.
+    pub(crate) fn forget(&self, key: &str) {
+        if let Ok(mut state) = self.state.lock() {
+            state.waiting.remove(key);
+            state.order.retain(|k| k != key);
         }
     }
 

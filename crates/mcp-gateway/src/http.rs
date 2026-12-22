@@ -90,7 +90,7 @@ impl std::fmt::Debug for HttpConnector {
 impl Connector for HttpConnector {
     async fn open(&self, _stderr: StderrSink) -> Result<Opened, UpstreamError> {
         let (tx, incoming) = mpsc::channel(INCOMING);
-        let session = Session {
+        let session = HttpSession {
             client: self.client.clone(),
             url: self.url.clone(),
             headers: self.headers.clone(),
@@ -107,7 +107,7 @@ impl Connector for HttpConnector {
     }
 }
 
-struct Session {
+struct HttpSession {
     client: reqwest::Client,
     url: String,
     headers: Vec<(String, String)>,
@@ -120,7 +120,7 @@ struct Session {
     cancel: CancellationToken,
 }
 
-struct Http(Arc<Session>);
+struct Http(Arc<HttpSession>);
 
 #[async_trait]
 impl Upstream for Http {
@@ -151,7 +151,7 @@ fn unreached(e: reqwest::Error) -> UpstreamError {
     UpstreamError::Failed(e.without_url().to_string())
 }
 
-impl Session {
+impl HttpSession {
     /// A request carrying what every one does: the server's own headers,
     /// the agent's `Mcp-*` ones, the session and the credentials.
     async fn decorate(

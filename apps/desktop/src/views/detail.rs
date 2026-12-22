@@ -1,34 +1,35 @@
 //! Right pane: empty state and the tool / resource / prompt detail with
 //! the response section underneath.
 
-use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::v_flex;
 use gpui_kit::{
-    AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, TestSupportExt as _, Window, div, px,
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, div,
 };
 
-use crate::clip;
+use super::lists::list_failures::detail_note;
 use crate::state::{Mode, Status};
-use crate::theme::tokens;
+use crate::views::Workspace;
 use crate::views::content::Draw;
-use crate::views::json::Folds;
-use crate::views::list_failures::detail_note;
-use crate::views::response::Shown;
-use crate::views::{
-    Workspace, accent_button, detail_header, history, kbd, mono, response, split, text_tab,
-};
-
-mod declared;
-mod empty;
-mod tool;
-
 use declared::{prompt_detail, resource_detail};
 use empty::{centered_note, empty_state};
+use response::Shown;
 use tool::tool_detail;
 
+pub(super) mod banner;
+pub(super) mod call;
+mod declared;
+mod empty;
+pub mod form;
+pub mod recorded_call;
+mod response;
+pub(super) mod server_view;
+pub(super) mod split;
+mod title_block;
+mod tool;
+mod toolbar;
+
 /// Render the detail pane for the current selection.
-pub(super) fn render(
+pub(crate) fn render(
     ws: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
@@ -40,7 +41,7 @@ pub(super) fn render(
             state
                 .server()
                 .map(|s| (s.record.name.clone(), s.transport(), s.status.clone())),
-            state.mode,
+            state.listing.mode,
         )
     };
     if no_servers {
@@ -59,7 +60,7 @@ pub(super) fn render(
         if ws.state.read(cx).history_reading() {
             return centered_note(cx, "Reading history…");
         }
-        return history::render(ws, window, cx)
+        return recorded_call::render(ws, window, cx)
             .unwrap_or_else(|| centered_note(cx, "Select a call to see it"));
     }
     // Without a session the pane is the server's settings, which the
@@ -75,18 +76,23 @@ pub(super) fn render(
     }
     ws.sync_selection(window, cx);
     if mode == Mode::Server {
-        return crate::views::server_view::render(ws, window, cx);
+        return server_view::render(ws, window, cx);
     }
     let selection = {
         let state = ws.state.read(cx);
         match mode {
-            Mode::Tools => state.selected_tool().cloned().map(Selection::Tool),
+            Mode::Tools => state.selected_tool().cloned().map(SelectedItem::Tool),
             Mode::Resources => state
                 .selected_resource()
                 .cloned()
-                .map(Selection::Resource)
-                .or_else(|| state.selected_template().cloned().map(Selection::Template)),
-            Mode::Prompts => state.selected_prompt().cloned().map(Selection::Prompt),
+                .map(SelectedItem::Resource)
+                .or_else(|| {
+                    state
+                        .selected_template()
+                        .cloned()
+                        .map(SelectedItem::Template)
+                }),
+            Mode::Prompts => state.selected_prompt().cloned().map(SelectedItem::Prompt),
             Mode::History | Mode::Server => None,
         }
     };
@@ -95,8 +101,8 @@ pub(super) fn render(
         body,
         fills,
     } = match selection {
-        Some(Selection::Tool(tool)) => tool_detail(ws, &tool, &meta, window, cx),
-        Some(Selection::Resource(r)) => {
+        Some(SelectedItem::Tool(tool)) => tool_detail(ws, &tool, &meta, window, cx),
+        Some(SelectedItem::Resource(r)) => {
             let declared = serde_json::to_value(&r).unwrap_or_default();
             let facts = ResourceFacts {
                 declared,
@@ -110,7 +116,7 @@ pub(super) fn render(
             };
             resource_detail(ws, facts, &meta, window, cx)
         }
-        Some(Selection::Template(t)) => {
+        Some(SelectedItem::Template(t)) => {
             let declared = serde_json::to_value(&t).unwrap_or_default();
             let facts = ResourceFacts {
                 declared,
@@ -124,7 +130,7 @@ pub(super) fn render(
             };
             resource_detail(ws, facts, &meta, window, cx)
         }
-        Some(Selection::Prompt(p)) => prompt_detail(ws, &p, &meta, window, cx),
+        Some(SelectedItem::Prompt(p)) => prompt_detail(ws, &p, &meta, window, cx),
         None => {
             let (failures, empty) = {
                 let state = ws.state.read(cx);
@@ -149,12 +155,7 @@ pub(super) fn render(
         let toggle = ws.collapse_toggle(cx);
         let prefix = ws.response_prefix(cx);
         // Field by field, so the blob cache can be borrowed mutably beside them.
-        let folds = Folds {
-            collapsed: &ws.collapsed,
-            rev: ws.collapse_rev,
-            toggle: &toggle,
-            scrolls: &ws.tree_scrolls,
-        };
+        let folds = ws.tree_folds.with(&toggle);
         let mut draw = Draw {
             folds: &folds,
             decoded: &mut ws.decoded,
@@ -198,7 +199,7 @@ struct Parts {
     fills: bool,
 }
 
-enum Selection {
+enum SelectedItem {
     Tool(mcp_core::Tool),
     Resource(mcp_core::Resource),
     Template(mcp_core::ResourceTemplate),
@@ -216,137 +217,4 @@ struct ResourceFacts {
     size: Option<u64>,
     /// A concrete resource, which can be subscribed to; a template cannot.
     concrete: bool,
-}
-
-/// Suggestions shown under one argument input.
-const MAX_SUGGESTIONS: usize = 8;
-
-fn header(cx: &Context<Workspace>, title: String, meta: &str) -> Div {
-    let t = *tokens(cx);
-    detail_header(
-        mono(cx, 15., title)
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(t.fg),
-        mono(cx, 11., meta.to_owned()).text_color(t.muted),
-    )
-}
-
-/// The name a request uses, under a heading that shows a display name in its
-/// place, drawn as a resource's URI is; nothing when the two are the same.
-fn identifier(cx: &Context<Workspace>, id: &str, shown: &str) -> Option<AnyElement> {
-    (id != shown).then(|| {
-        div()
-            .px(px(24.))
-            .pb(px(16.))
-            .child(mono(cx, 12., id.to_owned()).text_color(tokens(cx).fg))
-            .into_any_element()
-    })
-}
-
-fn description(cx: &Context<Workspace>, text: Option<&str>) -> Option<Div> {
-    text.map(|d| {
-        div()
-            .px(px(24.))
-            .pb(px(16.))
-            .text_color(tokens(cx).muted)
-            .max_w(px(640.))
-            .child(d.to_owned())
-    })
-}
-
-/// Which tabs a detail's toolbar offers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Tabs {
-    /// `Form`, `Raw` and `Schema`, for a tool.
-    Tool,
-    /// `Detail` and `Schema`, for a resource, template or prompt.
-    Declared,
-}
-
-/// Toolbar: the tabs at left, `⌘⏎` + action button at right.
-fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>, tabs: Tabs, action: &'static str) -> Div {
-    let t = *tokens(cx);
-    let schema_tab = ws.selection.schema_tab;
-    let raw = !schema_tab
-        && ws
-            .selection
-            .form
-            .as_ref()
-            .is_some_and(|f| f.read(cx).raw_mode);
-    let pending = ws.state.read(cx).response_pending();
-    h_flex()
-        .h(px(36.))
-        .flex_none()
-        .px(px(24.))
-        .justify_between()
-        .border_t_1()
-        .border_b_1()
-        .border_color(t.hair)
-        .child(
-            h_flex()
-                .gap(px(16.))
-                .when(tabs == Tabs::Declared, |el| {
-                    el.child(
-                        text_tab(cx, "Detail", !schema_tab)
-                            .id("tab-detail")
-                            .on_click(cx.listener(|this, _, _, cx| this.set_detail_tab(cx)))
-                            .test_support(),
-                    )
-                    .child(
-                        text_tab(cx, "Schema", schema_tab)
-                            .id("tab-schema")
-                            .on_click(cx.listener(|this, _, _, cx| this.set_schema_tab(cx)))
-                            .test_support(),
-                    )
-                })
-                .when(tabs == Tabs::Tool, |el| {
-                    el.child(
-                        text_tab(cx, "Form", !raw && !schema_tab)
-                            .id("tab-form")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.set_raw(false, window, cx)),
-                            )
-                            .test_support(),
-                    )
-                    .child(
-                        text_tab(cx, "Raw", raw)
-                            .id("tab-raw")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.set_raw(true, window, cx)),
-                            )
-                            .test_support(),
-                    )
-                    .child(
-                        text_tab(cx, "Schema", schema_tab)
-                            .id("tab-schema")
-                            .on_click(cx.listener(|this, _, _, cx| this.set_schema_tab(cx)))
-                            .test_support(),
-                    )
-                }),
-        )
-        .child(
-            h_flex()
-                .gap(px(10.))
-                .items_center()
-                // The request as it stands, before it is sent: the shape a
-                // bug report or a test fixture needs.
-                .child(
-                    clip::icon_button(
-                        cx,
-                        "copy-request",
-                        gpui_kit::assets::IconName::Copy,
-                        "Copy the request as JSON-RPC",
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| this.copy_request(cx)))
-                    .test_support(),
-                )
-                .child(kbd(cx, "⌘⏎"))
-                .child(
-                    accent_button(cx, action, 24.)
-                        .id("call")
-                        .when(pending, |el| el.opacity(0.5))
-                        .on_click(cx.listener(|this, _, window, cx| this.perform_call(window, cx)))
-                        .test_support(),
-                ),
-        )
 }

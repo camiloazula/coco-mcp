@@ -1,0 +1,141 @@
+//! Turning the add-server form into a server spec and saving it.
+
+use gpui_kit::{App, Context};
+use mcp_core::ServerSpec;
+
+use super::AddServerForm;
+use crate::state::{Screen, keyring_id};
+
+/// How the form's last save went.
+#[derive(Debug, Default)]
+pub(super) struct Save {
+    /// Why it was refused.
+    pub(super) error: Option<String>,
+    /// Whether it is on its way to the database.
+    is_running: bool,
+}
+
+impl AddServerForm {
+    /// Returns the name, the spec and a bearer token from the fields.
+    ///
+    /// Nothing is written: the model stores the token once the server is
+    /// saved.
+    fn spec(&self, cx: &App) -> Result<(String, ServerSpec, Option<String>), String> {
+        let name = self.name.read(cx).value().trim().to_owned();
+        if name.is_empty() {
+            return Err("Name is required".into());
+        }
+        if self.is_stdio {
+            return Ok((name, self.stdio.spec(cx)?, None));
+        }
+        // Keep the entry the edited server has now, so stored OAuth
+        // credentials survive; a new server gets a fresh one. Read from the
+        // saved record, not from when the form opened: an earlier save from
+        // this form may have made it.
+        let keyring_id = || {
+            self.edited(cx)
+                .and_then(|ix| keyring_id(&self.state.read(cx).servers[ix].record.spec))
+                .unwrap_or_else(mcp_auth::new_keyring_id)
+        };
+        let (spec, token) = self.http.spec(keyring_id, cx)?;
+        Ok((name, spec, token))
+    }
+
+    /// Whether the fields hold the edited server's saved settings, token
+    /// included: then connecting, or signing in again, needs no save.
+    pub(super) fn unchanged(&self, cx: &App) -> bool {
+        let Some(ix) = self.edited(cx) else {
+            return false;
+        };
+        let Ok((name, spec, token)) = self.spec(cx) else {
+            return false;
+        };
+        let record = &self.state.read(cx).servers[ix].record;
+        name == record.name
+            && spec == record.spec
+            && self.protocol.chosen == record.protocol
+            && token == self.http.token.stored
+    }
+
+    /// Where the edited server is in the list now; `None` when adding, or
+    /// when the server was deleted while the form was open.
+    pub(super) fn edited(&self, cx: &App) -> Option<usize> {
+        let id = self.editing.as_ref()?;
+        self.state.read(cx).server_index(id)
+    }
+
+    /// Validate and save; the model connects once the server is saved. A
+    /// save the model refuses keeps the form open with the reason.
+    pub fn submit(&mut self, cx: &mut Context<Self>) {
+        // One save at a time: a second press would add the server twice.
+        if self.save.is_running {
+            return;
+        }
+        // Nothing to save: connect as the server is. The pane of an off or
+        // failed server just connects, keeping the selection; a form opened
+        // to edit stays on the server until it connects, as after a save.
+        if let Some(ix) = self.edited(cx)
+            && self.unchanged(cx)
+        {
+            self.save.error = None;
+            let opened = self.state.read(cx).form.screen == Screen::AddServer;
+            self.state.update(cx, |state, cx| {
+                if opened {
+                    state.await_connect(ix, cx);
+                } else {
+                    state.connect(ix, cx);
+                }
+            });
+            return;
+        }
+        let (name, spec, token) = match self.spec(cx) {
+            Ok(fields) => fields,
+            Err(e) => {
+                self.save.error = Some(e);
+                cx.notify();
+                return;
+            }
+        };
+        // What an earlier save was refused for no longer applies; the form
+        // stays open through the connect, so it would be read as current.
+        self.save.error = None;
+        let editing = self.edited(cx);
+        // The server was deleted while its settings were open: saving would
+        // add it back, or land on another.
+        if self.editing.is_some() && editing.is_none() {
+            self.save.error = Some("This server was deleted.".into());
+            cx.notify();
+            return;
+        }
+        let protocol = self.protocol.chosen;
+        let mut saving = self.state.update(cx, |state, cx| match editing {
+            Some(ix) => state.update_server(ix, &name, spec, protocol, token, cx),
+            None => state.add_server(&name, spec, protocol, token, cx),
+        });
+        // A refusal, and a save made in place, are already decided: show the
+        // reason in this frame rather than after the next task runs.
+        match saving.try_recv() {
+            Ok(None) => {}
+            Ok(Some(Err(e))) => {
+                self.save.error = Some(e);
+                cx.notify();
+                return;
+            }
+            Ok(Some(Ok(()))) | Err(_) => return,
+        }
+        self.save.is_running = true;
+        cx.spawn(async move |this, cx| {
+            let saved = saving.await;
+            // On success the model has already left the form, so the form
+            // may be gone by now.
+            let _ = this.update(cx, |form, cx| {
+                form.save.is_running = false;
+                if let Ok(Err(e)) = saved {
+                    form.save.error = Some(e);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+}

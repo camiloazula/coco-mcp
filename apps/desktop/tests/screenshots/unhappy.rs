@@ -76,7 +76,8 @@ pub(crate) fn crash_mid_session_flow() {
     assert_eq!(live.answered().0, ResponseStatus::Ok);
     let said = |s: &AppState| {
         s.servers[0]
-            .log()
+            .log
+            .rows()
             .iter()
             .any(|row| row.method == "stderr" && row.body == "about to exit")
     };
@@ -97,7 +98,8 @@ pub(crate) fn crash_mid_session_flow() {
         );
         assert!(
             s.servers[0]
-                .log()
+                .log
+                .rows()
                 .iter()
                 .any(|row| row.method == "failed" && row.is_error),
             "the log says it failed, as the pane does"
@@ -113,7 +115,7 @@ pub(crate) fn crash_mid_session_flow() {
         // The tools are the last connection's: said so, and not opened.
         assert!(window.try_find("list-stale").is_some());
     });
-    let before = live.cx.update(|cx| live.state.read(cx).selected_item);
+    let before = live.cx.update(|cx| live.state.read(cx).listing.selected);
     live.ui(|window, cx| window.click(("item", 0usize), cx));
     live.ui(|window, _| {
         assert_eq!(
@@ -125,7 +127,7 @@ pub(crate) fn crash_mid_session_flow() {
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| s.move_item(1, cx));
         assert_eq!(
-            live.state.read(cx).selected_item,
+            live.state.read(cx).listing.selected,
             before,
             "neither a click nor a key selects a row"
         );
@@ -142,7 +144,11 @@ pub(crate) fn crash_mid_session_flow() {
         );
     });
     live.cx.update(|cx| {
-        assert_eq!(live.state.read(cx).screen, Screen::Detail, "no second form");
+        assert_eq!(
+            live.state.read(cx).form.screen,
+            Screen::Detail,
+            "no second form"
+        );
     });
     // A reconnect that fails keeps the last connection's lists.
     let spec = live
@@ -183,7 +189,7 @@ pub(crate) fn crash_mid_session_flow() {
     live.cx.update(|cx| {
         let s = live.state.read(cx);
         assert_eq!(s.selected_name(), tool, "the selection outlives the crash");
-        assert_eq!(s.screen, Screen::Detail, "no edit form was opened");
+        assert_eq!(s.form.screen, Screen::Detail, "no edit form was opened");
     });
     live.ui(|window, _| {
         assert!(
@@ -539,8 +545,8 @@ pub(crate) fn unreachable_server_flow() {
     assert!(!status(&mut live).contains(reason));
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
-            s.drawer_open = true;
-            s.drawer_zoomed = true;
+            s.log_view.is_open = true;
+            s.log_view.is_zoomed = true;
             cx.notify();
         });
     });
@@ -574,8 +580,8 @@ pub(crate) fn form_stays_until_connected_flow() {
     });
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        assert_eq!(s.screen, Screen::AddServer, "the form stays");
-        assert_eq!(s.editing, Some(0), "on the saved server");
+        assert_eq!(s.form.screen, Screen::AddServer, "the form stays");
+        assert_eq!(s.form.editing, Some(0), "on the saved server");
     });
     live.ui(|window, _| {
         assert!(
@@ -597,7 +603,7 @@ pub(crate) fn form_stays_until_connected_flow() {
         s.servers[0].status == Status::Connected
     });
     live.wait("the form closes", |s| {
-        s.screen == Screen::Detail && s.editing.is_none()
+        s.form.screen == Screen::Detail && s.form.editing.is_none()
     });
     assert_eq!(
         live.store.list_servers().unwrap().len(),

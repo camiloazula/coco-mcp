@@ -105,14 +105,14 @@ fn run() {
     unhappy::form_stays_until_connected_flow();
     capture("03-empty", demo_state(false), true);
     let mut s = demo_state(true);
-    s.screen = Screen::Detail;
+    s.form.screen = Screen::Detail;
     capture("01-connected", s, true);
     let mut s = demo_state(true);
-    s.drawer_open = true;
-    s.expanded_log.clear();
+    s.log_view.is_open = true;
+    s.log_view.expanded.clear();
     capture("02-log-open", s, true);
     let mut s = demo_state(true);
-    s.screen = Screen::AddServer;
+    s.form.screen = Screen::AddServer;
     capture("04-add-server-placeholder", s, true);
     let s = demo_state(true);
     capture("05-light", s, false);

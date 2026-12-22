@@ -137,8 +137,8 @@ pub(crate) fn settings_flow() {
         cx.update(|cx| {
             let s = state.read(cx);
             (
-                s.dark,
-                s.display_names,
+                s.preferences.dark,
+                s.preferences.display_names,
                 coco_mcp::theme::tokens(cx).dark,
                 coco_mcp::update::checks(cx).0,
             )
@@ -191,7 +191,7 @@ pub(crate) fn settings_flow() {
         cx.run_until_parked();
         assert_eq!(read(&mut cx), want);
     }
-    let mode = |cx: &mut HeadlessAppContext| cx.update(|cx| state.read(cx).mode);
+    let mode = |cx: &mut HeadlessAppContext| cx.update(|cx| state.read(cx).listing.mode);
     let was = mode(&mut cx);
     // The window's shortcuts do nothing while the sheet is open, ⌘⏎ (a
     // dialog's accept, which the sheet has none of) included: no action
@@ -299,7 +299,7 @@ pub(crate) fn settings_gateway_sheet() {
     let included = |cx: &mut HeadlessAppContext, id: &str| {
         cx.update(|cx| {
             let s = state.read(cx);
-            let records: Vec<_> = s.servers.iter().map(|s| s.record.clone()).collect();
+            let records = s.server_records();
             s.gateway
                 .settings
                 .plan(&records)
@@ -347,14 +347,14 @@ pub(crate) fn settings_gateway_sheet() {
     // Closed, the keyboard goes back to the list.
     press_in(&mut cx, main, "escape");
     press_in(&mut cx, main, "cmd-2");
-    let mode = cx.update(|cx| state.read(cx).mode);
+    let mode = cx.update(|cx| state.read(cx).listing.mode);
     assert_eq!(mode, coco_mcp::state::Mode::Resources, "the list has it");
     // With the log zoomed over the columns there is no list: the
     // window takes the keyboard, and ⌘⇧J still answers.
     cx.update(|cx| {
         state.update(cx, |s, cx| {
-            s.drawer_open = true;
-            s.drawer_zoomed = true;
+            s.log_view.is_open = true;
+            s.log_view.is_zoomed = true;
             cx.notify();
         });
     });
@@ -362,7 +362,7 @@ pub(crate) fn settings_gateway_sheet() {
     press_in(&mut cx, main, "escape");
     press_in(&mut cx, main, "cmd-shift-j");
     assert!(
-        !cx.update(|cx| state.read(cx).drawer_zoomed),
+        !cx.update(|cx| state.read(cx).log_view.is_zoomed),
         "⌘⇧J answered"
     );
 }
@@ -422,7 +422,7 @@ pub(crate) fn update_notice_flow() {
         cx.set_global(Update::fixed(bridge, Channel::Homebrew, state));
     });
     let mut s = demo_state(true);
-    s.screen = Screen::Detail;
+    s.form.screen = Screen::Detail;
     let handle = cx
         .open_window(size(px(1200.), px(760.)), |window, cx| {
             let state = cx.new(|_| s);

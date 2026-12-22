@@ -29,6 +29,7 @@ mod http;
 mod merge;
 mod observe;
 mod relay;
+mod rpc;
 mod server;
 mod stdio;
 mod streams;

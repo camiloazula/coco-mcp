@@ -1,0 +1,269 @@
+//! One server in the sidebar, and what is known of it.
+
+use std::collections::HashSet;
+
+use mcp_core::{ListKind, Root, ServerSpec, Session, Snapshot};
+use mcp_store::ServerRecord;
+use serde_json::Value;
+
+use super::mode::Mode;
+use crate::explain::explain;
+use crate::features::Features;
+use crate::state::{CallHistory, ChangeBanner, ServerLog, StoredSnapshots, Subscriptions};
+
+/// Connection status of one server, as shown by the sidebar dot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Status {
+    /// Not connected.
+    Off,
+    /// `initialize` in flight.
+    Connecting,
+    /// Ready.
+    Connected,
+    /// Failed or dropped; the text is shown in the status bar.
+    Error(String),
+}
+
+/// A server in the sidebar.
+#[derive(Debug)]
+pub struct ServerEntry {
+    /// Persisted record.
+    pub record: ServerRecord,
+    /// Current status.
+    pub status: Status,
+    /// Live session when connected.
+    pub session: Option<Session>,
+    /// Last snapshot. Private so that every change bumps `rev`.
+    pub(super) snapshot: Option<Snapshot>,
+    /// What the server and its client said, for the drawer.
+    pub log: ServerLog,
+    /// Round-trip of the last call, for the status bar.
+    pub last_call_ms: Option<u64>,
+    /// What changed since the snapshot before.
+    pub banner: ChangeBanner,
+    /// The recorded calls.
+    pub history: CallHistory,
+    /// Bumped whenever `snapshot` or `history` changes, so the middle list
+    /// built from them is rebuilt only then.
+    pub(super) rev: u64,
+    /// Bumped on every connect so stale futures are ignored.
+    pub(super) generation: u64,
+    /// Items a `list_changed` added or altered, marked in the list until
+    /// selected. Private so that every change bumps `rev`.
+    pub(super) changed_items: HashSet<(Mode, String)>,
+    /// The resources this session is subscribed to.
+    pub subscriptions: Subscriptions,
+    /// The log level set on the server, sent again after a reconnect.
+    pub log_level: Option<String>,
+    /// Whether the last connect was turned away for want of authorization.
+    pub unauthorized: bool,
+    /// The `WWW-Authenticate` challenge of that answer, which the next
+    /// authorization starts from instead of guessed metadata locations.
+    pub auth_challenge: Option<String>,
+    /// The roots offered to this server, once read or answered.
+    pub roots: Option<Vec<Root>>,
+    /// The snapshots stored for this server.
+    pub stored_snapshots: StoredSnapshots,
+}
+
+impl ServerEntry {
+    /// The last connect failed with `e`. `unauthorized` says whether this
+    /// one wants credentials (the server turned it away, or the sign-in did
+    /// not complete), so a later failure of another kind is not taken for a
+    /// refusal; the challenge of the last refusal is kept either way for the
+    /// next authorization.
+    pub fn connect_failed(&mut self, e: &mcp_core::Error) {
+        self.unauthorized = matches!(
+            e,
+            mcp_core::Error::AuthRequired { .. } | mcp_core::Error::Credentials(_)
+        );
+        if let mcp_core::Error::AuthRequired { challenge } = e {
+            self.auth_challenge.clone_from(challenge);
+        }
+        self.status = Status::Error(explain(e, Some(&self.record.spec)));
+    }
+
+    /// The connect stopped before it had a result (its task failed). That
+    /// is no refusal, whatever the last connect was.
+    pub fn connect_stopped(&mut self) {
+        self.unauthorized = false;
+        self.status = Status::Error("The connect stopped before it finished.".into());
+    }
+
+    /// The server refused the credentials a request of its session went
+    /// with. An OAuth login it no longer takes cannot be mended from inside
+    /// the session: the session ends, and the server is shown as its
+    /// settings, wanting a sign-in, with Authorize. Other servers keep their
+    /// session, and the response says what to change.
+    pub fn session_refused(&mut self, challenge: Option<String>) {
+        let oauth = matches!(
+            self.record.spec,
+            ServerSpec::Http {
+                auth: mcp_core::AuthRef::OAuth { .. },
+                ..
+            }
+        );
+        if !oauth || self.status != Status::Connected {
+            return;
+        }
+        // Our own ending: the session's own events are not taken for news.
+        self.generation += 1;
+        if let Some(session) = self.session.take() {
+            session.close();
+        }
+        self.connect_failed(&mcp_core::Error::AuthRequired { challenge });
+    }
+
+    /// What this server can do now: its feature table, from the era of the
+    /// version its last session agreed on and the capabilities it declared.
+    pub fn features(&self) -> Features {
+        let none = Value::Null;
+        let snapshot = self.snapshot();
+        Features::of(
+            &self.status,
+            snapshot.map(|s| mcp_core::Era::of(&s.protocol_version)),
+            snapshot.map_or(&none, |s| &s.capabilities),
+        )
+    }
+
+    pub(super) fn new(record: ServerRecord) -> Self {
+        Self {
+            record,
+            status: Status::Off,
+            session: None,
+            snapshot: None,
+            log: ServerLog::default(),
+            last_call_ms: None,
+            banner: ChangeBanner::default(),
+            history: CallHistory::default(),
+            rev: 0,
+            generation: 0,
+            changed_items: HashSet::new(),
+            subscriptions: Subscriptions::default(),
+            log_level: None,
+            unauthorized: false,
+            auth_challenge: None,
+            roots: None,
+            stored_snapshots: StoredSnapshots::default(),
+        }
+    }
+
+    /// Whether the server changed item `name` of `mode` since it was last
+    /// selected.
+    pub fn is_changed(&self, mode: Mode, name: &str) -> bool {
+        self.changed_items.contains(&(mode, name.to_owned()))
+    }
+
+    /// Stop marking item `name` of `mode` as changed.
+    pub(super) fn seen(&mut self, mode: Mode, name: &str) {
+        if self.changed_items.remove(&(mode, name.to_owned())) {
+            self.rev += 1;
+        }
+    }
+
+    /// Put the lists of `kinds` from `fresh` in place of the current ones and
+    /// mark the items added or altered. The other lists stay as they are now:
+    /// a relist of another kind may have replaced them meanwhile.
+    pub(super) fn apply_relisted(&mut self, mut fresh: Snapshot, kinds: &[ListKind]) {
+        let Some(current) = self.snapshot.as_mut() else {
+            return;
+        };
+        let mut marks = Vec::new();
+        for &kind in kinds {
+            let mode = Mode::from(kind);
+            match kind {
+                ListKind::Tools => {
+                    let tools = std::mem::take(&mut fresh.tools);
+                    marks.extend(altered(&current.tools, &tools, |t| &t.name).map(|n| (mode, n)));
+                    current.tools = tools;
+                }
+                ListKind::Resources => {
+                    let resources = std::mem::take(&mut fresh.resources);
+                    let templates = std::mem::take(&mut fresh.resource_templates);
+                    marks.extend(
+                        altered(&current.resources, &resources, |r| &r.uri).map(|n| (mode, n)),
+                    );
+                    marks.extend(
+                        altered(&current.resource_templates, &templates, |t| &t.uri_template)
+                            .map(|n| (mode, n)),
+                    );
+                    current.resources = resources;
+                    current.resource_templates = templates;
+                }
+                ListKind::Prompts => {
+                    let prompts = std::mem::take(&mut fresh.prompts);
+                    marks.extend(
+                        altered(&current.prompts, &prompts, |p| &p.name).map(|n| (mode, n)),
+                    );
+                    current.prompts = prompts;
+                }
+            }
+            let methods = mode.list_methods();
+            current
+                .list_failures
+                .retain(|f| !methods.contains(&f.method.as_str()));
+            current.list_failures.extend(
+                fresh
+                    .list_failures
+                    .iter()
+                    .filter(|f| methods.contains(&f.method.as_str()))
+                    .cloned(),
+            );
+        }
+        current.taken_at = fresh.taken_at;
+        self.changed_items.extend(marks);
+        self.rev += 1;
+    }
+
+    /// Last snapshot.
+    pub fn snapshot(&self) -> Option<&Snapshot> {
+        self.snapshot.as_ref()
+    }
+
+    /// Replace the last snapshot.
+    pub fn set_snapshot(&mut self, snapshot: Option<Snapshot>) {
+        self.snapshot = snapshot;
+        self.rev += 1;
+    }
+
+    /// Returns a number that moves whenever a row of the middle list may.
+    pub(super) fn revision(&self) -> u64 {
+        self.rev + self.history.rev + self.subscriptions.rev
+    }
+
+    /// The transport as a label: `Stdio` or `HTTP`.
+    pub fn transport(&self) -> &'static str {
+        match self.record.spec {
+            ServerSpec::Stdio { .. } => "Stdio",
+            ServerSpec::Http { .. } => "HTTP",
+        }
+    }
+}
+
+/// Names of the items of `fresh` that `current` did not list, or listed in
+/// another form.
+fn altered<'a, T: PartialEq>(
+    current: &'a [T],
+    fresh: &'a [T],
+    name: impl Fn(&T) -> &String + Copy + 'a,
+) -> impl Iterator<Item = String> + 'a {
+    fresh
+        .iter()
+        .filter(move |item| {
+            !current
+                .iter()
+                .any(|old| name(old) == name(item) && old == *item)
+        })
+        .map(move |item| name(item).clone())
+}
+
+/// The keyring entry a spec's auth refers to, if any.
+pub fn keyring_id(spec: &ServerSpec) -> Option<String> {
+    match spec {
+        ServerSpec::Http {
+            auth: mcp_core::AuthRef::Bearer { keyring_id } | mcp_core::AuthRef::OAuth { keyring_id },
+            ..
+        } => Some(keyring_id.clone()),
+        _ => None,
+    }
+}

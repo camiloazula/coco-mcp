@@ -5,7 +5,7 @@ new word that names something listed here uses the listed word instead.
 
 **agent**: a program that connects to the gateway to use the servers Coco
 knows, such as a coding agent: `Agent`
-([gateway.rs](../apps/desktop/src/gateway.rs)).
+([traffic.rs](../apps/desktop/src/gateway/traffic.rs)).
 
 **baseline**: the stored snapshot a newer one is compared with. A snapshot with
 a list that failed is never one: `Store::add_snapshot`
@@ -43,20 +43,20 @@ open: `Folds` ([json.rs](../apps/desktop/src/views/json.rs)).
 ([server.rs](../crates/mcp-gateway/src/server.rs)).
 
 **history**: the recorded calls of a server, and the mode that lists them:
-`HistoryLoad` ([state.rs](../apps/desktop/src/state.rs)).
+`HistoryLoad` ([call_history.rs](../apps/desktop/src/state/call_history.rs)).
 
 **item**: one row of the middle list, a tool, a resource, a template, a prompt
-or a recorded call: `Item` ([state.rs](../apps/desktop/src/state.rs)).
+or a recorded call: `Item` ([listing.rs](../apps/desktop/src/state/listing.rs)).
 
 **list failure**: a list the server advertises but could not deliver:
 `ListFailure` ([snapshot.rs](../crates/mcp-core/src/snapshot.rs)).
 
 **log row**: one line of a server's log, a message or a note: `LogRow`
-([state.rs](../apps/desktop/src/state.rs)).
+([log_row.rs](../apps/desktop/src/state/log_row.rs)).
 
 **mode**: what the middle list shows of a server, one of Tools, Resources,
 Prompts, History and Server: `Mode`
-([state.rs](../apps/desktop/src/state.rs)).
+([mode.rs](../apps/desktop/src/state/mode.rs)).
 
 **namespace**: the name of a server in the gateway, which is its path and the
 prefix of its tools at the root: `RelayServer`
@@ -76,12 +76,12 @@ Coco is a server request: `ServerRequest`
 `Response` ([calls.rs](../apps/desktop/src/calls.rs)).
 
 **screen**: which part of the window is in front, the server or its settings
-form: `Screen` ([state.rs](../apps/desktop/src/state.rs)).
+form: `Screen` ([server_form.rs](../apps/desktop/src/state/server_form.rs)).
 
 **server**: an MCP server Coco connects to. `ServerSpec` is how to reach it
 ([spec.rs](../crates/mcp-core/src/spec.rs)), `ServerRecord` is how it is stored
 ([records.rs](../crates/mcp-store/src/records.rs)), and `ServerEntry` is what
-the window holds of it ([state.rs](../apps/desktop/src/state.rs)).
+the window holds of it ([server_entry.rs](../apps/desktop/src/state/server_entry.rs)).
 
 **session**: one live connection to a server: `Session`
 ([session.rs](../crates/mcp-core/src/session.rs)).

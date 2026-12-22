@@ -1,6 +1,9 @@
 //! The calls of a server: listed, read late, filtered and deleted.
 
 use super::*;
+use crate::state::call_history::search_text;
+use crate::state::size_and_time::listed_label;
+use crate::state::{HistoryLoad, MAX_HISTORY, Mode, SEARCH_TEXT_LIMIT};
 
 #[test]
 fn the_history_filter_matches_a_calls_whole_content() {
@@ -39,9 +42,9 @@ fn the_history_filter_matches_a_calls_whole_content() {
         None,
         Some("timed out after 60 s"),
     ));
-    state.mode = Mode::History;
+    state.listing.mode = Mode::History;
     let matching = |state: &mut AppState, needle: &str| {
-        state.filter = needle.into();
+        state.listing.filter = needle.into();
         state
             .items()
             .iter()
@@ -72,9 +75,9 @@ fn the_history_filter_matches_a_calls_whole_content() {
     assert!(matching(&mut state, "helsinki").is_empty());
 
     // Clearing the calls drops their text with them.
-    state.servers[0].set_history(Vec::new());
+    state.servers[0].history.set(Vec::new());
     assert!(matching(&mut state, "").is_empty());
-    assert!(state.servers[0].search_text.borrow().is_empty());
+    assert!(state.servers[0].history.search_text.borrow().is_empty());
 }
 
 #[test]
@@ -96,9 +99,9 @@ fn deleting_one_call_leaves_the_others() {
             agent: None,
         });
     }
-    state.mode = Mode::History;
+    state.listing.mode = Mode::History;
     // Newest first: row 1 is c1.
-    state.selected_item = Some(1);
+    state.listing.selected = Some(1);
     assert_eq!(state.selected_call().unwrap().id, "c1");
     use gpui_kit::AppContext as _;
     let mut cx = gpui_kit::TestAppContext::single();
@@ -106,19 +109,20 @@ fn deleting_one_call_leaves_the_others() {
     entity.update(&mut cx, |state, cx| {
         state.delete_selected_call(cx);
         let ids: Vec<_> = state.servers[0]
-            .history()
+            .history
+            .calls()
             .iter()
             .map(|c| c.id.as_str())
             .collect();
         assert_eq!(ids, ["c2", "c0"]);
         assert_eq!(
-            state.selected_item, None,
+            state.listing.selected, None,
             "the deleted call is no longer selected"
         );
         assert_eq!(state.count(Mode::History), Some(2));
         // Nothing selected: nothing to delete, nothing changes.
         state.delete_selected_call(cx);
-        assert_eq!(state.servers[0].history().len(), 2);
+        assert_eq!(state.servers[0].history.calls().len(), 2);
     });
 }
 
@@ -164,13 +168,13 @@ fn history_mode_lists_calls_newest_first() {
             agent: None,
         });
     }
-    state.mode = Mode::History;
+    state.listing.mode = Mode::History;
     assert_eq!(state.count(Mode::History), Some(2));
     let items = state.items();
     assert_eq!(items[0].label, "tool1");
     assert!(items[0].failed);
     assert!(items[0].meta.is_some());
-    state.selected_item = Some(1);
+    state.listing.selected = Some(1);
     assert_eq!(state.selected_call().unwrap().name, "tool0");
     state.push_history(CallRecord {
         id: "c2".into(),
@@ -185,9 +189,9 @@ fn history_mode_lists_calls_newest_first() {
         at: time::OffsetDateTime::UNIX_EPOCH,
         agent: None,
     });
-    assert_eq!(state.selected_item, Some(2), "selection follows the row");
+    assert_eq!(state.listing.selected, Some(2), "selection follows the row");
     assert_eq!(state.selected_call().unwrap().name, "tool0");
-    state.filter = "tool0".into();
+    state.listing.filter = "tool0".into();
     assert_eq!(state.list_count(), "1/3");
 }
 
@@ -215,12 +219,12 @@ fn history_is_not_read_at_startup() {
     }
     let mut state = AppState::new(None, Some(store.clone()));
     assert!(
-        state.servers[0].history().is_empty(),
+        state.servers[0].history.calls().is_empty(),
         "no call is read before History is shown"
     );
-    assert_eq!(state.servers[0].history_load(), HistoryLoad::Unread);
+    assert_eq!(state.servers[0].history.load(), HistoryLoad::Unread);
     state.servers[0].set_snapshot(demo().servers[0].snapshot().cloned());
-    state.mode = Mode::History;
+    state.listing.mode = Mode::History;
     assert_eq!(state.count(Mode::History), None, "no number while unread");
     assert!(state.history_reading());
     assert_eq!(state.list_count(), "", "nor in the filter row");
@@ -240,12 +244,12 @@ fn history_is_not_read_at_startup() {
         at: time::OffsetDateTime::UNIX_EPOCH,
         agent: None,
     });
-    state.selected_item = Some(0);
+    state.listing.selected = Some(0);
     let stored = store.list_calls(Some(&record.id), MAX_HISTORY).unwrap();
     state.finish_history_load("deleted meanwhile", Ok(Vec::new()));
     state.finish_history_load(&record.id, Ok(stored.clone()));
 
-    assert_eq!(state.servers[0].history_load(), HistoryLoad::Read);
+    assert_eq!(state.servers[0].history.load(), HistoryLoad::Read);
     assert!(!state.history_reading());
     let mut expected: Vec<_> = stored.iter().map(|c| c.id.as_str()).collect();
     expected.push("session");
@@ -263,9 +267,9 @@ fn history_is_not_read_at_startup() {
     assert_eq!(state.count(Mode::History), Some(4));
 
     // A read that fails is reported and not tried again.
-    state.servers[0].history_load = HistoryLoad::Loading;
+    state.servers[0].history.load = HistoryLoad::Loading;
     state.finish_history_load(&record.id, Err("disk I/O error".into()));
-    assert_eq!(state.servers[0].history_load(), HistoryLoad::Read);
+    assert_eq!(state.servers[0].history.load(), HistoryLoad::Read);
     assert_eq!(state.count(Mode::History), Some(4), "what was listed stays");
     assert_eq!(
         state.persistence,

@@ -9,7 +9,9 @@ use gpui_kit::{
     AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
 
-use super::{Parts, Tabs, description, header, identifier, toolbar};
+use super::Parts;
+use super::title_block::{description, header, identifier};
+use super::toolbar::{Tabs, toolbar};
 use crate::theme::tokens;
 use crate::views::json::{Fit, json_tree, json_tree_rc};
 use crate::views::{Workspace, tree_section};

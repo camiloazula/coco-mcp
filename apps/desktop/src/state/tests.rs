@@ -8,10 +8,23 @@ mod server_log;
 mod servers;
 mod snapshots;
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
-use super::*;
-use serde_json::json;
+use mcp_core::{
+    ConnectionState, Direction, EventKind, EventSink, ListFailure, ListKind, ProtocolMode,
+    ServerSpec, Snapshot,
+};
+use mcp_store::{CallRecord, Store};
+use serde_json::{Value, json};
+
+use super::AppState;
+use super::incoming::log_row;
+use super::log_row::LogRow;
+use super::server_entry::{ServerEntry, Status};
+use super::server_form::demo_record;
+use crate::persistence::{Persistence, SavedServer, Unsaved};
 
 fn demo() -> AppState {
     let mut state = AppState::new(None, None);

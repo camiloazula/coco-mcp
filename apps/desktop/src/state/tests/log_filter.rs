@@ -1,6 +1,7 @@
 //! Which log rows the text and kind filters show.
 
 use super::*;
+use crate::state::{Dir, LOG_PAYLOAD_LIMIT, LogFilter};
 
 #[test]
 fn visible_log_names_rows_without_copying_them() {
@@ -18,10 +19,12 @@ fn visible_log_names_rows_without_copying_them() {
         params: None,
     });
     let entry = &mut state.servers[0];
-    entry.push_log(stderr_row("booting"));
-    entry.push_log(log_row(&request).unwrap());
-    entry.push_log(LogRow::session_break(time::OffsetDateTime::UNIX_EPOCH));
-    entry.push_log(log_row(&note).unwrap());
+    entry.log.push(stderr_row("booting"));
+    entry.log.push(log_row(&request).unwrap());
+    entry
+        .log
+        .push(LogRow::session_break(time::OffsetDateTime::UNIX_EPOCH));
+    entry.log.push(log_row(&note).unwrap());
     let shown = [
         (LogFilter::All, vec![0, 1, 2, 3]),
         (LogFilter::Requests, vec![1, 2]),
@@ -30,7 +33,7 @@ fn visible_log_names_rows_without_copying_them() {
         (LogFilter::Stderr, vec![0, 2]),
     ];
     for (filter, rows) in shown {
-        state.log_filter = filter;
+        state.log_view.filter = filter;
         assert_eq!(state.visible_log(), rows, "{filter:?}");
     }
     state.selected_server = None;
@@ -54,12 +57,16 @@ fn result_row(result: Value) -> LogRow {
 fn the_text_filter_shows_the_rows_with_the_text_in_them() {
     let mut state = demo();
     let entry = &mut state.servers[0];
-    entry.push_log(stderr_row("Booting the weather server"));
-    entry.push_log(result_row(json!({ "uri": "mock://text/Hello.txt" })));
-    entry.push_log(LogRow::session_break(time::OffsetDateTime::UNIX_EPOCH));
+    entry.log.push(stderr_row("Booting the weather server"));
+    entry
+        .log
+        .push(result_row(json!({ "uri": "mock://text/Hello.txt" })));
+    entry
+        .log
+        .push(LogRow::session_break(time::OffsetDateTime::UNIX_EPOCH));
     let mut agent = result_row(json!({ "ok": true }));
     agent.agent = Some("Desk Agent".into());
-    entry.push_log(agent);
+    entry.log.push(agent);
     let shown = [
         ("", vec![0, 1, 2, 3]),
         // In the payload, whatever the case on either side.
@@ -89,7 +96,7 @@ fn the_text_filter_shows_the_rows_with_the_text_in_them() {
     }
     // With the kind filter, a row passes both or is hidden.
     state.query_log("o".into());
-    state.log_filter = LogFilter::Stderr;
+    state.log_view.filter = LogFilter::Stderr;
     assert_eq!(state.visible_log(), [0, 2]);
     assert_eq!(state.log_counts(), (1, 3));
 }
@@ -99,27 +106,27 @@ fn the_text_filter_follows_the_log_as_rows_come_and_go() {
     let mut state = demo();
     let other = state.add_demo_server("other", stdio("other"), Status::Off);
     state.query_log("needle".into());
-    state.servers[0].push_log(stderr_row("a needle"));
-    state.servers[0].push_log(stderr_row("hay"));
+    state.servers[0].log.push(stderr_row("a needle"));
+    state.servers[0].log.push(stderr_row("hay"));
     assert_eq!(state.visible_log(), [0]);
     // Rows logged after the last frame are matched on the next.
-    state.servers[0].push_log(stderr_row("another Needle"));
+    state.servers[0].log.push(stderr_row("another Needle"));
     assert_eq!(state.visible_log(), [0, 2]);
-    assert_eq!(state.log_hits.borrow().hits, [true, false, true]);
+    assert_eq!(state.log_view.hits.borrow().hits, [true, false, true]);
     // The oldest row left: the hits are of the rows that stayed.
-    state.servers[0].log.remove(0);
-    state.servers[0].push_log(stderr_row("hay again"));
+    state.servers[0].log.rows.remove(0);
+    state.servers[0].log.push(stderr_row("hay again"));
     assert_eq!(state.visible_log(), [1]);
-    assert_eq!(state.log_hits.borrow().hits, [false, true, false]);
+    assert_eq!(state.log_view.hits.borrow().hits, [false, true, false]);
     // Cleared, and filled again under ids that carry on.
-    state.servers[0].clear_log();
+    state.servers[0].log.clear();
     assert!(state.visible_log().is_empty());
-    state.servers[0].push_log(stderr_row("needle once more"));
+    state.servers[0].log.push(stderr_row("needle once more"));
     assert_eq!(state.visible_log(), [0]);
     assert_eq!(state.log_counts(), (1, 1));
     // Another server's rows share ids and are matched for themselves.
-    state.servers[other].push_log(stderr_row("hay"));
-    state.servers[other].push_log(stderr_row("needle"));
+    state.servers[other].log.push(stderr_row("hay"));
+    state.servers[other].log.push(stderr_row("needle"));
     state.selected_server = Some(other);
     assert_eq!(state.visible_log(), [1]);
     // Another text is matched against every row again.
@@ -129,7 +136,8 @@ fn the_text_filter_follows_the_log_as_rows_come_and_go() {
     let mut stray = stderr_row("hay");
     stray.row_id = 99;
     let held = state
-        .log_hits
+        .log_view
+        .hits
         .borrow()
         .get(&state.servers[other].record.id, "hay", 99);
     assert_eq!(held, None);
@@ -169,14 +177,14 @@ fn the_text_filter_reads_a_string_as_text_and_a_cut_payload_by_its_head() {
 #[test]
 fn another_text_filter_closes_the_open_rows() {
     let mut state = demo();
-    state.servers[0].push_log(stderr_row("one"));
-    state.expanded_log = [0].into();
+    state.servers[0].log.push(stderr_row("one"));
+    state.log_view.expanded = [0].into();
     assert!(
         !state.query_log(String::new()),
         "the same text is no change"
     );
-    assert_eq!(state.expanded_log, [0].into());
+    assert_eq!(state.log_view.expanded, [0].into());
     assert!(state.query_log("One".into()));
-    assert!(state.expanded_log.is_empty());
+    assert!(state.log_view.expanded.is_empty());
     assert_eq!((state.log_query(), state.log_needle()), ("One", "one"));
 }

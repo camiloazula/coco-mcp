@@ -28,7 +28,7 @@ pub(crate) fn dialog_keyboard_flow() {
     live.ui(|window, cx| window.press("cmd-e", cx));
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        assert_ne!(s.screen, Screen::AddServer, "held back by the dialog");
+        assert_ne!(s.form.screen, Screen::AddServer, "held back by the dialog");
         assert_eq!(s.confirm, Some(Confirm::ClearHistory(0)));
     });
     live.ui(|window, cx| window.press("escape", cx));
@@ -57,11 +57,11 @@ pub(crate) fn dialog_keyboard_flow() {
     live.ui(|window, cx| window.press("cmd-e", cx));
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        assert_eq!(s.screen, Screen::AddServer);
-        assert_eq!(s.editing, Some(0));
+        assert_eq!(s.form.screen, Screen::AddServer);
+        assert_eq!(s.form.editing, Some(0));
     });
     live.ui(|window, cx| window.press("escape", cx));
-    live.wait("the form closes", |s| s.screen != Screen::AddServer);
+    live.wait("the form closes", |s| s.form.screen != Screen::AddServer);
 }
 
 /// An empty list, a filter that hides everything and an empty log each say
@@ -96,7 +96,7 @@ pub(crate) fn empty_states_flow() {
 
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
-            if !s.drawer_open {
+            if !s.log_view.is_open {
                 s.toggle_drawer(cx);
             }
             s.set_log_filter(LogFilter::Errors, cx);
@@ -294,15 +294,16 @@ pub(crate) fn tree_takes_the_wheel_flow() {
     // past the cap, so it scrolls inside its row, and a wheel over it leaves
     // the rows around it where they are.
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("the drawer opens", |s| s.drawer_open);
+    live.wait("the drawer opens", |s| s.log_view.is_open);
     let (ix, prefix) = live.cx.update(|cx| {
         let entry = &live.state.read(cx).servers[0];
         let ix = entry
-            .log()
+            .log
+            .rows()
             .iter()
             .position(|row| row.method == "tools/list" && row.dir == Dir::In)
             .expect("the tools/list answer is logged");
-        let prefix = coco_mcp::views::fold_prefix(&entry.record.id, entry.log()[ix].row_id);
+        let prefix = coco_mcp::views::fold_prefix(&entry.record.id, entry.log.rows()[ix].row_id);
         (ix, prefix)
     });
     // A row a few down, still built once the tree has scrolled two.
@@ -400,7 +401,11 @@ pub(crate) fn replay_needs_session_flow() {
     // Open in form needs the session too: the form is not drawn without one.
     live.ui(|window, cx| window.click("open-call", cx));
     live.cx.update(|cx| {
-        assert_eq!(live.state.read(cx).mode, Mode::History, "History stays");
+        assert_eq!(
+            live.state.read(cx).listing.mode,
+            Mode::History,
+            "History stays"
+        );
     });
     snap(&mut live.cx, live.handle, "48-replay-needs-session");
 }
@@ -417,7 +422,7 @@ pub(crate) fn log_level_filter_flow() {
     // A log message the server sent: the call that asked for it carries the
     // same text but has no level.
     let shown = |s: &AppState, text: &str| {
-        let log = s.servers[0].log();
+        let log = s.servers[0].log.rows();
         s.visible_log()
             .iter()
             .any(|&ix| log[ix].level.is_some() && log[ix].body.contains(text))
@@ -437,7 +442,7 @@ pub(crate) fn log_level_filter_flow() {
         let s = live.state.read(cx);
         assert!(shown(s, "disk full"), "at the level");
         assert!(!shown(s, "chatty"), "below it, although already logged");
-        let log = s.servers[0].log();
+        let log = s.servers[0].log.rows();
         assert!(
             s.visible_log()
                 .iter()
@@ -450,7 +455,7 @@ pub(crate) fn log_level_filter_flow() {
     live.cx
         .update(|cx| live.state.update(cx, |s, cx| s.choose_log_level(None, cx)));
     live.wait("every level again", |s| {
-        s.log_min_level.is_none() && s.servers[0].log_level.as_deref() == Some("debug")
+        s.log_view.min_level.is_none() && s.servers[0].log_level.as_deref() == Some("debug")
     });
     live.cx
         .update(|cx| assert!(shown(live.state.read(cx), "chatty")));
@@ -521,7 +526,7 @@ pub(crate) fn log_zoom_flow() {
 
     // ⌘⇧J on a hidden drawer shows it zoomed in one step.
     live.ui(|window, cx| window.press("cmd-shift-j", cx));
-    live.wait("zoomed", |s| s.drawer_open && s.drawer_zoomed);
+    live.wait("zoomed", |s| s.log_view.is_open && s.log_view.is_zoomed);
     live.ui(|window, _| {
         assert!(window.try_find("log-zoomed").is_some());
         assert!(
@@ -536,12 +541,15 @@ pub(crate) fn log_zoom_flow() {
     live.ui(|window, _| assert!(window.try_find("log-zoomed").is_some()));
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        assert!(s.drawer_open && s.drawer_zoomed, "Esc leaves the drawer");
+        assert!(
+            s.log_view.is_open && s.log_view.is_zoomed,
+            "Esc leaves the drawer"
+        );
     });
 
     // The header's button restores the columns and keeps the drawer open.
     live.ui(|window, cx| window.click("zoom-log", cx));
-    live.wait("restored", |s| s.drawer_open && !s.drawer_zoomed);
+    live.wait("restored", |s| s.log_view.is_open && !s.log_view.is_zoomed);
     live.ui(|window, _| {
         assert!(window.try_find("add-server").is_some());
         assert!(window.try_find("clear-log").is_some(), "still open");
@@ -550,9 +558,9 @@ pub(crate) fn log_zoom_flow() {
     // Zoomed again, hiding the drawer drops the zoom, so ⌘J brings back the
     // drawer at its height, not the whole window.
     live.ui(|window, cx| window.click("zoom-log", cx));
-    live.wait("zoomed again", |s| s.drawer_zoomed);
+    live.wait("zoomed again", |s| s.log_view.is_zoomed);
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("hidden", |s| !s.drawer_open && !s.drawer_zoomed);
+    live.wait("hidden", |s| !s.log_view.is_open && !s.log_view.is_zoomed);
     // Collapsed, the header keeps its two buttons: the toggle shows the
     // drawer again at its height.
     live.ui(|window, _| {
@@ -561,7 +569,9 @@ pub(crate) fn log_zoom_flow() {
         assert!(window.try_find("clear-log").is_none(), "Clear needs rows");
     });
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("shown at its height", |s| s.drawer_open && !s.drawer_zoomed);
+    live.wait("shown at its height", |s| {
+        s.log_view.is_open && !s.log_view.is_zoomed
+    });
     live.ui(|window, _| assert!(window.try_find("add-server").is_some()));
 }
 
@@ -578,12 +588,12 @@ pub(crate) fn log_text_filter_flow() {
 
     // ⌘F on a hidden drawer shows it and puts the keyboard in the field.
     live.ui(|window, cx| window.press("cmd-f", cx));
-    live.wait("shown", |s| s.drawer_open);
+    live.wait("shown", |s| s.log_view.is_open);
     live.ui(|window, cx| window.input("find me", cx));
     live.wait("filtered", |s| s.log_query() == "find me");
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        let log = s.servers[0].log();
+        let log = s.servers[0].log.rows();
         let shown = s.visible_log();
         assert!(!shown.is_empty() && shown.len() < total, "{shown:?}");
         assert!(
@@ -598,7 +608,7 @@ pub(crate) fn log_text_filter_flow() {
     live.ui(|window, cx| window.press("escape", cx));
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        assert!(s.drawer_open, "Esc leaves the drawer");
+        assert!(s.log_view.is_open, "Esc leaves the drawer");
         assert_eq!(s.log_query(), "find me", "and the filter");
     });
 
@@ -610,7 +620,11 @@ pub(crate) fn log_text_filter_flow() {
     live.ui(|window, cx| window.input(" nowhere", cx));
     live.wait("nothing matches", |s| s.log_query() == "find me nowhere");
     live.cx.update(|cx| {
-        assert_eq!(live.state.read(cx).filter, "", "the list's filter is left");
+        assert_eq!(
+            live.state.read(cx).listing.filter,
+            "",
+            "the list's filter is left"
+        );
     });
     live.ui(|window, _| assert!(window.try_find("log-empty").is_some()));
 
@@ -628,27 +642,30 @@ pub(crate) fn log_text_filter_flow() {
     live.ui(|window, cx| window.click("log-filter", cx));
     live.cx.update(|cx| {
         assert!(
-            live.state.read(cx).drawer_open,
+            live.state.read(cx).log_view.is_open,
             "the field is not the toggle"
         );
     });
     live.ui(|window, cx| window.click_at("log-header", gpui_kit::point(px(60.), px(14.)), cx));
-    live.wait("hidden", |s| !s.drawer_open);
+    live.wait("hidden", |s| !s.log_view.is_open);
     live.ui(|window, _| assert!(window.try_find("log-filter").is_none()));
     // Hidden, the header has no field, and a click anywhere on it shows the
     // drawer, the filter as it was left.
     live.ui(|window, cx| window.click("log-header", cx));
-    live.wait("shown again", |s| s.drawer_open);
+    live.wait("shown again", |s| s.log_view.is_open);
     live.ui(|window, _| assert!(window.try_find("log-filter").is_some()));
 
     // The raw editor has a search of its own on ⌘F and keeps it.
     live.ui(|window, cx| window.click("toggle-log", cx));
-    live.wait("hidden", |s| !s.drawer_open);
+    live.wait("hidden", |s| !s.log_view.is_open);
     live.ui(|window, cx| window.click("tab-raw", cx));
     live.ui(|window, cx| window.click("raw-editor", cx));
     live.ui(|window, cx| window.press("cmd-f", cx));
     live.cx.update(|cx| {
-        assert!(!live.state.read(cx).drawer_open, "the editor's own search");
+        assert!(
+            !live.state.read(cx).log_view.is_open,
+            "the editor's own search"
+        );
     });
     live.ui(|window, cx| window.press("escape", cx));
     live.ui(|window, cx| window.click("tab-form", cx));
@@ -659,7 +676,10 @@ pub(crate) fn log_text_filter_flow() {
     live.ui(|window, cx| window.click("req-roots", cx));
     live.ui(|window, cx| window.press("cmd-f", cx));
     live.cx.update(|cx| {
-        assert!(!live.state.read(cx).drawer_open, "held back by the dialog");
+        assert!(
+            !live.state.read(cx).log_view.is_open,
+            "held back by the dialog"
+        );
     });
     live.ui(|window, cx| window.click("req-accept", cx));
     assert_eq!(live.answered().0, ResponseStatus::Ok);

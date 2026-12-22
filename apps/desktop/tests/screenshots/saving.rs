@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use coco_mcp::persistence::Persistence;
 use coco_mcp::state::{AppState, Screen, Status};
 use coco_mcp::views::Workspace;
+use coco_mcp::views::copy::clipboard::copy_bearer_token;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, HeadlessAppContext, px, size};
@@ -55,7 +56,7 @@ pub(crate) fn persistence_unavailable_flow() {
     cx.update(|cx| {
         let s = state.read(cx);
         assert!(s.servers.is_empty(), "nothing looks saved");
-        assert_eq!(s.screen, Screen::AddServer, "the form stays open");
+        assert_eq!(s.form.screen, Screen::AddServer, "the form stays open");
     });
     snap(&mut cx, handle, "32-persistence-unavailable");
 
@@ -174,7 +175,10 @@ pub(crate) fn failed_write_flow() {
             ),
             other => panic!("expected a failed write, got {other:?}"),
         }
-        assert!(s.servers[0].history().is_empty(), "nothing was recorded");
+        assert!(
+            s.servers[0].history.calls().is_empty(),
+            "nothing was recorded"
+        );
     });
 }
 
@@ -240,7 +244,11 @@ pub(crate) fn stored_token_read_later_flow() {
             window.try_find("form-error").is_none(),
             "the refusal goes once the token is read"
         );
-        assert_eq!(state.read(cx).screen, Screen::AddServer, "still editing");
+        assert_eq!(
+            state.read(cx).form.screen,
+            Screen::AddServer,
+            "still editing"
+        );
     })
     .unwrap();
     assert_eq!(secrets.get("remote-token").unwrap().as_deref(), Some("old"));
@@ -266,7 +274,7 @@ pub(crate) fn stored_token_read_later_flow() {
 
     cx.update(|cx| {
         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("before".into()));
-        workspace.update(cx, Workspace::copy_bearer_token);
+        workspace.update(cx, |ws, cx| copy_bearer_token(ws, cx));
         assert_eq!(
             cx.read_from_clipboard()
                 .and_then(|item| item.text())

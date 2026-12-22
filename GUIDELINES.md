@@ -118,7 +118,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **One word, one meaning.** A new word that names something already named
   uses that name. [Glossary](docs/glossary.md)
 - **A type name and a file name are unique in their package**
-  *(ratchet: `duplicate-type-name`, `duplicate-file-name`)*.
+  *(limit: `duplicate-type-name`, `duplicate-file-name`)*.
 - **No history in a name or a comment**: no ticket, review or issue number;
   a comment says what the code guards against *(limit: `ticket-number`,
   `history-word`)*.
@@ -151,7 +151,7 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   (`clippy::cognitive_complexity`).
 - **A struct has at most 3 `bool` fields**
   (`clippy::struct_excessive_bools`) and at most 20 named fields
-  *(ratchet: `wide-struct`)*: flags that vary together are an enum or a
+  *(limit: `wide-struct`)*: flags that vary together are an enum or a
   smaller struct.
 - **No one-letter names but `i`, `j`, `n`, `x` and `y`**, and no short form
   of the list `disallowed-names` in `clippy.toml`. The code keeps its own
@@ -164,18 +164,18 @@ test, submit and release a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
   `#[allow]`** (`clippy::allow_attributes`,
   `clippy::allow_attributes_without_reason`): an expectation fails once the
   code no longer needs it *(limit: `inner-allow`)*.
-- **A file is at most 800 lines, tests included** *(ratchet: `long-file`)*.
+- **A file is at most 800 lines, tests included** *(limit: `long-file`)*.
 - **A view is at most 300 lines, tests aside**: a file under
   `apps/desktop/src/views/` that outgrows it moves a part into a child
-  module *(ratchet: `long-view`)*.
+  module *(limit: `long-view`)*.
 - **A crate's root file is a map**: `src/lib.rs` and `src/main.rs` declare
   no `struct`, `enum`, `union` or `impl`; they hold `mod`, `use`, constants
   and the entry functions *(limit: `root-type`)*.
-- **A module has at most 20 child modules** *(ratchet: `wide-module`)*.
+- **A module has at most 20 child modules** *(limit: `wide-module`)*.
 - **A type's inherent `impl` lives in the file that declares it, or in the
   file that declares one of its parts**: a part is a struct or enum the
   type holds by value in a named field, to any depth
-  *(ratchet: `foreign-impl`)*.
+  *(limit: `foreign-impl`)*.
 - **`dbg!`, `todo!` and `unimplemented!` are `deny`**, and so is
   `mem::forget`.
 

@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use coco_mcp::state::{LogRow, Status};
-use coco_mcp::views::Workspace;
+use coco_mcp::views::copy::import::import_config;
+use coco_mcp::views::{Workspace, copy};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, px, size};
@@ -31,9 +32,9 @@ pub(crate) fn copy_and_export_flow() {
         method: "tools/call".into(),
         params: Some(json!({"name": "get_weather", "arguments": {"city": "Paris"}})),
     });
-    state.servers[0].push_log(log_row(&event).unwrap());
+    state.servers[0].log.push(log_row(&event).unwrap());
     let server_id = state.servers[0].record.id.clone();
-    state.servers[0].push_call(CallRecord {
+    state.servers[0].history.push(CallRecord {
         id: "call-1".into(),
         server_id,
         kind: CallKind::Tool,
@@ -81,8 +82,7 @@ pub(crate) fn copy_and_export_flow() {
     let exports = cx.update(|cx| {
         workspace.read_with(cx, |ws, cx| {
             [Export::Snapshot, Export::Log, Export::History].map(|kind| {
-                ws.export(kind, cx)
-                    .map(|(n, b)| (n, String::from_utf8(b).unwrap()))
+                copy::export(ws, kind, cx).map(|(n, b)| (n, String::from_utf8(b).unwrap()))
             })
         })
     });
@@ -108,9 +108,9 @@ pub(crate) fn copy_and_export_flow() {
     let log = cx.update(|cx| {
         state.update(cx, |s, _| {
             let at = time::OffsetDateTime::UNIX_EPOCH;
-            s.servers[0].push_log(LogRow::session_break(at));
+            s.servers[0].log.push(LogRow::session_break(at));
         });
-        workspace.read_with(cx, |ws, cx| ws.export(Export::Log, cx))
+        workspace.read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx))
     });
     let body = String::from_utf8(log.expect("the log has rows").1).unwrap();
     let last = body.lines().next_back().unwrap();
@@ -139,10 +139,10 @@ pub(crate) fn copy_and_export_flow() {
     let (config, log, curl) = cx.update(|cx| {
         workspace.update(cx, |ws, cx| {
             (
-                ws.export(Export::Config, cx)
+                copy::export(ws, Export::Config, cx)
                     .map(|(n, b)| (n, String::from_utf8(b).unwrap())),
-                ws.export(Export::Log, cx),
-                ws.request_curl(cx),
+                copy::export(ws, Export::Log, cx),
+                copy::request_curl(ws, cx),
             )
         })
     });
@@ -156,7 +156,7 @@ pub(crate) fn copy_and_export_flow() {
     assert!(!curl.contains("s3cret"), "the token stays in the keyring");
     assert!(curl.contains("text/event-stream"), "{curl}");
     // The one action named for the token does produce it.
-    let token = cx.update(|cx| workspace.read_with(cx, Workspace::bearer_token));
+    let token = cx.update(|cx| workspace.read_with(cx, copy::bearer_token));
     assert_eq!(token.as_deref(), Some("s3cret"));
 
     // A client configuration read back in: the servers it names are added,
@@ -217,13 +217,13 @@ pub(crate) fn copy_and_export_flow() {
     // would send it again.
     cx.update(|cx| {
         state.update(cx, |s, cx| {
-            s.servers[remote].push_log(log_row(&event).unwrap());
-            s.drawer_open = true;
+            s.servers[remote].log.push(log_row(&event).unwrap());
+            s.log_view.is_open = true;
             cx.notify();
         });
     });
     // The drawer follows the newest row, so address the one just logged.
-    let newest = cx.update(|cx| state.read(cx).servers[remote].log().len() - 1);
+    let newest = cx.update(|cx| state.read(cx).servers[remote].log.rows().len() - 1);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.right_click(("log-row", newest), cx);
@@ -278,11 +278,11 @@ pub(crate) fn copy_and_export_flow() {
     let size = coco_mcp::state::size_label(original);
     cx.update(|cx| {
         state.update(cx, |s, cx| {
-            s.servers[remote].push_log(row);
+            s.servers[remote].log.push(row);
             cx.notify();
         });
     });
-    let newest = cx.update(|cx| state.read(cx).servers[remote].log().len() - 1);
+    let newest = cx.update(|cx| state.read(cx).servers[remote].log.rows().len() - 1);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.right_click(("log-row", newest), cx);
@@ -302,7 +302,7 @@ pub(crate) fn copy_and_export_flow() {
     assert!(message.text.contains(&size), "{size}: {}", message.text);
     assert!(message.text.contains("originalBytes"));
     cx.update(coco_mcp::clip::close_menu);
-    let log = cx.update(|cx| workspace.read_with(cx, |ws, cx| ws.export(Export::Log, cx)));
+    let log = cx.update(|cx| workspace.read_with(cx, |ws, cx| copy::export(ws, Export::Log, cx)));
     let body = String::from_utf8(log.expect("the remote server has logged").1).unwrap();
     let line: serde_json::Value = serde_json::from_str(body.lines().next_back().unwrap()).unwrap();
     assert_eq!(line["payload"]["originalBytes"], original);
@@ -355,7 +355,8 @@ pub(crate) fn copy_and_export_flow() {
 /// the open panel has handed back a file.
 pub(crate) fn import_small_config(workspace: &gpui_kit::Entity<Workspace>, cx: &mut gpui_kit::App) {
     workspace.update(cx, |ws, cx| {
-        ws.import_config(
+        import_config(
+            ws,
             r#"{"mcpServers": {
                     "notes": {"command": "srv", "args": ["--verbose", "filesystem-server"]},
                     "paid": {"url": "https://paid.test/mcp",

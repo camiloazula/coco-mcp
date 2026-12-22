@@ -80,7 +80,7 @@ pub(crate) fn tolerant_connect_flow() {
         assert!(window.try_find("list-failure").is_none(), "tools were read");
         window.click(("mode", 1usize), cx);
         window.render_frame(cx);
-        assert_eq!(state.read(cx).mode, Mode::Resources);
+        assert_eq!(state.read(cx).listing.mode, Mode::Resources);
         assert!(
             window.try_find("list-failure").is_some(),
             "the list column says why it is empty"
@@ -150,7 +150,7 @@ pub(crate) fn failed_list_beside_items_flow() {
         window.render_frame(cx);
         window.click(("mode", 1usize), cx);
         window.render_frame(cx);
-        assert_eq!(state.read(cx).mode, Mode::Resources);
+        assert_eq!(state.read(cx).listing.mode, Mode::Resources);
         assert!(
             window.try_find("list-failure").is_some(),
             "the list column names the failure"
@@ -170,7 +170,7 @@ pub(crate) fn failed_list_beside_items_flow() {
     cx.run_until_parked();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert_eq!(state.read(cx).filter, "no such resource");
+        assert_eq!(state.read(cx).listing.filter, "no such resource");
         assert!(
             window.try_find(("item", 0usize)).is_none(),
             "the filter hides the template"
@@ -246,7 +246,7 @@ pub(crate) fn failed_connect_keeps_its_log_flow() {
         window.click(LogFilter::Stderr.label(), cx);
         window.render_frame(cx);
         let state = state.read(cx);
-        assert_eq!(state.log_filter, LogFilter::Stderr);
+        assert_eq!(state.log_view.filter, LogFilter::Stderr);
         assert!(
             state.visible_log().contains(&first.len()),
             "a filter does not hide where the sessions meet"

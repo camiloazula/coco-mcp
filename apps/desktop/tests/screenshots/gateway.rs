@@ -3,7 +3,7 @@
 //! and what is changed in Settings reaches the running gateway.
 
 use coco_mcp::bridge::Bridge;
-use coco_mcp::gateway::Status as Gateway;
+use coco_mcp::gateway::GatewayStatus;
 use coco_mcp::state::Status;
 use serde_json::{Value, json};
 
@@ -60,7 +60,8 @@ fn call(
 fn agent_rows(live: &mut Live) -> Vec<(String, String)> {
     live.cx.update(|cx| {
         live.state.read(cx).servers[0]
-            .log()
+            .log
+            .rows()
             .iter()
             .filter_map(|row| Some((row.agent.clone()?, row.method.clone())))
             .collect()
@@ -84,13 +85,13 @@ pub(crate) fn gateway_flow() {
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
             assert!(s.gateway_set_port(80, cx).is_err());
-            assert_eq!(s.gateway.status, Gateway::Off);
+            assert_eq!(s.gateway.status, GatewayStatus::Off);
             s.gateway_set_port(port, cx).unwrap();
             s.gateway_set_on(true, cx);
         });
     });
     live.wait("the gateway listens", |s| {
-        matches!(s.gateway.status, Gateway::Running(_))
+        matches!(s.gateway.status, GatewayStatus::Running(_))
     });
     let token = live
         .cx
@@ -127,7 +128,11 @@ pub(crate) fn gateway_flow() {
     let session = answer.session.expect("a session id");
 
     live.wait("the agent is known by name", |s| {
-        s.gateway.agents.values().any(|a| a.name == "flow-agent")
+        s.gateway
+            .traffic
+            .agents
+            .values()
+            .any(|a| a.name == "flow-agent")
     });
     let echo = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
         "params": {"name": "echo", "arguments": {"text": "through the gateway"}}});
@@ -158,7 +163,7 @@ pub(crate) fn gateway_flow() {
     );
 
     live.wait("the traffic is in the log", |s| {
-        let rows = s.servers[0].log();
+        let rows = s.servers[0].log.rows();
         rows.iter().any(|r| {
             r.agent.is_some() && r.method == "tools/call" && r.dir == coco_mcp::state::Dir::Out
         }) && rows
@@ -167,7 +172,7 @@ pub(crate) fn gateway_flow() {
     });
     assert!(
         live.cx
-            .update(|cx| live.state.read(cx).servers[0].log_has_agents())
+            .update(|cx| live.state.read(cx).servers[0].log.has_agents())
     );
     // Coco's own connection to the server is untouched.
     assert_eq!(
@@ -185,13 +190,15 @@ pub(crate) fn gateway_flow() {
     // it, and replaying it from there is Coco's own call.
     live.wait("the agent's call is in History", |s| {
         s.servers[0]
-            .history()
+            .history
+            .calls()
             .iter()
             .any(|c| c.name == "echo" && c.agent.as_deref() == Some("flow-agent"))
     });
     let record = live.cx.update(|cx| {
         live.state.read(cx).servers[0]
-            .history()
+            .history
+            .calls()
             .iter()
             .find(|c| c.agent.is_some())
             .cloned()
@@ -207,13 +214,13 @@ pub(crate) fn gateway_flow() {
     );
     let before = live
         .cx
-        .update(|cx| live.state.read(cx).servers[0].history().len());
+        .update(|cx| live.state.read(cx).servers[0].history.calls().len());
     live.cx
         .update(|cx| live.state.update(cx, |s, cx| s.replay(&record, cx)));
     live.wait("the replay is recorded as Coco's own call", |s| {
-        s.servers[0].history().len() == before + 1
-            && s.servers[0].history()[0].agent.is_none()
-            && s.servers[0].history()[0].name == "echo"
+        s.servers[0].history.calls().len() == before + 1
+            && s.servers[0].history.calls()[0].agent.is_none()
+            && s.servers[0].history.calls()[0].name == "echo"
     });
 
     // A resource read, a prompt and a read the server refuses are calls too,
@@ -255,7 +262,8 @@ pub(crate) fn gateway_flow() {
     live.wait("the read, the prompt and the refusal are in History", |s| {
         let by_agent = |name: &str| {
             s.servers[0]
-                .history()
+                .history
+                .calls()
                 .iter()
                 .any(|c| c.name == name && c.agent.as_deref() == Some("flow-agent"))
         };
@@ -263,7 +271,7 @@ pub(crate) fn gateway_flow() {
     });
     live.cx.update(|cx| {
         let state = live.state.read(cx);
-        let history = state.servers[0].history();
+        let history = state.servers[0].history.calls();
         let find = |name: &str| {
             history
                 .iter()
@@ -331,7 +339,7 @@ pub(crate) fn gateway_flow() {
     );
     assert!(echoed.body.contains("through the root"), "{}", echoed.body);
     live.wait("the root agent is in the log under its name", |s| {
-        let rows = s.servers[0].log();
+        let rows = s.servers[0].log.rows();
         rows.iter()
             .any(|r| r.agent.as_deref() == Some("root-agent") && r.method == "tools/call")
     });
@@ -339,7 +347,8 @@ pub(crate) fn gateway_flow() {
         "the root agent's call is in History as the server knows it",
         |s| {
             s.servers[0]
-                .history()
+                .history
+                .calls()
                 .iter()
                 .any(|c| c.name == "echo" && c.agent.as_deref() == Some("root-agent"))
         },
@@ -373,7 +382,7 @@ pub(crate) fn gateway_flow() {
         None,
     );
     assert_eq!(ended.status, 204);
-    live.wait("the agent is gone", |s| s.gateway.agents.is_empty());
+    live.wait("the agent is gone", |s| s.gateway.traffic.agents.is_empty());
     assert!(
         agent_rows(&mut live)
             .iter()
@@ -432,7 +441,7 @@ pub(crate) fn gateway_flow() {
             .update(cx, coco_mcp::state::AppState::gateway_regenerate_token);
     });
     live.wait("the gateway restarts with a new token", |s| {
-        matches!(s.gateway.status, Gateway::Running(_))
+        matches!(s.gateway.status, GatewayStatus::Running(_))
             && s.gateway.token().is_some_and(|t| t != old_token)
     });
     let new_token = live
@@ -466,7 +475,7 @@ pub(crate) fn gateway_flow() {
         .cx
         .update(|cx| live.state.read(cx).gateway.status.clone());
     assert!(
-        matches!(status, Gateway::Running(addr) if addr.port() == port),
+        matches!(status, GatewayStatus::Running(addr) if addr.port() == port),
         "{status:?}"
     );
 
@@ -476,7 +485,7 @@ pub(crate) fn gateway_flow() {
     assert_eq!(
         live.cx
             .update(|cx| live.state.read(cx).gateway.status.clone()),
-        Gateway::Off
+        GatewayStatus::Off
     );
     let refused = futures::executor::block_on(bridge.run(async move {
         let client = reqwest::Client::builder().no_proxy().build().unwrap();

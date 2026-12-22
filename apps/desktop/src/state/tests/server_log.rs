@@ -1,6 +1,12 @@
 //! The rows events leave in a server's log, and which are dropped first.
 
 use super::*;
+use crate::state::Gone;
+use crate::state::connection::Applied;
+use crate::state::server_log::MAX_LOG_ROWS;
+use crate::state::{
+    Dir, Incoming, LOG_BYTE_BUDGET, LOG_PAYLOAD_LIMIT, LogFilter, incoming, size_label,
+};
 
 #[test]
 fn log_rows_from_events() {
@@ -40,18 +46,22 @@ fn a_new_session_keeps_the_rows_of_the_last() {
     let mut state = demo();
     let entry = &mut state.servers[0];
     let at = time::OffsetDateTime::UNIX_EPOCH;
-    entry.break_log(at);
-    assert!(entry.log.is_empty(), "nothing to separate from");
-    entry.push_log(stderr_row("unknown argument `--bogus`"));
-    entry.break_log(at);
-    entry.break_log(at);
-    assert_eq!(entry.log.len(), 2, "one separator per session that logged");
-    assert_eq!(entry.log[0].body, "unknown argument `--bogus`");
-    assert!(entry.log[1].session_break);
-    entry.push_log(stderr_row("again"));
-    entry.break_log(at);
-    assert_eq!(entry.log.len(), 4);
-    assert!(entry.log[3].session_break);
+    entry.log.start_session(at);
+    assert!(entry.log.rows().is_empty(), "nothing to separate from");
+    entry.log.push(stderr_row("unknown argument `--bogus`"));
+    entry.log.start_session(at);
+    entry.log.start_session(at);
+    assert_eq!(
+        entry.log.rows().len(),
+        2,
+        "one separator per session that logged"
+    );
+    assert_eq!(entry.log.rows()[0].body, "unknown argument `--bogus`");
+    assert!(entry.log.rows()[1].session_break);
+    entry.log.push(stderr_row("again"));
+    entry.log.start_session(at);
+    assert_eq!(entry.log.rows().len(), 4);
+    assert!(entry.log.rows()[3].session_break);
 }
 
 #[test]
@@ -62,15 +72,15 @@ fn the_log_cap_drops_the_oldest_rows_first() {
     for i in 0..MAX_LOG_ROWS {
         let mut row = row.clone();
         row.body = i.to_string();
-        entry.push_log(row);
+        entry.log.push(row);
     }
-    assert_eq!(entry.first_log_id(), 0);
-    assert_eq!(entry.break_log(time::OffsetDateTime::UNIX_EPOCH), 1);
-    assert_eq!(entry.log.len(), MAX_LOG_ROWS);
-    assert_eq!(entry.log[0].body, "1", "the oldest row made room");
-    assert_eq!(entry.log[0].row_id, 1, "ids do not shift");
-    assert_eq!(entry.first_log_id(), 1);
-    assert!(entry.log[MAX_LOG_ROWS - 1].session_break);
+    assert_eq!(entry.log.first_id(), 0);
+    assert_eq!(entry.log.start_session(time::OffsetDateTime::UNIX_EPOCH), 1);
+    assert_eq!(entry.log.rows().len(), MAX_LOG_ROWS);
+    assert_eq!(entry.log.rows()[0].body, "1", "the oldest row made room");
+    assert_eq!(entry.log.rows()[0].row_id, 1, "ids do not shift");
+    assert_eq!(entry.log.first_id(), 1);
+    assert!(entry.log.rows()[MAX_LOG_ROWS - 1].session_break);
 }
 
 #[test]
@@ -78,12 +88,12 @@ fn a_row_is_found_by_its_id_on_its_own_server_while_kept() {
     let mut state = demo();
     let other = state.add_demo_server("other", stdio("other"), Status::Off);
     for entry in &mut state.servers {
-        entry.push_log(stderr_row("first"));
-        entry.push_log(stderr_row("second"));
+        entry.log.push(stderr_row("first"));
+        entry.log.push(stderr_row("second"));
     }
     let id = state.servers[0].record.id.clone();
-    state.servers[0].clear_log();
-    state.servers[0].push_log(stderr_row("third"));
+    state.servers[0].log.clear();
+    state.servers[0].log.push(stderr_row("third"));
     let (row, spec) = state.log_row_by_id(&id, 2).unwrap();
     assert_eq!((row.body.as_str(), spec), ("third", &stdio("weather")));
     assert!(state.log_row_by_id(&id, 1).is_none(), "cleared");
@@ -145,27 +155,31 @@ fn the_log_byte_budget_drops_the_oldest_rows() {
     for i in 0..fits + 10 {
         let mut row = big.clone();
         row.time = i.to_string();
-        dropped += entry.push_log(row);
-        assert!(entry.log_bytes <= LOG_BYTE_BUDGET, "row {i}");
+        dropped += entry.log.push(row);
+        assert!(entry.log.bytes <= LOG_BYTE_BUDGET, "row {i}");
     }
     assert_eq!(dropped, 10);
-    assert_eq!(entry.log.len(), fits);
+    assert_eq!(entry.log.rows().len(), fits);
     assert!(
         fits < MAX_LOG_ROWS,
         "the budget, not the row cap, dropped them"
     );
-    assert_eq!(entry.first_log_id(), 10);
-    assert_eq!(entry.log_bytes, fits * big.bytes);
-    assert_eq!(entry.log[0].time, "10", "the oldest went first");
+    assert_eq!(entry.log.first_id(), 10);
+    assert_eq!(entry.log.bytes, fits * big.bytes);
+    assert_eq!(entry.log.rows()[0].time, "10", "the oldest went first");
     let newest = (fits + 9).to_string();
-    assert_eq!(entry.log.last().unwrap().time, newest, "the newest stays");
-    entry.clear_log();
     assert_eq!(
-        (entry.log_bytes, entry.first_log_id()),
+        entry.log.rows().last().unwrap().time,
+        newest,
+        "the newest stays"
+    );
+    entry.log.clear();
+    assert_eq!(
+        (entry.log.bytes, entry.log.first_id()),
         (0, fits as u64 + 10)
     );
-    entry.push_log(stderr_row("after"));
-    assert_eq!(entry.log_bytes, entry.log[0].bytes);
+    entry.log.push(stderr_row("after"));
+    assert_eq!(entry.log.bytes, entry.log.rows()[0].bytes);
 }
 
 #[test]
@@ -261,47 +275,53 @@ fn the_expanded_log_row_keeps_its_id_until_its_row_leaves() {
         row.body = i.to_string();
         assert_eq!(state.append_log(0, row), None, "under the cap");
     }
-    let ids: Vec<u64> = state.servers[0].log.iter().map(|r| r.row_id).collect();
+    let ids: Vec<u64> = state.servers[0]
+        .log
+        .rows()
+        .iter()
+        .map(|r| r.row_id)
+        .collect();
     assert_eq!(ids, (0..MAX_LOG_ROWS as u64).collect::<Vec<_>>());
-    state.expanded_log = [10].into();
+    state.log_view.expanded = [10].into();
     assert_eq!(state.append_log(0, stderr_row("newest")), Some(1));
     assert_eq!(
-        state.expanded_log,
+        state.log_view.expanded,
         [10].into(),
         "an older row left, not this one"
     );
     assert_eq!(
-        state.servers[0].log[9].row_id, 10,
+        state.servers[0].log.rows()[9].row_id,
+        10,
         "a new index, the same id"
     );
     assert_eq!(state.log_row_by_id(&id, 10).unwrap().0.body, "10");
 
-    state.expanded_log = [1, 10].into();
+    state.log_view.expanded = [1, 10].into();
     assert_eq!(state.append_log(0, stderr_row("newer")), Some(2));
     assert_eq!(
-        state.expanded_log,
+        state.log_view.expanded,
         [10].into(),
         "the row that left is forgotten, the other stays open"
     );
 
     // Clear empties the log, and ids carry on rather than start again.
-    let next = state.servers[0].next_log_id();
+    let next = state.servers[0].log.next_id();
     assert_eq!(next, MAX_LOG_ROWS as u64 + 2);
-    state.servers[0].clear_log();
-    assert_eq!(state.servers[0].first_log_id(), next);
+    state.servers[0].log.clear();
+    assert_eq!(state.servers[0].log.first_id(), next);
     state.append_log(0, stderr_row("after"));
-    assert_eq!(state.servers[0].log[0].row_id, next);
+    assert_eq!(state.servers[0].log.rows()[0].row_id, next);
 
     // Another server's log does not touch the selected one's expanded row,
     // even once that server's ids have passed it.
     let other = state.add_demo_server("other", stdio("other"), Status::Off);
-    state.expanded_log = [next].into();
+    state.log_view.expanded = [next].into();
     let row = stderr_row("other");
     for _ in 0..=(usize::try_from(next).unwrap() + MAX_LOG_ROWS) {
         state.append_log(other, row.clone());
     }
-    assert!(state.servers[other].first_log_id() > next);
-    assert_eq!(state.expanded_log, [next].into());
+    assert!(state.servers[other].log.first_id() > next);
+    assert_eq!(state.log_view.expanded, [next].into());
 }
 
 #[test]
@@ -327,8 +347,12 @@ fn a_burst_of_events_is_one_change() {
             ..Applied::default()
         }
     );
-    assert_eq!(state.servers[0].log.len(), 50);
-    assert_eq!(state.servers[0].log[49].body, "line 49", "in arrival order");
+    assert_eq!(state.servers[0].log.rows().len(), 50);
+    assert_eq!(
+        state.servers[0].log.rows()[49].body,
+        "line 49",
+        "in arrival order"
+    );
 
     // A replaced connection, or a deleted server, files nothing.
     assert_eq!(state.apply_events(&id, 1, lines(0..50)), Applied::default());
@@ -336,7 +360,7 @@ fn a_burst_of_events_is_one_change() {
         state.apply_events("gone", 0, lines(0..50)),
         Applied::default()
     );
-    assert_eq!(state.servers[0].log.len(), 50);
+    assert_eq!(state.servers[0].log.rows().len(), 50);
 
     // A state change and the rows behind it apply in order.
     let mut batch = vec![incoming(sink.emit(EventKind::StateChange {
@@ -349,7 +373,7 @@ fn a_burst_of_events_is_one_change() {
         state.servers[0].status,
         Status::Error("Exit status 1.".into())
     );
-    let methods: Vec<&str> = state.servers[0].log[50..]
+    let methods: Vec<&str> = state.servers[0].log.rows()[50..]
         .iter()
         .map(|r| r.method.as_str())
         .collect();
@@ -357,11 +381,11 @@ fn a_burst_of_events_is_one_change() {
 
     // Rows a batch pushes past the cap are reported once, and close the
     // expanded row when it was one of them.
-    state.expanded_log = [1].into();
+    state.log_view.expanded = [1].into();
     let applied = state.apply_events(&id, 0, lines(0..MAX_LOG_ROWS));
-    assert_eq!(state.servers[0].first_log_id(), 53, "53 rows made room");
+    assert_eq!(state.servers[0].log.first_id(), 53, "53 rows made room");
     assert_eq!(applied.rows_left_before, Some(53));
-    assert!(state.expanded_log.is_empty());
+    assert!(state.log_view.expanded.is_empty());
 }
 
 #[test]
@@ -410,7 +434,7 @@ fn a_separator_that_pushes_rows_out_names_them() {
     let mut state = AppState::new(None, None);
     let ix = state.add_demo_server("s", stdio("s"), Status::Off);
     for i in 0..MAX_LOG_ROWS {
-        state.servers[ix].push_log(stderr_row(&format!("line {i}")));
+        state.servers[ix].log.push(stderr_row(&format!("line {i}")));
     }
     let id = state.servers[ix].record.id.clone();
     assert_eq!(
@@ -420,7 +444,7 @@ fn a_separator_that_pushes_rows_out_names_them() {
             before: 1
         })
     );
-    let log = state.servers[ix].log();
+    let log = state.servers[ix].log.rows();
     assert_eq!(log.len(), MAX_LOG_ROWS);
     assert!(log.last().is_some_and(|row| row.session_break));
     assert_eq!(
