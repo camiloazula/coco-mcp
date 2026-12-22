@@ -6,17 +6,17 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{AppContext as _, Context, Entity, Subscription, Window};
 
 use super::Settings;
-use crate::gateway::MIN_PORT;
+use crate::gateway::NotChanged;
 
 /// The fields of the section, each applied with Enter.
 pub(super) struct GatewayFields {
     /// The port being typed.
     pub(super) port: Entity<InputState>,
-    pub(super) port_error: Option<String>,
+    pub(super) port_error: Option<NotChanged>,
     /// The path being typed for each server, by id, made as they are shown.
     paths: HashMap<String, Entity<InputState>>,
     /// A path that was refused, and for which server.
-    pub(super) path_error: Option<(String, String)>,
+    pub(super) path_error: Option<(String, NotChanged)>,
     typing: Vec<Subscription>,
 }
 
@@ -82,7 +82,7 @@ impl Settings {
             Ok(port) => self
                 .state
                 .update(cx, |state, cx| state.gateway_set_port(port, cx)),
-            Err(_) => Err(format!("a port is a number from {MIN_PORT} to 65535")),
+            Err(_) => Err(NotChanged::NotAPort),
         };
         self.gateway.port_error = result.err();
         cx.notify();

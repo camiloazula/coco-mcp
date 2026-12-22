@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::error::Error;
 use crate::event::{
     ElicitationMode, EventKind, EventSink, ListKind, Root, ServerRequest, ServerRequestKind,
     ServerResponse,
@@ -262,7 +263,7 @@ impl CocoClient {
 /// What an input request of a round trip asks for, read from its JSON rather
 /// than from `rmcp`'s types, so a field the 2026-07-28 revision dropped (a URL
 /// elicitation's `elicitationId`) is not required.
-pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, String> {
+pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, Error> {
     let method = request
         .get("method")
         .and_then(Value::as_str)
@@ -287,7 +288,9 @@ pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, S
                         .map(str::to_owned),
                 },
                 (Some("url"), None) => {
-                    return Err("the server asked to open a URL without giving one".into());
+                    return Err(Error::Refused(
+                        "the server asked to open a URL without giving one".into(),
+                    ));
                 }
                 _ => ElicitationMode::Form {
                     schema: params
@@ -299,25 +302,25 @@ pub(crate) fn input_request_kind(request: &Value) -> Result<ServerRequestKind, S
             Ok(ServerRequestKind::Elicitation { message, mode })
         }
         "roots/list" => Ok(ServerRequestKind::ListRoots),
-        other => Err(format!(
+        other => Err(Error::Refused(format!(
             "the server asked for `{other}`, which a round trip cannot carry"
-        )),
+        ))),
     }
 }
 
 /// A URL a server asks the client to open, admitted only when a browser is
 /// what would open it: `http` or `https`, nothing that launches another
 /// program.
-fn web_url(url: &str) -> Result<String, String> {
+fn web_url(url: &str) -> Result<String, Error> {
     match url::Url::parse(url) {
         Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => Ok(url.to_owned()),
-        Ok(parsed) => Err(format!(
+        Ok(parsed) => Err(Error::Refused(format!(
             "the server asked to open a `{}:` URL; only http and https are opened",
             parsed.scheme()
-        )),
-        Err(error) => Err(format!(
+        ))),
+        Err(error) => Err(Error::Refused(format!(
             "the server asked to open `{url}`, which is not a URL: {error}"
-        )),
+        ))),
     }
 }
 

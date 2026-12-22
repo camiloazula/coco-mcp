@@ -19,12 +19,12 @@ use crate::views::muted;
 fn port_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let theme = *tokens(cx);
     let mut description = vec![note(cx, "Press Enter to apply.")];
-    if let Some(error) = sheet.gateway.port_error.clone() {
+    if let Some(error) = sheet.gateway.port_error {
         description.push(
             div()
                 .text_size(px(12.))
                 .text_color(theme.err)
-                .child(error)
+                .child(error.to_string())
                 .into_any_element(),
         );
     }
@@ -241,7 +241,7 @@ fn servers_table(
                 div()
                     .text_size(px(12.))
                     .text_color(theme.err)
-                    .child(error)
+                    .child(error.to_string())
                     .into_any_element(),
             );
         }

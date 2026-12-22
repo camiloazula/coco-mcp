@@ -3,15 +3,41 @@
 use gpui_kit::{App, Context};
 
 use super::AddServerForm;
+use crate::failure::Failure;
 use crate::state::{Screen, ServerSettings, keyring_id};
+use crate::views::servers::server_fields::FieldError;
+
+/// Why the settings in the form were not saved.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum NotSaved {
+    /// The name is empty.
+    #[error("Name is required")]
+    NoName,
+    /// Another field stands for no value.
+    #[error(transparent)]
+    Field(#[from] FieldError),
+    /// The server was deleted while the form was open.
+    #[error("This server was deleted.")]
+    Deleted,
+    /// The model could not save the server.
+    #[error(transparent)]
+    Model(#[from] Failure),
+}
 
 /// How the form's last save went.
 #[derive(Debug, Default)]
 pub(super) struct Save {
     /// Why it was refused.
-    pub(super) error: Option<String>,
+    pub(super) error: Option<NotSaved>,
     /// Whether it is on its way to the database.
     is_running: bool,
+}
+
+impl Save {
+    /// Whether the save was refused because the stored token was not read yet.
+    pub(super) fn waits_for_token(&self) -> bool {
+        matches!(self.error, Some(NotSaved::Field(FieldError::ReadingToken)))
+    }
 }
 
 impl AddServerForm {
@@ -19,10 +45,10 @@ impl AddServerForm {
     ///
     /// Nothing is written: the model stores the token once the server is
     /// saved.
-    fn settings(&self, cx: &App) -> Result<ServerSettings, String> {
+    fn settings(&self, cx: &App) -> Result<ServerSettings, NotSaved> {
         let name = self.name.read(cx).value().trim().to_owned();
         if name.is_empty() {
-            return Err("Name is required".into());
+            return Err(NotSaved::NoName);
         }
         let protocol = self.protocol.chosen;
         if self.is_stdio {
@@ -113,7 +139,7 @@ impl AddServerForm {
         // The server was deleted while its settings were open: saving would
         // add it back, or land on another.
         if self.editing.is_some() && editing.is_none() {
-            self.save.error = Some("This server was deleted.".into());
+            self.save.error = Some(NotSaved::Deleted);
             cx.notify();
             return;
         }
@@ -126,7 +152,7 @@ impl AddServerForm {
         match saving.try_recv() {
             Ok(None) => {}
             Ok(Some(Err(error))) => {
-                self.save.error = Some(error);
+                self.save.error = Some(error.into());
                 cx.notify();
                 return;
             }
@@ -140,7 +166,7 @@ impl AddServerForm {
             let _ = this.update(cx, |form, cx| {
                 form.save.is_running = false;
                 if let Ok(Err(error)) = saved {
-                    form.save.error = Some(error);
+                    form.save.error = Some(error.into());
                     cx.notify();
                 }
             });

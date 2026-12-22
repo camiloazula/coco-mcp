@@ -10,6 +10,7 @@ use mcp_core::{RequestControl, Session};
 use mcp_store::{CallKind, CallRecord, CallStatus, NewCall};
 use serde_json::{Map, Value};
 
+use crate::failure::Failure;
 use crate::state::{AppState, Mode};
 
 /// Outcome of one request.
@@ -702,11 +703,9 @@ impl AppState {
             let recorded = match call {
                 Some((store, call)) => Some(
                     bridge
-                        .run_blocking(move || {
-                            store.record_call(call).map_err(|error| error.to_string())
-                        })
+                        .run_blocking(move || Ok(store.record_call(call)?))
                         .await
-                        .unwrap_or_else(|| Err("call recording task failed".into())),
+                        .unwrap_or_else(|| Err(Failure::Task("call recording"))),
                 ),
                 None => None,
             };

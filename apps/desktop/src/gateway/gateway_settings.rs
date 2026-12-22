@@ -8,6 +8,7 @@ use mcp_store::{ServerRecord, Store};
 use serde::{Deserialize, Serialize};
 
 use super::namespace::{default_namespace, unique_namespace};
+use crate::failure::Failure;
 use crate::state::AppState;
 
 /// The port the gateway listens on until another is chosen.
@@ -18,6 +19,26 @@ pub const MIN_PORT: u16 = 1024;
 const ON_SETTING: &str = "gateway.on";
 pub(super) const PORT_SETTING: &str = "gateway.port";
 const SERVERS_SETTING: &str = "gateway.servers";
+
+/// Why a choice for the gateway was not taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NotChanged {
+    /// The text typed for the port is not one.
+    #[error("a port is a number from {MIN_PORT} to 65535")]
+    NotAPort,
+    /// The port is one that needs privileges.
+    #[error("choose a port from {MIN_PORT} up")]
+    ReservedPort,
+    /// The server was deleted.
+    #[error("no such server")]
+    NoServer,
+    /// The path has characters a path cannot have, or too many.
+    #[error("use letters, digits, - and _ (up to 64)")]
+    InvalidPath,
+    /// Another server answers on the path.
+    #[error("another server has this path")]
+    PathTaken,
+}
 
 /// A server's part in the gateway.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,33 +73,22 @@ impl Default for GatewaySettings {
 
 impl GatewaySettings {
     /// Read the settings, taking the default for what is missing or unreadable.
-    pub fn load(store: &Store) -> Result<Self, String> {
-        let read = |error: mcp_store::Error| error.to_string();
+    pub fn load(store: &Store) -> mcp_store::Result<Self> {
         Ok(Self {
-            on: store
-                .get_setting(ON_SETTING)
-                .map_err(read)?
-                .unwrap_or(false),
+            on: store.get_setting(ON_SETTING)?.unwrap_or(false),
             port: store
-                .get_setting(PORT_SETTING)
-                .map_err(read)?
+                .get_setting(PORT_SETTING)?
                 .filter(|port| *port >= MIN_PORT)
                 .unwrap_or(DEFAULT_PORT),
-            servers: store
-                .get_setting(SERVERS_SETTING)
-                .map_err(read)?
-                .unwrap_or_default(),
+            servers: store.get_setting(SERVERS_SETTING)?.unwrap_or_default(),
         })
     }
 
     /// Write the settings.
-    pub(super) fn save(&self, store: &Store) -> Result<(), String> {
-        let wrote = |error: mcp_store::Error| error.to_string();
-        store.set_setting(ON_SETTING, &self.on).map_err(wrote)?;
-        store.set_setting(PORT_SETTING, &self.port).map_err(wrote)?;
-        store
-            .set_setting(SERVERS_SETTING, &self.servers)
-            .map_err(wrote)
+    pub(super) fn save(&self, store: &Store) -> mcp_store::Result<()> {
+        store.set_setting(ON_SETTING, &self.on)?;
+        store.set_setting(PORT_SETTING, &self.port)?;
+        store.set_setting(SERVERS_SETTING, &self.servers)
     }
 
     /// Each server's part, in the order the servers are listed: what was
@@ -129,9 +139,9 @@ impl AppState {
         };
         let settings = self.gateway.settings.clone();
         self.in_background(
-            move || settings.save(&store),
+            move || Ok(settings.save(&store)?),
             |state, saved, _| {
-                let saved = saved.unwrap_or_else(|| Err("gateway settings task failed".into()));
+                let saved = saved.unwrap_or_else(|| Err(Failure::Task("gateway settings")));
                 state.note_write("gateway settings were not saved", saved);
             },
             cx,
@@ -154,9 +164,13 @@ impl AppState {
     }
 
     /// Listen on `port` from now on. A port below [`MIN_PORT`] is refused.
-    pub fn gateway_set_port(&mut self, port: u16, cx: &mut Context<Self>) -> Result<(), String> {
+    pub fn gateway_set_port(
+        &mut self,
+        port: u16,
+        cx: &mut Context<Self>,
+    ) -> Result<(), NotChanged> {
         if port < MIN_PORT {
-            return Err(format!("choose a port from {MIN_PORT} up"));
+            return Err(NotChanged::ReservedPort);
         }
         if self.gateway.settings.port == port {
             return Ok(());
@@ -178,7 +192,7 @@ impl AppState {
         on: Option<bool>,
         namespace: Option<&str>,
         cx: &mut Context<Self>,
-    ) -> Result<(), String> {
+    ) -> Result<(), NotChanged> {
         let records: Vec<ServerRecord> = self
             .servers
             .iter()
@@ -186,7 +200,7 @@ impl AppState {
             .collect();
         let plan = self.gateway.settings.plan(&records);
         let Some((_, current)) = plan.iter().find(|(server_id, _)| server_id == id) else {
-            return Err("no such server".into());
+            return Err(NotChanged::NoServer);
         };
         let mut next = current.clone();
         if let Some(on) = on {
@@ -194,13 +208,13 @@ impl AppState {
         }
         if let Some(namespace) = namespace {
             if !valid_namespace(namespace) {
-                return Err("use letters, digits, - and _ (up to 64)".into());
+                return Err(NotChanged::InvalidPath);
             }
             if plan
                 .iter()
                 .any(|(server_id, included)| server_id != id && included.namespace == namespace)
             {
-                return Err("another server has this path".into());
+                return Err(NotChanged::PathTaken);
             }
             namespace.clone_into(&mut next.namespace);
         }

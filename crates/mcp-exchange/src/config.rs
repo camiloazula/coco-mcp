@@ -134,9 +134,34 @@ pub struct ImportedConfig {
     pub servers: Vec<ImportedServer>,
     /// Entries that could not be read: the name, and why. Kept apart from
     /// `notes` so a caller can count them without reading English.
-    pub skipped: Vec<(String, String)>,
+    pub skipped: Vec<(String, EntryError)>,
     /// Advisory lines about servers that were read.
     pub notes: Vec<String>,
+}
+
+/// Why a file names no servers to import.
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    /// The text is not JSON.
+    #[error("not JSON: {0}")]
+    NotJson(#[from] serde_json::Error),
+    /// The JSON is not an object, and holds none under a known key.
+    #[error("no `mcpServers` object in this file")]
+    NoServersObject,
+    /// The object names no server.
+    #[error("no servers in this file")]
+    NoServers,
+}
+
+/// Why one entry of the file was skipped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum EntryError {
+    /// The entry is not a JSON object.
+    #[error("not an object")]
+    NotAnObject,
+    /// The entry says neither what to run nor where to connect.
+    #[error("no `command` and no `url`")]
+    NoCommandOrUrl,
 }
 
 /// Read an `mcpServers` block.
@@ -152,14 +177,14 @@ pub struct ImportedConfig {
 /// `ServerSpec` keeps only non-secret headers. A placeholder value, such as
 /// the `<token>` this crate exports, yields a bearer server with no token
 /// and a note.
-pub fn read_client_config(text: &str) -> Result<ImportedConfig, String> {
-    let value: Value = serde_json::from_str(text).map_err(|error| format!("not JSON: {error}"))?;
+pub fn read_client_config(text: &str) -> Result<ImportedConfig, ConfigError> {
+    let value: Value = serde_json::from_str(text)?;
     let entries = value
         .get("mcpServers")
         .or_else(|| value.get("servers"))
         .unwrap_or(&value)
         .as_object()
-        .ok_or_else(|| "no `mcpServers` object in this file".to_owned())?;
+        .ok_or(ConfigError::NoServersObject)?;
     let mut config = ImportedConfig::default();
     for (name, entry) in entries {
         match read_entry(name, entry) {
@@ -171,13 +196,13 @@ pub fn read_client_config(text: &str) -> Result<ImportedConfig, String> {
         }
     }
     if config.servers.is_empty() && config.skipped.is_empty() {
-        return Err("no servers in this file".to_owned());
+        return Err(ConfigError::NoServers);
     }
     Ok(config)
 }
 
-fn read_entry(name: &str, entry: &Value) -> Result<(ImportedServer, Option<String>), String> {
-    let entry = entry.as_object().ok_or("not an object")?;
+fn read_entry(name: &str, entry: &Value) -> Result<(ImportedServer, Option<String>), EntryError> {
+    let entry = entry.as_object().ok_or(EntryError::NotAnObject)?;
     let text = |key: &str| entry.get(key).and_then(Value::as_str);
     let kind = text("type").or_else(|| text("transport")).unwrap_or("");
     let mut note = None;
@@ -220,7 +245,7 @@ fn read_entry(name: &str, entry: &Value) -> Result<(ImportedServer, Option<Strin
             None,
         )
     } else {
-        return Err("no `command` and no `url`".to_owned());
+        return Err(EntryError::NoCommandOrUrl);
     };
     Ok((
         ImportedServer {

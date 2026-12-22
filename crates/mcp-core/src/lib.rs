@@ -17,7 +17,7 @@ pub mod snapshot;
 mod spec;
 pub mod transport;
 
-pub use command::{command_line, split_command_line};
+pub use command::{UnfinishedCommandLine, command_line, split_command_line};
 pub use error::Error;
 pub use event::{
     ConnectionState, Direction, ElicitationAction, ElicitationMode, Event, EventCategory,

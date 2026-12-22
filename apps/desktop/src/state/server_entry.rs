@@ -109,7 +109,7 @@ impl ServerEntry {
                 self.roots = Some(roots.unwrap_or_default());
                 None
             }
-            Err(error) => Some(error),
+            Err(error) => Some(error.to_string()),
         }
     }
 

@@ -1172,7 +1172,6 @@ version = "0.8.0"
 dependencies = [
  "anstream",
  "anstyle",
- "anyhow",
  "clap",
  "coco-update",
  "mcp-auth",
@@ -1183,6 +1182,7 @@ dependencies = [
  "mcp-schema-form",
  "mcp-store",
  "serde_json",
+ "thiserror 2.0.20",
  "tokio",
 ]
 
@@ -1214,6 +1214,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "thiserror 2.0.20",
  "time",
  "tokio",
  "toml 1.1.6+spec-1.1.0",
@@ -4654,6 +4655,7 @@ dependencies = [
  "mcp-store",
  "serde",
  "serde_json",
+ "thiserror 2.0.20",
  "time",
 ]
 

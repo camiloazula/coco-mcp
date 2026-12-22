@@ -11,6 +11,8 @@
 use mcp_core::{ProtocolMode, ServerRequestPolicy, ServerSpec};
 use mcp_store::{ServerRecord, Store};
 
+use crate::failure::Failure;
+
 /// The saved server a live source is recorded under, if there is one: the
 /// server saved under its label. A stdio label quotes the arguments that
 /// need it, but a database written before it did holds such a server under
@@ -66,21 +68,17 @@ pub(crate) fn server_for(
 /// read as a command line. Of several such servers, the one saved under the
 /// label of those words is the one [`server_for`] records under; any other
 /// tie is refused rather than guessed.
-pub(crate) fn find(store: &Store, name: &str) -> Result<ServerRecord, String> {
-    if let Some(server) = store
-        .find_server_by_name(name)
-        .map_err(|error| error.to_string())?
-    {
+pub(crate) fn find(store: &Store, name: &str) -> Result<ServerRecord, Failure> {
+    if let Some(server) = store.find_server_by_name(name)? {
         return Ok(server);
     }
-    let missing = || format!("no server named `{name}`");
+    let missing = || Failure::UnknownServer(name.to_owned());
     let words = mcp_core::split_command_line(name).map_err(|_| missing())?;
     let Some((command, args)) = words.split_first() else {
         return Err(missing());
     };
     let mut runs: Vec<ServerRecord> = store
-        .list_servers()
-        .map_err(|error| error.to_string())?
+        .list_servers()?
         .into_iter()
         .filter(|server| {
             matches!(
@@ -96,13 +94,15 @@ pub(crate) fn find(store: &Store, name: &str) -> Result<ServerRecord, String> {
     match runs.len() {
         0 => Err(missing()),
         1 => Ok(runs.swap_remove(0)),
-        n => Err(format!(
-            "`{name}` is the command line of {n} saved servers ({}); use one of their names",
-            runs.iter()
+        count => Err(Failure::AmbiguousServer {
+            name: name.to_owned(),
+            count,
+            names: runs
+                .iter()
                 .map(|server| format!("`{}`", server.name))
                 .collect::<Vec<_>>()
-                .join(", ")
-        )),
+                .join(", "),
+        }),
     }
 }
 

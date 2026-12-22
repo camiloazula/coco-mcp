@@ -50,7 +50,8 @@ fn a_stdio_command_line_is_split_like_a_shell_splits_it() {
         "a printed label is the same server"
     );
     let err = parse("stdio:srv 'unclosed", &[], &[]).unwrap_err();
-    assert!(err.contains("unclosed quote"), "{err}");
+    assert!(matches!(err, SourceError::CommandLine { .. }), "{err}");
+    assert!(err.to_string().contains("unclosed quote"), "{err}");
 }
 
 #[test]

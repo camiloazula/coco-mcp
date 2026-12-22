@@ -199,10 +199,8 @@ pub fn check(asked: Asked, cx: &mut App) {
         return;
     };
     let run = update.bridge.run(async move {
-        let client = coco_update::client(VERSION).map_err(|error| error.to_string())?;
-        coco_update::check(&client, coco_update::RELEASES_API, &path)
-            .await
-            .map_err(|error| error.to_string())
+        let client = coco_update::client(VERSION)?;
+        coco_update::check(&client, coco_update::RELEASES_API, &path).await
     });
     with(cx, |update| update.checking = Checking::For(asked));
     if by_hand {

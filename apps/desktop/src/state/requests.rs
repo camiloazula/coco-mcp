@@ -4,6 +4,7 @@ use gpui_kit::Context;
 use mcp_core::Root;
 
 use super::AppState;
+use crate::failure::Failure;
 use crate::features::Feature;
 
 /// A server-initiated request the UI must answer.
@@ -76,13 +77,9 @@ impl AppState {
         if let Some(store) = self.store.clone() {
             let key = roots_setting(server_id);
             self.in_background(
-                move || {
-                    store
-                        .set_setting(&key, &roots)
-                        .map_err(|error| error.to_string())
-                },
+                move || Ok(store.set_setting(&key, &roots)?),
                 move |state, saved, cx| {
-                    let saved = saved.unwrap_or_else(|| Err("roots task failed".into()));
+                    let saved = saved.unwrap_or_else(|| Err(Failure::Task("roots")));
                     if state
                         .note_write(&format!("roots of `{name}` were not saved"), saved)
                         .is_none()

@@ -129,7 +129,7 @@ fn comparison(workspace: &Workspace, listed: usize, cx: &Context<Workspace>) -> 
         Some(Err(error)) => div()
             .text_size(px(12.))
             .text_color(theme.err)
-            .child(error.clone())
+            .child(error.to_string())
             .into_any_element(),
         None if listed < 2 => muted(
             cx,

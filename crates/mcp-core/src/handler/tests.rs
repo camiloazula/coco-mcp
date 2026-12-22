@@ -39,35 +39,37 @@ fn the_default_policy_asks_a_person() {
 fn input_requests_read_as_the_requests_a_legacy_server_sends() {
     let kind = |value: Value| input_request_kind(&value);
     assert_eq!(
-        kind(json!({"method": "roots/list"})),
-        Ok(ServerRequestKind::ListRoots)
+        kind(json!({"method": "roots/list"})).unwrap(),
+        ServerRequestKind::ListRoots
     );
     let sampling = json!({"messages": [], "maxTokens": 8});
     assert_eq!(
-        kind(json!({"method": "sampling/createMessage", "params": sampling})),
-        Ok(ServerRequestKind::Sampling(sampling))
+        kind(json!({"method": "sampling/createMessage", "params": sampling})).unwrap(),
+        ServerRequestKind::Sampling(sampling)
     );
     let schema = json!({"type": "object", "properties": {}});
     assert_eq!(
         kind(json!({"method": "elicitation/create", "params": {
             "message": "name?", "requestedSchema": schema
-        }})),
-        Ok(ServerRequestKind::Elicitation {
+        }}))
+        .unwrap(),
+        ServerRequestKind::Elicitation {
             message: "name?".into(),
             mode: ElicitationMode::Form { schema },
-        })
+        }
     );
     assert_eq!(
         kind(json!({"method": "elicitation/create", "params": {
             "mode": "url", "message": "verify", "url": "https://example.com"
-        }})),
-        Ok(ServerRequestKind::Elicitation {
+        }}))
+        .unwrap(),
+        ServerRequestKind::Elicitation {
             message: "verify".into(),
             mode: ElicitationMode::Url {
                 url: "https://example.com".into(),
                 elicitation_id: None,
             },
-        }),
+        },
         "no elicitationId is needed"
     );
     assert!(kind(json!({"method": "ping"})).is_err());
@@ -81,7 +83,7 @@ fn input_requests_read_as_the_requests_a_legacy_server_sends() {
         let err =
             kind(json!({"method": "elicitation/create", "params": {"mode": "url", "url": url}}))
                 .unwrap_err();
-        assert!(err.contains("open"), "{url}: {err}");
+        assert!(err.to_string().contains("open"), "{url}: {err}");
     }
 }
 

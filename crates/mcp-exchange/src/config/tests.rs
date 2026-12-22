@@ -134,7 +134,7 @@ fn unreadable_entries_are_named_not_dropped_silently() {
     assert_eq!(config.skipped.len(), 1);
     assert_eq!(config.skipped[0].0, "bad");
     assert!(
-        config.skipped[0].1.contains("no `command`"),
+        config.skipped[0].1 == EntryError::NoCommandOrUrl,
         "{:?}",
         config.skipped
     );

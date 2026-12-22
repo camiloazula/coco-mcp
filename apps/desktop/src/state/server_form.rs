@@ -8,6 +8,7 @@ use mcp_store::ServerRecord;
 use super::AppState;
 use super::mode::Mode;
 use super::server_entry::{ServerEntry, Status, keyring_id};
+use crate::failure::Failure;
 use crate::persistence;
 use crate::persistence::{SavedServer, Saving, Unsaved, refused};
 
@@ -182,7 +183,7 @@ impl AppState {
         cx: &mut Context<Self>,
     ) -> Saving {
         let Some(entry) = self.servers.get(index) else {
-            return refused("no such server".into());
+            return refused(Failure::NoServer);
         };
         let store = match self.writable_store() {
             Ok(store) => store,
@@ -202,7 +203,7 @@ impl AppState {
                 persistence::replace_server(store.as_ref(), &*secrets, record, &previous, token)
             },
             move |state, saved, cx| {
-                let saved = saved.unwrap_or_else(|| Err("save task failed".into()));
+                let saved = saved.unwrap_or_else(|| Err(Failure::Task("save")));
                 let _ = done.send(saved.map(|saved| {
                     if let Some(index) = state.apply_edit(saved) {
                         state.await_connect(index, cx);
@@ -251,11 +252,13 @@ impl AppState {
         self.in_background(
             move || {
                 let token = token.as_deref();
-                persistence::insert_server(store.as_ref(), &*secrets, &name, spec, protocol, token)
-                    .map_err(|error| error.to_string())
+                let store = store.as_ref();
+                Ok(persistence::insert_server(
+                    store, &*secrets, &name, spec, protocol, token,
+                )?)
             },
             move |state, saved, cx| {
-                let saved = saved.unwrap_or_else(|| Err("save task failed".into()));
+                let saved = saved.unwrap_or_else(|| Err(Failure::Task("save")));
                 let _ = done.send(saved.map(|saved| {
                     let index = state.push_saved(saved);
                     state.await_connect(index, cx);
@@ -352,7 +355,7 @@ impl AppState {
                             ProtocolMode::default(),
                             token.as_deref(),
                         ),
-                        Err(error) => Err(Unsaved::Failed(error.clone())),
+                        Err(error) => Err(Unsaved::Failed(error.to_string())),
                     };
                     ImportedServer {
                         name,
@@ -366,8 +369,8 @@ impl AppState {
                 let first = if let Some(saved) = saved {
                     state.apply_import(&mut result, saved)
                 } else {
-                    result.notes.push("import task failed".into());
-                    state.note_failure("servers were not imported", "import task failed");
+                    result.notes.push(Failure::Task("import").to_string());
+                    state.note_failure("servers were not imported", Failure::Task("import"));
                     None
                 };
                 match first {

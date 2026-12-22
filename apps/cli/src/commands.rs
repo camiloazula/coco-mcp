@@ -8,6 +8,7 @@ use mcp_store::Store;
 
 use crate::args::{Cli, Command, SourceArgs};
 use crate::context::Ctx;
+use crate::failure::Failure;
 use crate::{EXIT_OK, style};
 
 mod database;
@@ -16,18 +17,17 @@ mod files;
 mod requests;
 
 /// Runs the command `cli` names and returns the exit code.
-pub(crate) async fn run(cli: Cli) -> Result<u8, String> {
+pub(crate) async fn run(cli: Cli) -> Result<u8, Failure> {
     let Some(command) = cli.command else {
-        Cli::command()
-            .print_help()
-            .map_err(|error| error.to_string())?;
+        Cli::command().print_help()?;
         println!();
         return Ok(EXIT_OK);
     };
     let store = match &cli.db {
-        Some(path) => {
-            Some(Store::open(path).map_err(|error| format!("--db {}: {error}", path.display()))?)
-        }
+        Some(path) => Some(Store::open(path).map_err(|source| Failure::Database {
+            path: path.clone(),
+            source,
+        })?),
         None => None,
     };
     let ctx = Ctx {

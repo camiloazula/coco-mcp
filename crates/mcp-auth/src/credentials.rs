@@ -8,7 +8,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use rmcp::transport::auth::{AuthError, CredentialStore, StoredCredentials};
 
-use crate::SecretStore;
+use crate::{SecretError, SecretStore};
 
 /// Persists OAuth credentials for one server.
 #[derive(Clone)]
@@ -36,14 +36,14 @@ impl KeyringCredentialStore {
 
     async fn blocking<R: Send + 'static>(
         &self,
-        action: impl FnOnce(&dyn SecretStore, &str) -> Result<R, String> + Send + 'static,
+        action: impl FnOnce(&dyn SecretStore, &str) -> Result<R, SecretError> + Send + 'static,
     ) -> Result<R, AuthError> {
         let secrets = self.secrets.clone();
         let key = self.key.clone();
         tokio::task::spawn_blocking(move || action(secrets.as_ref(), &key))
             .await
             .map_err(|error| AuthError::CredentialStoreError(error.to_string()))?
-            .map_err(AuthError::CredentialStoreError)
+            .map_err(|error| AuthError::CredentialStoreError(error.to_string()))
     }
 }
 

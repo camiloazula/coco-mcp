@@ -116,7 +116,13 @@ pub(crate) fn snapshot_history_flow() {
             entry.stored_snapshots.listed.as_ref().map(Vec::len),
             Some(2)
         );
-        let diff = entry.stored_snapshots.diff.clone().unwrap().unwrap();
+        let diff = entry
+            .stored_snapshots
+            .diff
+            .as_ref()
+            .unwrap()
+            .as_ref()
+            .unwrap();
         assert!(diff.breaking >= 1, "{}", diff.summary());
     });
     // The section alone, wherever the sections above it end.

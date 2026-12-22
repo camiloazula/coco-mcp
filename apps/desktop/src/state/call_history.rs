@@ -12,6 +12,7 @@ use super::listing::Item;
 use super::mode::Mode;
 use super::size_and_time::when_listed;
 use super::{AppState, Gone};
+use crate::failure::Failure;
 use crate::persistence;
 
 /// How far a server's stored history has been read. It is read the first
@@ -155,13 +156,9 @@ impl AppState {
         };
         let server = id.clone();
         self.in_background(
-            move || {
-                store
-                    .list_calls(Some(&server), MAX_HISTORY)
-                    .map_err(|error| error.to_string())
-            },
+            move || Ok(store.list_calls(Some(&server), MAX_HISTORY)?),
             move |state, stored, cx| {
-                let stored = stored.unwrap_or_else(|| Err("history task failed".into()));
+                let stored = stored.unwrap_or_else(|| Err(Failure::Task("history")));
                 state.finish_history_load(&id, stored);
                 state.changed(cx);
             },
@@ -174,7 +171,7 @@ impl AppState {
     pub(super) fn finish_history_load(
         &mut self,
         id: &str,
-        stored: Result<Vec<CallRecord>, String>,
+        stored: Result<Vec<CallRecord>, Failure>,
     ) {
         // The server may have been deleted while its calls were read.
         let Some(position) = self.server_index(id) else {
@@ -253,14 +250,14 @@ impl AppState {
         let store = self.store.clone();
         let row = call_id.clone();
         self.in_background(
-            move || store.map(|store| store.delete_call(&row).map_err(|error| error.to_string())),
+            move || store.map(|store| store.delete_call(&row)),
             move |state, deleted, cx| {
                 let Some(position) = state.server_index(&id) else {
                     return;
                 };
                 let failure = match deleted {
-                    Some(Some(Err(error))) => Some(error),
-                    None => Some("delete task failed".to_owned()),
+                    Some(Some(Err(error))) => Some(Failure::from(error)),
+                    None => Some(Failure::Task("delete")),
                     Some(None | Some(Ok(_))) => None,
                 };
                 if let Some(error) = failure {
@@ -304,20 +301,14 @@ impl AppState {
         let store = self.store.clone();
         let row = id.clone();
         self.in_background(
-            move || {
-                store.map(|store| {
-                    store
-                        .clear_calls(Some(&row))
-                        .map_err(|error| error.to_string())
-                })
-            },
+            move || store.map(|store| store.clear_calls(Some(&row))),
             move |state, cleared, cx| {
                 let Some(position) = state.server_index(&id) else {
                     return;
                 };
                 let failure = match cleared {
-                    Some(Some(Err(error))) => Some(error),
-                    None => Some("clear task failed".to_owned()),
+                    Some(Some(Err(error))) => Some(Failure::from(error)),
+                    None => Some(Failure::Task("clear")),
                     Some(None | Some(Ok(_))) => None,
                 };
                 if let Some(error) = failure {

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
-use mcp_auth::SecretStore;
+use mcp_auth::{SecretError, SecretStore};
 use mcp_core::ServerSpec;
 use mcp_gateway::{Connector, Gateway, RelayServer};
 use mcp_store::ServerRecord;
@@ -16,7 +16,41 @@ use super::credentials::{TOKEN_KEY, connector, new_token, token_from};
 use super::gateway_settings::GatewaySettings;
 use super::traffic::{Relayed, Tap};
 use crate::bridge::drain_ready;
+use crate::failure::Failure;
 use crate::state::AppState;
+
+/// Why the gateway does not answer.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum NotStarted {
+    /// The access token could not be read or kept.
+    #[error(transparent)]
+    Token(#[from] SecretError),
+    /// Reading the access token stopped.
+    #[error(transparent)]
+    Reading(#[from] tokio::task::JoinError),
+    /// Another program listens on the port.
+    #[error("port {0} is in use: choose another")]
+    PortInUse(u16),
+    /// The port cannot be listened on.
+    #[error("cannot listen on port {port}: {source}")]
+    Port {
+        /// Which port.
+        port: u16,
+        /// What the system said.
+        source: std::io::Error,
+    },
+    /// The HTTP client for a server could not be made.
+    #[error("{server}: {source}")]
+    Client {
+        /// The name of the server.
+        server: String,
+        /// What is wrong with its settings.
+        source: reqwest::Error,
+    },
+    /// The work of starting it stopped, as a panic does.
+    #[error("the gateway task failed")]
+    Stopped,
+}
 
 /// The running gateway, and what it was started with.
 #[derive(Default)]
@@ -55,7 +89,7 @@ impl Running {
         settings: &GatewaySettings,
         servers: &[ServerRecord],
         secrets: &Arc<dyn SecretStore>,
-    ) -> Result<Vec<RelayServer>, String> {
+    ) -> Result<Vec<RelayServer>, NotStarted> {
         let mut out = Vec::new();
         let mut kept = HashMap::new();
         for (record, (_, included)) in servers.iter().zip(settings.plan(servers)) {
@@ -98,20 +132,16 @@ async fn open_gateway(
     servers: Vec<RelayServer>,
     old: Option<Arc<Gateway>>,
     tap: Tap,
-) -> Result<(Gateway, String), String> {
+) -> Result<(Gateway, String), NotStarted> {
     if let Some(old) = old {
         old.stop().await;
     }
-    let token = tokio::task::spawn_blocking(move || token_from(&secrets))
-        .await
-        .map_err(|error| error.to_string())??;
+    let token = tokio::task::spawn_blocking(move || token_from(&secrets)).await??;
     let gateway = Gateway::start(port, token.clone(), servers, Arc::new(tap))
         .await
-        .map_err(|error| match error.kind() {
-            std::io::ErrorKind::AddrInUse => {
-                format!("port {port} is in use: choose another")
-            }
-            _ => format!("cannot listen on port {port}: {error}"),
+        .map_err(|source| match source.kind() {
+            std::io::ErrorKind::AddrInUse => NotStarted::PortInUse(port),
+            _ => NotStarted::Port { port, source },
         })?;
     Ok((gateway, token))
 }
@@ -141,9 +171,9 @@ impl AppState {
         let token = new_token();
         let kept = token.clone();
         self.in_background(
-            move || secrets.set(TOKEN_KEY, &kept),
+            move || Ok(secrets.set(TOKEN_KEY, &kept)?),
             move |state, saved, cx| {
-                let saved = saved.unwrap_or_else(|| Err("keyring task failed".into()));
+                let saved = saved.unwrap_or_else(|| Err(Failure::Task("keyring")));
                 if state
                     .note_write("the gateway's access token was not saved", saved)
                     .is_some()
@@ -190,13 +220,13 @@ impl AppState {
             // go on answering for what they no longer say.
             Err(error) => {
                 self.gateway_stop(cx);
-                self.gateway.status = GatewayStatus::Failed(error);
+                self.gateway.status = GatewayStatus::Failed(error.to_string());
             }
         }
     }
 
     /// Returns how to open each server the gateway answers for now.
-    fn gateway_servers(&mut self) -> Result<Vec<RelayServer>, String> {
+    fn gateway_servers(&mut self) -> Result<Vec<RelayServer>, NotStarted> {
         let records = self.server_records();
         let gateway = &mut self.gateway;
         gateway
@@ -244,7 +274,7 @@ impl AppState {
         let servers = match self.gateway_servers() {
             Ok(servers) => servers,
             Err(error) => {
-                self.gateway.status = GatewayStatus::Failed(error);
+                self.gateway.status = GatewayStatus::Failed(error.to_string());
                 if let Some(old) = old {
                     self.gateway_halt(old, cx);
                 }
@@ -257,9 +287,7 @@ impl AppState {
         let (sender, events) = mpsc::unbounded();
         let task = bridge.run(open_gateway(port, secrets, servers, old, Tap(sender)));
         cx.spawn(async move |this, cx| {
-            let started = task
-                .await
-                .unwrap_or_else(|| Err("the gateway task failed".into()));
+            let started = task.await.unwrap_or_else(|| Err(NotStarted::Stopped));
             let live = this.update(cx, |state, cx| state.gateway_started(run, started, cx));
             if live.unwrap_or(false) {
                 follow(run, events, this, cx).await;
@@ -272,7 +300,7 @@ impl AppState {
     fn gateway_started(
         &mut self,
         run: u64,
-        started: Result<(Gateway, String), String>,
+        started: Result<(Gateway, String), NotStarted>,
         cx: &mut Context<Self>,
     ) -> bool {
         let current = self.gateway.running.is_run(run);
@@ -291,7 +319,7 @@ impl AppState {
             }
             Err(error) => {
                 if current {
-                    self.gateway.status = GatewayStatus::Failed(error);
+                    self.gateway.status = GatewayStatus::Failed(error.to_string());
                     self.changed(cx);
                 }
                 false

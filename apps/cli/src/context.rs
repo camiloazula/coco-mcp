@@ -10,6 +10,7 @@ use mcp_store::{NewCall, Store};
 use serde_json::Value;
 
 use crate::args::SourceArgs;
+use crate::failure::Failure;
 use crate::source::Source;
 use crate::{saved, source, style};
 
@@ -21,13 +22,12 @@ pub(crate) struct Ctx {
 }
 
 impl Ctx {
-    pub(crate) fn print(&self, value: &Value) -> Result<(), String> {
+    pub(crate) fn print(&self, value: &Value) -> Result<(), Failure> {
         let text = if self.compact {
             serde_json::to_string(value)
         } else {
             serde_json::to_string_pretty(value)
-        }
-        .map_err(|error| error.to_string())?;
+        }?;
         println!("{text}");
         Ok(())
     }
@@ -36,7 +36,7 @@ impl Ctx {
         &self,
         spec: ServerSpec,
         source: &SourceArgs,
-    ) -> Result<Session, String> {
+    ) -> Result<Session, Failure> {
         let transport = match &spec {
             ServerSpec::Http { url, .. } => source.transport(url).await?,
             ServerSpec::Stdio { .. } => mcp_core::transport::TransportOptions::default(),
@@ -77,9 +77,7 @@ impl Ctx {
             ..SessionOptions::default()
         };
         style::status("Connecting", spec.label());
-        Session::connect(spec, options)
-            .await
-            .map_err(|error| error.to_string())
+        Ok(Session::connect(spec, options).await?)
     }
 
     /// Resolve a source to a snapshot: read a file, look one up in the
@@ -89,45 +87,32 @@ impl Ctx {
         &self,
         source: &SourceArgs,
         trailing: &[String],
-    ) -> Result<Snapshot, String> {
+    ) -> Result<Snapshot, Failure> {
         match source::parse(&source.source, trailing, &source.headers)? {
             Source::File(path) => source::load_snapshot(&path),
             Source::Saved { name, back } => {
-                let store = self
-                    .store
-                    .as_ref()
-                    .ok_or("`saved:` sources need --db <path>")?;
+                let store = self.store.as_ref().ok_or(Failure::SavedNeedsDatabase)?;
                 let server = saved::find(store, &name)?;
-                let summaries = store
-                    .list_snapshots(&server.id, back + 1)
-                    .map_err(|error| error.to_string())?;
-                let summary = summaries.get(back).ok_or_else(|| {
-                    format!(
-                        "`{name}` has {} stored snapshot(s), none at offset ~{back}",
-                        summaries.len()
-                    )
+                let summaries = store.list_snapshots(&server.id, back + 1)?;
+                let summary = summaries.get(back).ok_or_else(|| Failure::NoSuchSnapshot {
+                    name,
+                    stored: summaries.len(),
+                    back,
                 })?;
                 store
-                    .get_snapshot(&summary.id)
-                    .map_err(|error| error.to_string())?
+                    .get_snapshot(&summary.id)?
                     .map(|record| record.snapshot)
-                    .ok_or_else(|| format!("snapshot {} vanished", summary.id))
+                    .ok_or_else(|| Failure::SnapshotGone(summary.id.clone()))
             }
             Source::Server(spec) => {
                 let session = self.connect(spec.clone(), source).await?;
-                let snapshot = session
-                    .snapshot()
-                    .await
-                    .map_err(|error| error.to_string())?;
+                let snapshot = session.snapshot().await?;
                 // The other lists are still worth printing, but the store
                 // keeps no snapshot with a list that failed (the app follows
                 // the same rule), so a `saved:` baseline has every list.
                 if let Some(id) = self.server_id(&spec, source)?
                     && let Some(store) = &self.store
-                    && store
-                        .add_snapshot(&id, &snapshot)
-                        .map_err(|error| error.to_string())?
-                        .is_none()
+                    && store.add_snapshot(&id, &snapshot)?.is_none()
                 {
                     style::warn(
                         "snapshot not stored: a snapshot missing a list is never a baseline",
@@ -141,15 +126,14 @@ impl Ctx {
 
     /// The era to connect `spec` in: `--protocol` when given, else the mode
     /// the server is saved with in `--db`, else legacy.
-    fn protocol(&self, spec: &ServerSpec, source: &SourceArgs) -> Result<ProtocolMode, String> {
+    fn protocol(&self, spec: &ServerSpec, source: &SourceArgs) -> Result<ProtocolMode, Failure> {
         if let Some(mode) = &source.protocol {
-            return ProtocolMode::parse(mode)
-                .ok_or_else(|| format!("--protocol: unknown mode `{mode}`"));
+            return ProtocolMode::parse(mode).ok_or_else(|| Failure::UnknownProtocol(mode.clone()));
         }
         let Some(store) = &self.store else {
             return Ok(ProtocolMode::default());
         };
-        let saved = saved::existing_for(store, spec).map_err(|error| error.to_string())?;
+        let saved = saved::existing_for(store, spec)?;
         Ok(saved.map(|server| server.protocol).unwrap_or_default())
     }
 
@@ -159,19 +143,17 @@ impl Ctx {
         &self,
         spec: &ServerSpec,
         source: &SourceArgs,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<String>, Failure> {
         let Some(store) = &self.store else {
             return Ok(None);
         };
         let protocol = self.protocol(spec, source)?;
-        saved::server_for(store, spec, protocol)
-            .map(|record| Some(record.id))
-            .map_err(|error| error.to_string())
+        Ok(Some(saved::server_for(store, spec, protocol)?.id))
     }
 
-    pub(crate) fn record(&self, call: NewCall) -> Result<(), String> {
+    pub(crate) fn record(&self, call: NewCall) -> Result<(), Failure> {
         if let Some(store) = &self.store {
-            store.record_call(call).map_err(|error| error.to_string())?;
+            store.record_call(call)?;
         }
         Ok(())
     }

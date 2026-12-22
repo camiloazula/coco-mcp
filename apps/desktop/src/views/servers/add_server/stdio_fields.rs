@@ -9,7 +9,7 @@ use mcp_core::ServerSpec;
 
 use super::AddServerForm;
 use crate::views::servers::server_fields::{
-    KeptText, join_pairs, parse_command, parse_cwd, parse_pairs, resolve,
+    FieldError, KeptText, join_pairs, parse_command, parse_cwd, parse_pairs, resolve,
 };
 
 /// The inputs, and the edited server's values as stored.
@@ -90,7 +90,7 @@ impl StdioFields {
     }
 
     /// Returns how to start the server the fields describe.
-    pub(super) fn spec(&self, cx: &App) -> Result<ServerSpec, String> {
+    pub(super) fn spec(&self, cx: &App) -> Result<ServerSpec, FieldError> {
         let kept = self.kept.as_ref();
         let (command, args) = resolve(
             kept.map(|kept| &kept.command),

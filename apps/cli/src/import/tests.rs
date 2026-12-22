@@ -81,7 +81,8 @@ fn a_refused_entry_saves_nothing_and_takes_its_tokens_back() {
         ]),
     )
     .unwrap_err();
-    assert!(err.contains("refusing to store a secret"), "{err}");
+    let text = err.to_string();
+    assert!(text.contains("refusing to store a secret"), "{text}");
     assert!(store.list_servers().unwrap().is_empty(), "no row landed");
     assert!(secrets.is_empty(), "the token written for `remote` is gone");
 }
