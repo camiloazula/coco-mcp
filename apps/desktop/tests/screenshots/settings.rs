@@ -1,10 +1,16 @@
 //! The settings sheet, the About window and the update notice.
 
-use coco_mcp::state::{AppState, Screen};
+use coco_mcp::actions::{
+    Call, CommandPalette, OpenSettings, ShowResources, ToggleDisplayNames, ToggleResponse,
+    ToggleTheme,
+};
+use coco_mcp::state::{AppState, Mode, Screen};
+use coco_mcp::update::Update;
 use coco_mcp::views::Workspace;
+use coco_update::{Channel, State};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AppContext as _, HeadlessAppContext, px, size};
+use gpui_kit::{Action, AppContext as _, Entity, HeadlessAppContext, WindowHandle, px, size};
 
 use crate::demo::demo_state;
 use crate::harness::{context, out_dir, press_in, snap};
@@ -34,10 +40,7 @@ pub(crate) fn about_window(dark: bool, name: &str) {
 }
 
 /// The main window over `state`, for the Settings sheet to open in.
-fn settings_main(
-    cx: &mut HeadlessAppContext,
-    state: &gpui_kit::Entity<AppState>,
-) -> gpui_kit::WindowHandle<Root> {
+fn settings_main(cx: &mut HeadlessAppContext, state: &Entity<AppState>) -> WindowHandle<Root> {
     cx.open_window(size(px(1200.), px(760.)), |window, cx| {
         let workspace = cx.new(|cx| Workspace::new(state.clone(), window, cx));
         cx.new(|cx| Root::new(workspace, window, cx))
@@ -46,7 +49,7 @@ fn settings_main(
 }
 
 /// Open the sheet from the title bar's button.
-fn open_settings_sheet(cx: &mut HeadlessAppContext, main: gpui_kit::WindowHandle<Root>) {
+fn open_settings_sheet(cx: &mut HeadlessAppContext, main: WindowHandle<Root>) {
     cx.update_window(main.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("open-settings").is_some(), "the button");
@@ -59,12 +62,25 @@ fn open_settings_sheet(cx: &mut HeadlessAppContext, main: gpui_kit::WindowHandle
 }
 
 /// Whether the Settings sheet is drawn in `main`.
-fn sheet_open(cx: &mut HeadlessAppContext, main: gpui_kit::WindowHandle<Root>) -> bool {
+fn sheet_open(cx: &mut HeadlessAppContext, main: WindowHandle<Root>) -> bool {
     cx.update_window(main.into(), |_, window, cx| {
         window.render_frame(cx);
         window.try_find("settings").is_some()
     })
     .unwrap()
+}
+
+/// Returns the theme, the list names, the drawn theme and the update checks.
+fn choices(cx: &mut HeadlessAppContext, state: &Entity<AppState>) -> (bool, bool, bool, bool) {
+    cx.update(|cx| {
+        let preferences = &state.read(cx).preferences;
+        (
+            preferences.dark,
+            preferences.display_names,
+            coco_mcp::theme::tokens(cx).dark,
+            coco_mcp::update::checks(cx).0,
+        )
+    })
 }
 
 /// The Settings sheet: it opens over the main window rather than as a
@@ -75,15 +91,6 @@ fn sheet_open(cx: &mut HeadlessAppContext, main: gpui_kit::WindowHandle<Root>) -
 /// keyboard back, ⌘, and the menu reach it from a window with no servers
 /// and from About, and the palette asked for over it takes its place.
 pub(crate) fn settings_flow() {
-    use coco_mcp::actions::{
-        Call, CommandPalette, OpenSettings, ShowResources, ToggleDisplayNames, ToggleResponse,
-        ToggleTheme,
-    };
-    use coco_mcp::state::Mode;
-    use coco_mcp::update::Update;
-    use coco_update::{Channel, State};
-    use gpui_kit::Action as _;
-
     let mut cx = context();
     let bridge = coco_mcp::bridge::Bridge::new().unwrap();
     let store = mcp_store::Store::open_in_memory().unwrap();
@@ -99,14 +106,34 @@ pub(crate) fn settings_flow() {
     });
     let state = cx.update(|cx| cx.new(|_| AppState::new(Some(bridge), Some(store))));
     let main = settings_main(&mut cx, &state);
+    one_sheet_opens(&mut cx, main);
+    choices_change_the_model(&mut cx, main, &state);
+    view_menu_still_answers(&mut cx, main, &state);
+    shortcuts_wait_for_the_sheet(&mut cx, main, &state);
+    about_opens_the_sheet(&mut cx, main, &state);
+    palette_takes_its_place(&mut cx, main);
+    cx.update(|cx| {
+        state.update(cx, |s, cx| {
+            s.set_dark(true, cx);
+            s.set_display_names(true, cx);
+            s.set_mode(Mode::Tools, cx);
+        });
+        coco_mcp::theme::set_dark(true, None, cx);
+    });
+    open_settings_sheet(&mut cx, main);
+    snap(&mut cx, main, "74-settings");
+}
+
+/// Opens the one sheet over the main window, by key, button and menu.
+fn one_sheet_opens(cx: &mut HeadlessAppContext, main: WindowHandle<Root>) {
     let before = cx.update(|cx| cx.windows().len());
     // ⌘, before there is a server, so before there is a list to hold
     // the keyboard.
-    press_in(&mut cx, main, "cmd-,");
-    assert!(sheet_open(&mut cx, main), "⌘, opened it");
-    press_in(&mut cx, main, "escape");
-    assert!(!sheet_open(&mut cx, main), "Esc closed it");
-    open_settings_sheet(&mut cx, main);
+    press_in(cx, main, "cmd-,");
+    assert!(sheet_open(cx, main), "⌘, opened it");
+    press_in(cx, main, "escape");
+    assert!(!sheet_open(cx, main), "Esc closed it");
+    open_settings_sheet(cx, main);
     // The menu's way in, from wherever, keeps the one sheet.
     cx.update(coco_mcp::menus::open_settings);
     cx.run_until_parked();
@@ -133,18 +160,19 @@ pub(crate) fn settings_flow() {
         }
     })
     .unwrap();
-    let read = |cx: &mut HeadlessAppContext| {
-        cx.update(|cx| {
-            let s = state.read(cx);
-            (
-                s.preferences.dark,
-                s.preferences.display_names,
-                coco_mcp::theme::tokens(cx).dark,
-                coco_mcp::update::checks(cx).0,
-            )
-        })
-    };
-    assert_eq!(read(&mut cx), (true, false, true, true), "the defaults");
+}
+
+/// Changes the model with each choice.
+fn choices_change_the_model(
+    cx: &mut HeadlessAppContext,
+    main: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
+    assert_eq!(
+        choices(cx, state),
+        (true, false, true, true),
+        "the defaults"
+    );
     // (dark, names, tokens, checks) after each click.
     for (id, want) in [
         ("theme-light", (false, false, false, true)),
@@ -159,7 +187,7 @@ pub(crate) fn settings_flow() {
             window.render_frame(cx);
         })
         .unwrap();
-        assert_eq!(read(&mut cx), want, "after {id}");
+        assert_eq!(choices(cx, state), want, "after {id}");
     }
     // The word beside the switch asks for the same, and the switch has a
     // name a screen reader announces.
@@ -169,17 +197,25 @@ pub(crate) fn settings_flow() {
             window.render_frame(cx);
         })
         .unwrap();
-        assert_eq!(read(&mut cx).3, want, "after the word");
+        assert_eq!(choices(cx, state).3, want, "after the word");
     }
     cx.update_window(main.into(), |_, window, _| {
         let switch = window.find("update-checks");
         assert_eq!(switch.label(), Some("Update checks"));
     })
     .unwrap();
+}
+
+/// Answers the View menu while it is open.
+fn view_menu_still_answers(
+    cx: &mut HeadlessAppContext,
+    main: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // The View menu's choices, while the sheet is open.
     for (action, want) in [
         (
-            Box::new(ToggleTheme) as Box<dyn gpui_kit::Action>,
+            Box::new(ToggleTheme) as Box<dyn Action>,
             (false, false, false, true),
         ),
         (Box::new(ToggleDisplayNames), (false, true, false, true)),
@@ -189,10 +225,18 @@ pub(crate) fn settings_flow() {
         })
         .unwrap();
         cx.run_until_parked();
-        assert_eq!(read(&mut cx), want);
+        assert_eq!(choices(cx, state), want);
     }
+}
+
+/// Keeps the window's shortcuts from running until it is closed.
+fn shortcuts_wait_for_the_sheet(
+    cx: &mut HeadlessAppContext,
+    main: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     let mode = |cx: &mut HeadlessAppContext| cx.update(|cx| state.read(cx).listing.mode);
-    let was = mode(&mut cx);
+    let was = mode(cx);
     // The window's shortcuts do nothing while the sheet is open, ⌘⏎ (a
     // dialog's accept, which the sheet has none of) included: no action
     // of theirs is what a key resolves to.
@@ -206,12 +250,12 @@ pub(crate) fn settings_flow() {
         })
     });
     let response = |cx: &mut HeadlessAppContext| cx.update(|cx| state.read(cx).response_open);
-    let response_was = response(&mut cx);
+    let response_was = response(cx);
     for keys in ["cmd-2", "cmd-enter", "cmd-shift-a"] {
-        press_in(&mut cx, main, keys);
+        press_in(cx, main, keys);
     }
-    assert_eq!(mode(&mut cx), was, "inert under the sheet");
-    assert_eq!(response(&mut cx), response_was, "⌘⇧A inert too");
+    assert_eq!(mode(cx), was, "inert under the sheet");
+    assert_eq!(response(cx), response_was, "⌘⇧A inert too");
     for name in [ShowResources.name(), Call.name(), ToggleResponse.name()] {
         assert!(
             !resolved.borrow().contains(&name),
@@ -220,12 +264,12 @@ pub(crate) fn settings_flow() {
         );
     }
     // Esc closes it, and the same shortcut works again.
-    press_in(&mut cx, main, "escape");
-    assert!(!sheet_open(&mut cx, main), "Esc closed it");
-    press_in(&mut cx, main, "cmd-2");
-    assert_eq!(mode(&mut cx), Mode::Resources, "the keyboard is back");
+    press_in(cx, main, "escape");
+    assert!(!sheet_open(cx, main), "Esc closed it");
+    press_in(cx, main, "cmd-2");
+    assert_eq!(mode(cx), Mode::Resources, "the keyboard is back");
     // The × closes it too.
-    open_settings_sheet(&mut cx, main);
+    open_settings_sheet(cx, main);
     cx.update_window(main.into(), |_, window, cx| {
         window.click("close-settings", cx);
     })
@@ -236,6 +280,14 @@ pub(crate) fn settings_flow() {
         assert!(window.try_find("settings").is_none(), "the × closed it");
     })
     .unwrap();
+}
+
+/// Opens over the main window when About is in front.
+fn about_opens_the_sheet(
+    cx: &mut HeadlessAppContext,
+    main: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // From About in front, Settings opens over the main window, and the
     // View menu's theme still answers.
     cx.update(coco_mcp::menus::open_about);
@@ -247,9 +299,9 @@ pub(crate) fn settings_flow() {
                 .find(|w| w.window_id() != main.window_id())
         })
         .expect("the About window");
-    let dark = read(&mut cx).0;
+    let dark = choices(cx, state).0;
     for action in [
-        Box::new(ToggleTheme) as Box<dyn gpui_kit::Action>,
+        Box::new(ToggleTheme) as Box<dyn Action>,
         Box::new(OpenSettings),
     ] {
         cx.update_window(about.into(), |_, window, cx| {
@@ -258,31 +310,25 @@ pub(crate) fn settings_flow() {
         .unwrap();
         cx.run_until_parked();
     }
-    assert_eq!(read(&mut cx).0, !dark, "the theme, from About");
-    assert!(sheet_open(&mut cx, main), "Settings, from About");
+    assert_eq!(choices(cx, state).0, !dark, "the theme, from About");
+    assert!(sheet_open(cx, main), "Settings, from About");
+}
+
+/// Closes when the palette is asked for.
+fn palette_takes_its_place(cx: &mut HeadlessAppContext, main: WindowHandle<Root>) {
     // The palette asked for over the sheet takes its place.
     cx.update_window(main.into(), |_, window, cx| {
         window.dispatch_action(Box::new(CommandPalette), cx);
     })
     .unwrap();
     cx.run_until_parked();
-    assert!(!sheet_open(&mut cx, main), "the palette closed it");
+    assert!(!sheet_open(cx, main), "the palette closed it");
     cx.update_window(main.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("command-palette").is_some(), "the palette");
     })
     .unwrap();
-    press_in(&mut cx, main, "escape");
-    cx.update(|cx| {
-        state.update(cx, |s, cx| {
-            s.set_dark(true, cx);
-            s.set_display_names(true, cx);
-            s.set_mode(was, cx);
-        });
-        coco_mcp::theme::set_dark(true, None, cx);
-    });
-    open_settings_sheet(&mut cx, main);
-    snap(&mut cx, main, "74-settings");
+    press_in(cx, main, "escape");
 }
 
 /// The Gateway section, with the gateway off, over the demo's servers.
@@ -348,7 +394,7 @@ pub(crate) fn settings_gateway_sheet() {
     press_in(&mut cx, main, "escape");
     press_in(&mut cx, main, "cmd-2");
     let mode = cx.update(|cx| state.read(cx).listing.mode);
-    assert_eq!(mode, coco_mcp::state::Mode::Resources, "the list has it");
+    assert_eq!(mode, Mode::Resources, "the list has it");
     // With the log zoomed over the columns there is no list: the
     // window takes the keyboard, and ⌘⇧J still answers.
     cx.update(|cx| {

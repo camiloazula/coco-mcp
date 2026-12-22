@@ -1,9 +1,10 @@
 //! Tool calls, reads and prompts, from the form to the answer.
 
-use coco_mcp::state::AppState;
+use coco_mcp::calls::ResponseStatus;
+use coco_mcp::state::{AppState, Mode};
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{HeadlessAppContext, point, px};
+use gpui_kit::{Entity, HeadlessAppContext, WindowHandle, point, px};
 use serde_json::json;
 
 use crate::harness::{
@@ -13,10 +14,9 @@ use crate::harness::{
 /// The three server-initiated requests, each answered through its dialog.
 pub(crate) fn server_requests_flow(
     cx: &mut HeadlessAppContext,
-    handle: gpui_kit::WindowHandle<Root>,
-    state: &gpui_kit::Entity<AppState>,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
 ) {
-    use coco_mcp::calls::ResponseStatus;
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("toggle-log", cx);
         window.click(("mode", 0usize), cx);
@@ -114,11 +114,30 @@ pub(crate) fn server_requests_flow(
 /// resources, and a prompt, all through the real UI.
 pub(crate) fn drive_calls(
     cx: &mut HeadlessAppContext,
-    handle: gpui_kit::WindowHandle<Root>,
-    state: &gpui_kit::Entity<AppState>,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
 ) {
-    use coco_mcp::calls::ResponseStatus;
-    use coco_mcp::state::Mode;
+    form_calls_add(cx, handle, state);
+    response_and_request_copy(cx, handle, state);
+    panes_are_resized(cx, handle);
+    nested_form_folds(cx, handle, state);
+    form_draws_every_type(cx, handle, state);
+    schema_tab_folds(cx, handle, state);
+    tool_error_is_shown(cx, handle, state);
+    second_press_sends_nothing(cx, handle, state);
+    resources_are_drawn(cx, handle, state);
+    prompt_is_answered(cx, handle, state);
+    log_controls_keep_it_open(cx, handle, state);
+    log_fills_after_a_clear(cx, handle, state);
+    log_rows_open(cx, handle, state);
+}
+
+/// Sends `add` from its form, whose pane splits once it is answered.
+fn form_calls_add(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // Rows are found by name: the mock's lists grow.
     let add = item_index(cx, state, "add");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -165,6 +184,14 @@ pub(crate) fn drive_calls(
     let structured = cx
         .update(|cx| state.read(cx).response().unwrap().raw["structuredContent"]["value"].clone());
     assert_eq!(structured, json!(5.5));
+}
+
+/// Copies the whole response, and the request that produced it.
+fn response_and_request_copy(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // The response header copies the whole result, and the toolbar copies
     // the request that produced it.
     let response_copy = cx.update(|cx| {
@@ -201,6 +228,10 @@ pub(crate) fn drive_calls(
         "the copy confirmation expires"
     );
     snap(cx, handle, "07-tool-call");
+}
+
+/// Drags the separator, and collapses the response to its header.
+fn panes_are_resized(cx: &mut HeadlessAppContext, handle: WindowHandle<Root>) {
     // The separator between the input and the response follows a drag,
     // and the fit that placed it does not snap it back.
     let (x, boundary, before) = cx
@@ -264,7 +295,14 @@ pub(crate) fn drive_calls(
         window.click("tab-form", cx);
     })
     .unwrap();
+}
 
+/// Folds the nested form of `complex`, and shows its raw arguments.
+fn nested_form_folds(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // Nested form for `complex`, then the Raw tab.
     let complex = item_index(cx, state, "complex");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -309,6 +347,14 @@ pub(crate) fn drive_calls(
         window.render_frame(cx);
     })
     .unwrap();
+}
+
+/// Sets and clears the fields of `kinds`, which has every type.
+fn form_draws_every_type(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // Every type the form draws, with the mixed cases, on `kinds`.
     let kinds = item_index(cx, state, "kinds");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -341,12 +387,22 @@ pub(crate) fn drive_calls(
             window.try_find("$.nickname").is_some(),
             "nickname is an input"
         );
-        // Back to `complex`, which the steps below look at.
+    })
+    .unwrap();
+}
+
+/// Folds what the server declared about `complex`.
+fn schema_tab_folds(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
+    // The Schema tab: what the server declared about the tool, foldable.
+    let complex = item_index(cx, state, "complex");
+    cx.update_window(handle.into(), |_, window, cx| {
         window.click(("item", complex), cx);
     })
     .unwrap();
-
-    // The Schema tab: what the server declared about the tool, foldable.
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("tab-schema", cx);
         window.render_frame(cx);
@@ -369,7 +425,14 @@ pub(crate) fn drive_calls(
     })
     .unwrap();
     snap(cx, handle, "30-tool-schema");
+}
 
+/// Shows an answer that is an error.
+fn tool_error_is_shown(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // `fail` returns isError.
     let fail = item_index(cx, state, "fail");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -384,7 +447,14 @@ pub(crate) fn drive_calls(
         wait_for_response(cx, handle, state),
         ResponseStatus::ToolError
     );
+}
 
+/// Presses Call again while a request is out, which sends nothing.
+fn second_press_sends_nothing(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // Pressing Call again while `sleep` is still out sends nothing: one
     // request, one answer, one history row.
     let sleep = item_index(cx, state, "sleep");
@@ -416,7 +486,14 @@ pub(crate) fn drive_calls(
     let after = cx.update(|cx| state.read(cx).count(Mode::History).unwrap());
     assert_eq!(after, before + 1, "the repeated presses sent nothing");
     assert_eq!(response_text(cx, state), "slept 300ms");
+}
 
+/// Reads a Markdown document, then a PNG.
+fn resources_are_drawn(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // Resources: a Markdown document, then a PNG.
     cx.update_window(handle.into(), |_, window, cx| {
         window.click(("mode", 1usize), cx);
@@ -441,7 +518,14 @@ pub(crate) fn drive_calls(
     .unwrap();
     assert_eq!(wait_for_response(cx, handle, state), ResponseStatus::Ok);
     snap(cx, handle, "11-image-resource");
+}
 
+/// Gets a prompt with an argument.
+fn prompt_is_answered(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     // Prompt with an argument, then open the log.
     cx.update_window(handle.into(), |_, window, cx| {
         window.click(("mode", 2usize), cx);
@@ -477,6 +561,14 @@ pub(crate) fn drive_calls(
     })
     .unwrap();
     snap(cx, handle, "65-prompt-answer");
+}
+
+/// Presses the controls of the log's header, which keep the drawer open.
+fn log_controls_keep_it_open(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("toggle-log", cx);
         window.render_frame(cx);
@@ -510,8 +602,14 @@ pub(crate) fn drive_calls(
         );
     })
     .unwrap();
-    // Rows keep arriving after a clear; expand one and make sure the rows
-    // beneath it are still laid out (variable-height list, not uniform).
+}
+
+/// Fills the log again after a clear, by a tool call.
+fn log_fills_after_a_clear(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     cx.update_window(handle.into(), |_, window, cx| {
         // The gap click above landed on the "errors" label; show everything again.
         window.click("all", cx);
@@ -550,6 +648,17 @@ pub(crate) fn drive_calls(
         rows >= 2,
         "log has rows after the call: visible {rows}, total {total}, filter {filter:?}"
     );
+}
+
+/// Opens rows of the log, whose payloads fold.
+///
+/// The rows beneath an open one are still laid out: the list has rows of
+/// many heights.
+fn log_rows_open(
+    cx: &mut HeadlessAppContext,
+    handle: WindowHandle<Root>,
+    state: &Entity<AppState>,
+) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.click(("log-row", 0usize), cx);

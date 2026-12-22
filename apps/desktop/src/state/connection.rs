@@ -3,20 +3,21 @@
 use std::time::Duration;
 
 use futures::StreamExt as _;
+use futures::channel::mpsc;
 use gpui_kit::Context;
-use mcp_core::{ConnectionState, EventSink, ListKind, Root, ServerSpec, Session, SessionOptions};
+use mcp_core::{ConnectionState, EventSink, ListKind, ServerSpec, SessionOptions};
 use serde_json::Value;
 
 use super::incoming::{Incoming, incoming};
 use super::log_row::{Dir, LogRow};
-use super::requests::{PendingRequest, roots_setting};
+use super::open_session::{Opened, Opening, open_session};
+use super::requests::PendingRequest;
 use super::server_entry::Status;
 use super::server_form::Screen;
 use super::size_and_time::time_label;
 use super::{AppState, Gone};
 use crate::bridge::drain_ready;
 use crate::explain::explain;
-use crate::persistence::compare_and_store;
 
 /// What filing a batch of session events did.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -65,6 +66,37 @@ impl std::fmt::Debug for Connecting {
     }
 }
 
+/// One attempt to connect a server.
+#[derive(Debug, Clone)]
+struct Attempt {
+    server_id: String,
+    /// The connection it makes; the server's own moves on when it is replaced.
+    generation: u64,
+}
+
+/// Files the events of `attempt`'s connection until it, or the model, ends.
+fn file_events(
+    mut events: mpsc::UnboundedReceiver<Incoming>,
+    attempt: Attempt,
+    cx: &Context<AppState>,
+) {
+    cx.spawn(async move |this, cx| {
+        // Everything already queued when the task wakes is filed in one
+        // update, so a burst from a chatty server redraws once, not once
+        // per message.
+        while let Some(first) = events.next().await {
+            let batch = drain_ready(first, &mut events);
+            let alive = this.update(cx, |state, cx| {
+                state.push_events(&attempt.server_id, attempt.generation, batch, cx);
+            });
+            if alive.is_err() {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
 impl AppState {
     /// Disconnect server `ix` when it is connected, connect it when it is off
     /// or failed. A connect still on its way is left alone.
@@ -76,7 +108,7 @@ impl AppState {
         }
     }
 
-    /// Connect (or reconnect) server `ix`. Events stream into its log.
+    /// Connects (or reconnects) server `ix`, whose events stream into its log.
     pub fn connect(&mut self, ix: usize, cx: &mut Context<Self>) {
         let Some(bridge) = self.bridge.clone() else {
             return;
@@ -85,190 +117,104 @@ impl AppState {
         let Some(entry) = self.servers.get_mut(ix) else {
             return;
         };
-        if let Some(old) = entry.session.take() {
-            old.close();
-        }
-        entry.generation += 1;
-        let generation = entry.generation;
-        entry.status = Status::Connecting;
-        // The last connection's lists stay, shown as its, until this one
-        // succeeds and replaces them; a connect that fails leaves them.
-        // A new session has no subscriptions and nothing changed yet.
-        entry.changed_items.clear();
-        entry.subscriptions.clear();
-        // It may store a snapshot of its own, and the banner is measured
-        // against the stored one again.
-        entry.stored_snapshots.listed = None;
-        entry.stored_snapshots.pick = (None, None);
-        entry.stored_snapshots.diff = None;
-        entry.banner.baseline = None;
-        entry.last_call_ms = None;
-        entry.banner.diff = None;
-        entry.banner.is_dismissed = false;
-        entry.banner.is_expanded = false;
-        let id = entry.record.id.clone();
-        let spec = entry.record.spec.clone();
-        let policy = entry.record.policy.clone();
-        let protocol = entry.record.protocol;
-        let keepalive = self.connecting.keepalive;
+        entry.start_connecting();
+        let record = entry.record.clone();
+        let attempt = Attempt {
+            server_id: record.id.clone(),
+            generation: entry.generation,
+        };
         if let Some(gone) = self.open_session_log(ix) {
             cx.emit(gone);
         }
-
         let sink = EventSink::new(4096);
         // Rows are built, and large payloads cut, on the runtime.
-        let mut events = bridge.forward_events(&sink, incoming);
-        let event_id = id.clone();
+        file_events(bridge.forward_events(&sink, incoming), attempt.clone(), cx);
+        let opening = bridge.run(open_session(Opening {
+            record,
+            sink,
+            keepalive: self.connecting.keepalive,
+            oauth,
+            secrets: self.secrets.clone(),
+            store: self.store.clone(),
+        }));
         cx.spawn(async move |this, cx| {
-            // Everything already queued when the task wakes is filed in one
-            // update, so a burst from a chatty server redraws once, not once
-            // per message.
-            while let Some(first) = events.next().await {
-                let batch = drain_ready(first, &mut events);
-                let alive = this.update(cx, |state, cx| {
-                    state.push_events(&event_id, generation, batch, cx);
-                });
-                if alive.is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
-
-        let secrets = self.secrets.clone();
-        let store = self.store.clone();
-        let snapshot_owner = id.clone();
-        let connect = bridge.run(async move {
-            let transport = match &spec {
-                // What fails here is getting the credentials, before the
-                // server is asked: not a server that could not be reached.
-                ServerSpec::Http { url, auth, .. } => mcp_auth::resolve(auth, url, secrets, &oauth)
-                    .await
-                    .map_err(|e| mcp_core::Error::Credentials(e.to_string()))?,
-                ServerSpec::Stdio { .. } => mcp_core::transport::TransportOptions::default(),
-            };
-            let options = SessionOptions {
-                policy,
-                protocol,
-                sink: Some(sink),
-                transport,
-                keepalive,
-                ..SessionOptions::default()
-            };
-            let session = Session::connect(spec, options).await?;
-            let snapshot = session.snapshot().await?;
-            // Comparing with the stored snapshot is blocking database work;
-            // it finishes before the server shows as connected.
-            // So is reading the roots offered to the server last time.
-            let stored = match store {
-                Some(store) => {
-                    let taken = snapshot.clone();
-                    let compared = tokio::task::spawn_blocking(move || {
-                        let compared = compare_and_store(&store, &snapshot_owner, &taken);
-                        let roots = store
-                            .get_setting::<Vec<Root>>(&roots_setting(&snapshot_owner))
-                            .map_err(|e| e.to_string());
-                        (compared, roots)
-                    })
-                    .await;
-                    Some(compared.unwrap_or_else(|e| {
-                        let failed = format!("connect task: {e}");
-                        ((None, Some(failed.clone())), Err(failed))
-                    }))
-                }
-                None => None,
-            };
-            Ok::<_, mcp_core::Error>((session, snapshot, stored))
-        });
-        cx.spawn(async move |this, cx| {
-            let result = connect.await;
-            let _ = this.update(cx, |state, cx| {
-                let Some(pos) = state.server_index(&id) else {
-                    return;
-                };
-                // A write that failed is reported even when this connection
-                // has been replaced in the meantime.
-                let not_stored = match &result {
-                    Some(Ok((_, _, Some(((_, Some(e)), _))))) => Some(e.clone()),
-                    _ => None,
-                };
-                if let Some(e) = &not_stored {
-                    let what = format!(
-                        "snapshot of `{}` was not stored",
-                        state.servers[pos].record.name
-                    );
-                    state.note_failure(&what, e);
-                }
-                let entry = &mut state.servers[pos];
-                if entry.generation != generation {
-                    if not_stored.is_some() {
-                        state.changed(cx);
-                    }
-                    return;
-                }
-                let mut after = None;
-                match result {
-                    // The session may have ended while its lists were read
-                    // and stored: its end came as an event while this server
-                    // was still connecting, which leaves it to this result.
-                    Some(Ok((session, snapshot, _)))
-                        if session.state() != ConnectionState::Connected =>
-                    {
-                        entry.set_snapshot(Some(snapshot));
-                        entry.unauthorized = false;
-                        entry.status = Status::Error("The server ended the session.".into());
-                    }
-                    Some(Ok((session, snapshot, stored))) => {
-                        let (compared, roots) = match stored {
-                            Some((compared, roots)) => (Some(compared), Some(roots)),
-                            None => (None, None),
-                        };
-                        entry.banner.diff = compared.and_then(|(diff, _)| diff);
-                        entry.session = Some(session);
-                        entry.set_snapshot(Some(snapshot));
-                        entry.status = Status::Connected;
-                        entry.unauthorized = false;
-                        entry.auth_challenge = None;
-                        let unread = match roots {
-                            Some(Ok(roots)) => {
-                                entry.roots = Some(roots.unwrap_or_default());
-                                None
-                            }
-                            Some(Err(e)) => Some(e),
-                            None => None,
-                        };
-                        after = Some((entry.log_level.clone(), unread, entry.record.name.clone()));
-                    }
-                    Some(Err(e)) => entry.connect_failed(&e),
-                    None => entry.connect_stopped(),
-                }
-                // Connected, the form that saved the server has done its
-                // job; failed, it stays with the failure under its fields.
-                if state.form.awaits == Some(pos) && state.servers[pos].status == Status::Connected
-                {
-                    state.form.awaits = None;
-                    if state.form.screen == Screen::AddServer && state.form.editing == Some(pos) {
-                        state.form.editing = None;
-                        state.form.screen = Screen::Detail;
-                    }
-                }
-                if let Some((level, unread, name)) = after {
-                    if state.selected_server == Some(pos) {
-                        state.show_snapshots(cx);
-                    }
-                    if let Some(e) = unread {
-                        state.note_failure(&format!("roots of `{name}` could not be read"), e);
-                    }
-                    // A new session starts at the server's own level.
-                    if let Some(level) = level {
-                        state.send_log_level(pos, level, cx);
-                    }
-                }
-                state.changed(cx);
-            });
+            let result = opening.await;
+            let _ = this.update(cx, |state, cx| state.connect_ended(&attempt, result, cx));
         })
         .detach();
         self.changed(cx);
+    }
+
+    /// Shows how `attempt` ended, unless another one replaced it.
+    ///
+    /// `result` is `None` when the runtime stopped before the end.
+    fn connect_ended(
+        &mut self,
+        attempt: &Attempt,
+        result: Option<Result<Opened, mcp_core::Error>>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ix) = self.server_index(&attempt.server_id) else {
+            return;
+        };
+        // A write that failed is reported even when this connection
+        // has been replaced in the meantime.
+        let not_stored = match &result {
+            Some(Ok(Opened {
+                stored: Some(stored),
+                ..
+            })) => stored.snapshot_error.clone(),
+            _ => None,
+        };
+        let is_reported = not_stored.is_some();
+        if let Some(error) = not_stored {
+            let name = &self.servers[ix].record.name;
+            self.note_failure(&format!("snapshot of `{name}` was not stored"), error);
+        }
+        let entry = &mut self.servers[ix];
+        if entry.generation != attempt.generation {
+            if is_reported {
+                self.changed(cx);
+            }
+            return;
+        }
+        let mut unread_roots = None;
+        match result {
+            Some(Ok(opened)) => unread_roots = entry.opened(opened),
+            Some(Err(error)) => entry.connect_failed(&error),
+            None => entry.connect_stopped(),
+        }
+        if self.servers[ix].status == Status::Connected {
+            self.after_connect(ix, unread_roots, cx);
+        }
+        self.changed(cx);
+    }
+
+    /// Does what waited for server `ix` to be in session.
+    ///
+    /// `unread_roots` says why its stored roots could not be read, when they
+    /// could not.
+    fn after_connect(&mut self, ix: usize, unread_roots: Option<String>, cx: &mut Context<Self>) {
+        // Connected, the form that saved the server has done its
+        // job; failed, it stays with the failure under its fields.
+        if self.form.awaits == Some(ix) {
+            self.form.awaits = None;
+            if self.form.screen == Screen::AddServer && self.form.editing == Some(ix) {
+                self.form.editing = None;
+                self.form.screen = Screen::Detail;
+            }
+        }
+        if self.selected_server == Some(ix) {
+            self.show_snapshots(cx);
+        }
+        if let Some(error) = unread_roots {
+            let name = &self.servers[ix].record.name;
+            self.note_failure(&format!("roots of `{name}` could not be read"), error);
+        }
+        // A new session starts at the server's own level.
+        if let Some(level) = self.servers[ix].log_level.clone() {
+            self.send_log_level(ix, level, cx);
+        }
     }
 
     /// Close the session of server `ix`.

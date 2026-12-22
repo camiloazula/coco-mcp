@@ -5,6 +5,7 @@
 //! the same hairline card and 3px radius, anchored over the status bar's
 //! right end where the note sits.
 
+use coco_update::Notice;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
@@ -41,61 +42,14 @@ pub(super) fn note(cx: &App) -> Option<AnyElement> {
     )
 }
 
-/// The popover, when open.
+/// Draws the popover, when open.
 pub(crate) fn render(cx: &App) -> Option<AnyElement> {
     let update = cx.try_global::<Update>()?;
-    if !update.open {
+    if !update.is_open() {
         return None;
     }
     let notice = update.notice()?;
-    let t = *tokens(cx);
-    let released = OffsetDateTime::from_unix_timestamp(notice.latest.published_at)
-        .ok()
-        .and_then(|at| {
-            at.format(format_description!("[month repr:short] [day padding:none]"))
-                .ok()
-        });
-    let detail = match released {
-        Some(day) => format!("You have {} · released {day}", notice.current),
-        None => format!("You have {}", notice.current),
-    };
-    let url = notice.latest.url.clone();
-    let link = |id: &'static str, label: &'static str, color| {
-        div()
-            .id(id)
-            .text_size(px(12.))
-            .text_color(color)
-            .cursor_pointer()
-            .hover(move |s| s.text_color(t.fg))
-            .child(label)
-    };
-    let command = notice.command.map(|command| {
-        h_flex()
-            .mt(px(10.))
-            .px(px(8.))
-            .h(px(28.))
-            .items_center()
-            .justify_between()
-            .bg(t.sunk)
-            .border_1()
-            .border_color(t.hair)
-            .rounded(px(3.))
-            .child(mono(cx, 12., command))
-            .child(crate::clip::copy_button(
-                cx,
-                "update-copy",
-                "Copy the command",
-                "the upgrade command",
-                command,
-            ))
-    });
-    // An install with no command gets the release itself, where the
-    // archives are, rather than the notes.
-    let open_label = if notice.command.is_some() {
-        "What's new"
-    } else {
-        "Download"
-    };
+    let theme = *tokens(cx);
     let card = v_flex()
         .id("update-popover")
         .occlude()
@@ -104,58 +58,16 @@ pub(crate) fn render(cx: &App) -> Option<AnyElement> {
         .bottom(px(28.))
         .w(px(WIDTH))
         .p(px(12.))
-        .bg(t.bg)
+        .bg(theme.bg)
         .border_1()
-        .border_color(t.hair)
+        .border_color(theme.hair)
         .rounded(px(3.))
         // A click inside is not a click outside.
         .on_click(|_, _, cx| cx.stop_propagation())
-        .child(
-            h_flex()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(format!(
-                            "{} {} is available",
-                            crate::APP_NAME,
-                            notice.latest.version
-                        )),
-                )
-                .child(
-                    crate::clip::icon_button(
-                        cx,
-                        "update-dismiss",
-                        IconName::Close,
-                        "Hide until the next launch",
-                    )
-                    .on_click(|_, _, cx| update::dismiss(cx))
-                    .test_support(),
-                ),
-        )
-        .child(div().mt(px(2.)).child(muted(cx, 12., detail)))
-        .children(command)
-        .child(
-            h_flex()
-                .mt(px(10.))
-                .gap(px(12.))
-                .child(
-                    link("update-open", open_label, t.accent)
-                        .on_click(move |_, _, cx| {
-                            if let Err(e) = open::that_detached(&url) {
-                                tracing::warn!("cannot open {url}: {e}");
-                            }
-                            update::close(cx);
-                        })
-                        .test_support(),
-                )
-                .child(
-                    link("update-skip", "Skip this version", t.muted)
-                        .on_click(|_, _, cx| update::skip(cx))
-                        .test_support(),
-                ),
-        )
+        .child(title_line(&notice, cx))
+        .child(div().mt(px(2.)).child(muted(cx, 12., versions(&notice))))
+        .children(notice.command.map(|command| command_box(command, cx)))
+        .child(links(&notice, cx))
         .test_support();
     Some(
         div()
@@ -167,4 +79,101 @@ pub(crate) fn render(cx: &App) -> Option<AnyElement> {
             .child(card)
             .into_any_element(),
     )
+}
+
+/// Draws the release on offer, and the button that hides the notice.
+fn title_line(notice: &Notice, cx: &App) -> impl IntoElement {
+    let title = format!("{} {} is available", crate::APP_NAME, notice.latest.version);
+    let hide = crate::clip::icon_button(
+        cx,
+        "update-dismiss",
+        IconName::Close,
+        "Hide until the next launch",
+    )
+    .on_click(|_, _, cx| update::dismiss(cx))
+    .test_support();
+    h_flex()
+        .justify_between()
+        .child(
+            div()
+                .text_size(px(13.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(title),
+        )
+        .child(hide)
+}
+
+/// Returns the version running, and the day the new one was released.
+fn versions(notice: &Notice) -> String {
+    let day = format_description!("[month repr:short] [day padding:none]");
+    let released = OffsetDateTime::from_unix_timestamp(notice.latest.published_at)
+        .ok()
+        .and_then(|at| at.format(day).ok());
+    match released {
+        Some(day) => format!("You have {} · released {day}", notice.current),
+        None => format!("You have {}", notice.current),
+    }
+}
+
+/// Draws the command that upgrades this install, with its copy button.
+fn command_box(command: &'static str, cx: &App) -> impl IntoElement {
+    let theme = *tokens(cx);
+    h_flex()
+        .mt(px(10.))
+        .px(px(8.))
+        .h(px(28.))
+        .items_center()
+        .justify_between()
+        .bg(theme.sunk)
+        .border_1()
+        .border_color(theme.hair)
+        .rounded(px(3.))
+        .child(mono(cx, 12., command))
+        .child(crate::clip::copy_button(
+            cx,
+            "update-copy",
+            "Copy the command",
+            "the upgrade command",
+            command,
+        ))
+}
+
+/// Draws the links under the notice: the release, and skipping it.
+fn links(notice: &Notice, cx: &App) -> impl IntoElement {
+    let theme = *tokens(cx);
+    let link = |id: &'static str, label: &'static str, color| {
+        div()
+            .id(id)
+            .text_size(px(12.))
+            .text_color(color)
+            .cursor_pointer()
+            .hover(move |style| style.text_color(theme.fg))
+            .child(label)
+    };
+    // An install with no command gets the release itself, where the
+    // archives are, rather than the notes.
+    let open_label = if notice.command.is_some() {
+        "What's new"
+    } else {
+        "Download"
+    };
+    let url = notice.latest.url.clone();
+    h_flex()
+        .mt(px(10.))
+        .gap(px(12.))
+        .child(
+            link("update-open", open_label, theme.accent)
+                .on_click(move |_, _, cx| {
+                    if let Err(error) = open::that_detached(&url) {
+                        tracing::warn!("cannot open {url}: {error}");
+                    }
+                    update::close(cx);
+                })
+                .test_support(),
+        )
+        .child(
+            link("update-skip", "Skip this version", theme.muted)
+                .on_click(|_, _, cx| update::skip(cx))
+                .test_support(),
+        )
 }

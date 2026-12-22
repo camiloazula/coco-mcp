@@ -8,8 +8,8 @@ use gpui_kit::{
 };
 
 use super::Settings;
-use super::setting_row::{choice, note, row};
-use super::switch::switch;
+use super::setting_row::{Standing, choice, note, row};
+use super::switch::{Toggle, switch};
 use crate::gateway::GatewayStatus;
 use crate::state::AppState;
 use crate::theme::tokens;
@@ -56,8 +56,7 @@ fn token_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
             .child(choice(
                 "token-copy",
                 "Copy",
-                false,
-                true,
+                Standing::Offered,
                 cx,
                 |this, _, cx| {
                     let token = this.state.read(cx).gateway.token().map(str::to_owned);
@@ -69,8 +68,7 @@ fn token_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
             .child(choice(
                 "token-regenerate",
                 "Regenerate",
-                false,
-                true,
+                Standing::Offered,
                 cx,
                 |this, _, cx| {
                     this.state.update(cx, AppState::gateway_regenerate_token);
@@ -98,6 +96,15 @@ fn address(url: String, on: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// Returns how "Copy config" stands for an address that answers, or not.
+fn copy_standing(answers: bool) -> Standing {
+    if answers {
+        Standing::Offered
+    } else {
+        Standing::Unavailable
+    }
+}
+
 /// The address that is every included server at once, and the config for it.
 fn root_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let (url, any) = {
@@ -118,8 +125,7 @@ fn root_row(sheet: &Settings, cx: &mut Context<Settings>) -> AnyElement {
     let copy = choice(
         "copy-config-root",
         "Copy config",
-        false,
-        any,
+        copy_standing(any),
         cx,
         move |_, _, cx| {
             let entry = ("coco-mcp".to_owned(), copied.clone());
@@ -169,9 +175,15 @@ pub(super) fn gateway_section(
     let on = sheet.state.read(cx).gateway.settings.on;
     let (note, failed) = status_note(sheet, cx);
     let state = sheet.state.clone();
-    let switch = switch("gateway", "Gateway", on, true, cx, move |next, _, cx| {
-        state.update(cx, |s, cx| s.gateway_set_on(next, cx));
-    });
+    let switch = switch(
+        "gateway",
+        "Gateway",
+        Toggle::enabled(on),
+        cx,
+        move |next, _, cx| {
+            state.update(cx, |s, cx| s.gateway_set_on(next, cx));
+        },
+    );
     let status = div()
         .text_size(px(12.))
         .text_color(if failed { t.err } else { t.muted })
@@ -239,8 +251,7 @@ fn servers_table(
             .child(choice(
                 SharedString::from(format!("copy-config-{id}")),
                 "Copy config",
-                false,
-                included.on,
+                copy_standing(included.on),
                 cx,
                 move |_, _, cx| {
                     let config = mcp_exchange::gateway_config(std::slice::from_ref(&copied));
@@ -250,8 +261,7 @@ fn servers_table(
             .child(switch(
                 SharedString::from(format!("included-{id}")),
                 format!("Include {name}"),
-                included.on,
-                true,
+                Toggle::enabled(included.on),
                 cx,
                 move |next, _, cx| {
                     state.update(cx, |s, cx| {

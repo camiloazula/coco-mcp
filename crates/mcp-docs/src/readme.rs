@@ -14,7 +14,7 @@ mod field_table;
 mod item_lists;
 mod markup;
 
-/// Returns the whole file. With `spec`, it links `spec.json`, written beside it.
+/// Returns the whole file, which links `spec.json` beside it with `spec`.
 pub(crate) fn document(snapshot: &Snapshot, sections: Sections, spec: bool) -> String {
     let mut out = String::new();
     heading(&mut out, snapshot, spec);

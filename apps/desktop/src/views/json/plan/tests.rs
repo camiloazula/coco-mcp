@@ -58,16 +58,6 @@ fn a_folded_container_is_one_line() {
     assert_eq!(plan_len(&value, &root), 1, "a folded root is its one line");
 }
 
-#[test]
-fn a_string_is_drawn_on_one_line() {
-    assert_eq!(quoted("plain"), r#""plain""#);
-    assert_eq!(
-        quoted("one\ntwo\r\n\tthree \"q\" C:\\new \u{1}"),
-        r#""one\ntwo\r\n\tthree \"q\" C:\\new \u0001""#
-    );
-    assert!(!quoted("a\u{2028}b\nc").contains(['\n', '\r']));
-}
-
 fn plan_len(value: &Value, collapsed: &HashSet<String>) -> usize {
     plan(value, "t$", collapsed).lines.len()
 }

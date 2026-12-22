@@ -4,8 +4,8 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, Styled, px};
 
 use super::Settings;
-use super::setting_row::{choice, note, row};
-use super::switch::switch;
+use super::setting_row::{Standing, choice, note, row};
+use super::switch::{Toggle, switch};
 use crate::update;
 
 /// Two or more options side by side, the row's control.
@@ -21,19 +21,30 @@ pub(super) fn general_section(sheet: &Settings, cx: &mut Context<Settings>) -> A
     };
     let (checks, env_off) = update::checks(cx);
     let theme = vec![
-        choice("theme-dark", "Dark", dark, true, cx, |this, _, cx| {
-            this.set_dark(true, cx);
-        }),
-        choice("theme-light", "Light", !dark, true, cx, |this, _, cx| {
-            this.set_dark(false, cx);
-        }),
+        choice(
+            "theme-dark",
+            "Dark",
+            Standing::chosen_if(dark),
+            cx,
+            |this, _, cx| {
+                this.set_dark(true, cx);
+            },
+        ),
+        choice(
+            "theme-light",
+            "Light",
+            Standing::chosen_if(!dark),
+            cx,
+            |this, _, cx| {
+                this.set_dark(false, cx);
+            },
+        ),
     ];
     let list_names = vec![
         choice(
             "names-identifiers",
             "Identifiers",
-            !names,
-            true,
+            Standing::chosen_if(!names),
             cx,
             |this, _, cx| {
                 this.state
@@ -43,8 +54,7 @@ pub(super) fn general_section(sheet: &Settings, cx: &mut Context<Settings>) -> A
         choice(
             "names-display",
             "Display names",
-            names,
-            true,
+            Standing::chosen_if(names),
             cx,
             |this, _, cx| this.state.update(cx, |s, cx| s.set_display_names(true, cx)),
         ),
@@ -52,8 +62,10 @@ pub(super) fn general_section(sheet: &Settings, cx: &mut Context<Settings>) -> A
     let updates = switch(
         "update-checks",
         "Update checks",
-        checks,
-        !env_off,
+        Toggle {
+            on: checks,
+            enabled: !env_off,
+        },
         cx,
         |next, _, cx| {
             if next != update::checks(cx).0 {

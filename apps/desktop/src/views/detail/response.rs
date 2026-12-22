@@ -1,16 +1,16 @@
 //! The response section under a detail: header (method · status · elapsed)
 //! and the body `content.rs` draws.
 
+mod response_header;
 mod response_labels;
 
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
+    AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, TestSupportExt as _, div, px,
 };
 use mcp_store::{CallRecord, CallStatus};
@@ -18,13 +18,11 @@ use serde_json::{Map, Value};
 
 use super::recorded_call::method;
 use crate::calls::{Response, ResponseStatus, Waiting};
-use crate::clip;
 use crate::theme::tokens;
 use crate::views::content::{Body, Draw};
-use crate::views::copy::clipboard::copy_response;
 use crate::views::json::{Fit, json_tree};
-use crate::views::{Workspace, content, kbd, mono, muted};
-use response_labels::{elapsed_label, meta, running_label};
+use crate::views::{Workspace, content, muted};
+use response_header::response_header;
 
 /// What the response section shows, borrowed from wherever it is kept.
 pub(super) struct Shown<'a> {
@@ -91,9 +89,14 @@ impl<'a> Shown<'a> {
             answer: 0,
         }
     }
+
+    /// Whether the server sent anything to show or copy.
+    fn has_body(&self) -> bool {
+        self.raw.as_object().is_some_and(|body| !body.is_empty())
+    }
 }
 
-/// Render the response section.
+/// Draws the response section, its header alone unless it is `open`.
 pub(crate) fn render(
     shown: Shown<'_>,
     prefix: &str,
@@ -101,156 +104,18 @@ pub(crate) fn render(
     open: bool,
     cx: &Context<Workspace>,
 ) -> AnyElement {
-    let t = *tokens(cx);
     draw.decoded.answer(shown.answer);
-    let pending = shown.status == ResponseStatus::Pending;
-    let elapsed = match (pending, shown.started) {
-        (true, Some(started)) => running_label(started.elapsed()),
-        (true, None) => "…".to_string(),
-        (false, _) => elapsed_label(shown.elapsed),
-    };
-    let has_body = shown.raw.as_object().is_some_and(|o| !o.is_empty());
-    // The header is the toggle, like the log drawer's: a click on it
-    // collapses the body to the header or shows it again, and the button at
-    // the right does the same for those who look for one.
-    let (toggle_icon, toggle_caption) = if open {
-        (IconName::PanelBottomClose, "Hide the response")
-    } else {
-        (IconName::PanelBottomOpen, "Show the response")
-    };
-    let header = h_flex()
-        .id("response-header")
-        .h(px(36.))
-        .flex_none()
-        .px(px(24.))
-        .justify_between()
-        .cursor_pointer()
-        .hover(|s| s.bg(t.hover))
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.state.update(cx, crate::state::AppState::toggle_response);
-        }))
-        .child(
-            h_flex()
-                .gap(px(12.))
-                .items_center()
-                .child(
-                    div().w(px(10.)).text_color(t.muted).child(
-                        Icon::new(if open {
-                            gpui_kit::component::IconName::ChevronDown
-                        } else {
-                            gpui_kit::component::IconName::ChevronRight
-                        })
-                        .with_size(px(10.))
-                        .text_color(t.muted),
-                    ),
-                )
-                .child(div().text_size(px(12.)).child("Response"))
-                .child(muted(cx, 11., meta(&shown))),
-        )
-        .child(
-            h_flex()
-                .id("response-controls")
-                .h_full()
-                .gap(px(10.))
-                .items_center()
-                // A click on a control, or between them, must not reach the
-                // header toggle.
-                .on_click(|_, _, cx| cx.stop_propagation())
-                .children(pending.then(|| {
-                    div()
-                        .id("cancel-call")
-                        .text_size(px(12.))
-                        .text_color(t.muted)
-                        .hover(|s| s.text_color(t.fg))
-                        .cursor_pointer()
-                        .child("Cancel")
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.state.update(cx, crate::state::AppState::cancel_response);
-                        }))
-                        .test_support()
-                }))
-                .children(pending.then(|| kbd(cx, "⌘.")))
-                .children(has_body.then(|| {
-                    clip::icon_button(
-                        cx,
-                        SharedString::from(format!("{prefix}-copy")),
-                        IconName::Copy,
-                        "Copy the whole response",
-                    )
-                    .on_click(cx.listener(|ws, _, _, cx| copy_response(ws, cx)))
-                    .test_support()
-                }))
-                .child(mono(cx, 11., elapsed).text_color(t.muted))
-                .child(
-                    clip::icon_button(cx, "toggle-response", toggle_icon, toggle_caption)
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.state.update(cx, crate::state::AppState::toggle_response);
-                        }))
-                        .test_support(),
-                ),
-        )
-        .test_support();
+    let header = response_header(&shown, prefix, open, cx);
+    let section = v_flex()
+        .id("response")
+        .border_t_1()
+        .border_color(tokens(cx).hair)
+        .child(header);
     if !open {
         // Collapsed: the header alone, under the input, which has the rest.
-        return v_flex()
-            .id("response")
-            .flex_none()
-            .border_t_1()
-            .border_color(t.hair)
-            .child(header)
-            .test_support()
-            .into_any_element();
+        return section.flex_none().test_support().into_any_element();
     }
-    let mut fills = false;
-    let body: AnyElement = match &shown.status {
-        ResponseStatus::Pending => v_flex()
-            .gap(px(4.))
-            .child(muted(cx, 12., "Waiting for the server…"))
-            .children(shown.progress.clone().map(|progress| {
-                muted(cx, 12., format!("Progress {progress}"))
-                    .id("call-progress")
-                    .test_support()
-            }))
-            .into_any_element(),
-        ResponseStatus::Cancelled => {
-            muted(cx, 12., "Cancelled. The server was told to stop.").into_any_element()
-        }
-        ResponseStatus::Failed(e) => {
-            let detail = has_body.then(|| json_tree(&shown.raw, draw.folds, prefix, Fit::Rows, cx));
-            v_flex()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .id("call-error")
-                        .text_size(px(12.))
-                        .text_color(t.err)
-                        .child(e.clone())
-                        .test_support(),
-                )
-                .children(detail)
-                .into_any_element()
-        }
-        ResponseStatus::Ok | ResponseStatus::ToolError => {
-            let Body {
-                element,
-                fills: full,
-            } = content::body(shown.method, &shown.raw, prefix, draw, cx);
-            fills = full;
-            element
-        }
-    };
-    // Shown above the result, like the form's argument errors: a result the
-    // tool's own schema rejects is a finding, not a detail.
-    let issues = (!shown.issues.is_empty()).then(|| {
-        v_flex()
-            .id("output-issues")
-            .gap(px(2.))
-            .text_size(px(12.))
-            .text_color(t.err)
-            .child("Checked against the tool's outputSchema:")
-            .children(shown.issues.iter().cloned())
-            .test_support()
-    });
+    let Body { element, fills } = answer(&shown, prefix, draw, cx);
     // The header stays put; the body scrolls under it, apart from the input
     // above the split. A body that fills (one text area) scrolls inside
     // itself instead, and gets the whole height.
@@ -262,15 +127,11 @@ pub(crate) fn render(
         .text_size(px(12.))
         .line_height(px(19.2))
         .when(fills, |column| column.size_full().min_h_0())
-        .children(issues)
-        .child(body);
-    v_flex()
-        .id("response")
+        .children(schema_issues(&shown, cx))
+        .child(element);
+    section
         .size_full()
         .min_h_0()
-        .border_t_1()
-        .border_color(t.hair)
-        .child(header)
         .child(
             div()
                 .id("response-body")
@@ -285,8 +146,68 @@ pub(crate) fn render(
         .into_any_element()
 }
 
+/// Draws what came back, or what is known while nothing has.
+fn answer(shown: &Shown<'_>, prefix: &str, draw: &mut Draw<'_>, cx: &Context<Workspace>) -> Body {
+    let element = match &shown.status {
+        ResponseStatus::Pending => v_flex()
+            .gap(px(4.))
+            .child(muted(cx, 12., "Waiting for the server…"))
+            .children(shown.progress.clone().map(|progress| {
+                muted(cx, 12., format!("Progress {progress}"))
+                    .id("call-progress")
+                    .test_support()
+            }))
+            .into_any_element(),
+        ResponseStatus::Cancelled => {
+            muted(cx, 12., "Cancelled. The server was told to stop.").into_any_element()
+        }
+        ResponseStatus::Failed(error) => {
+            let detail = shown
+                .has_body()
+                .then(|| json_tree(&shown.raw, draw.folds, prefix, Fit::Rows, cx));
+            v_flex()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .id("call-error")
+                        .text_size(px(12.))
+                        .text_color(tokens(cx).err)
+                        .child(error.clone())
+                        .test_support(),
+                )
+                .children(detail)
+                .into_any_element()
+        }
+        ResponseStatus::Ok | ResponseStatus::ToolError => {
+            return content::body(shown.method, &shown.raw, prefix, draw, cx);
+        }
+    };
+    Body {
+        element,
+        fills: false,
+    }
+}
+
+/// Draws where the result breaks the tool's own schema, above the result.
+///
+/// Like the form's argument errors: a result the tool's own schema rejects
+/// is a finding, not a detail.
+fn schema_issues(shown: &Shown<'_>, cx: &App) -> Option<impl IntoElement> {
+    (!shown.issues.is_empty()).then(|| {
+        v_flex()
+            .id("output-issues")
+            .gap(px(2.))
+            .text_size(px(12.))
+            .text_color(tokens(cx).err)
+            .child("Checked against the tool's outputSchema:")
+            .children(shown.issues.iter().cloned())
+            .test_support()
+    })
+}
+
 #[cfg(test)]
 mod tests {
+    use super::response_labels::{meta, running_label};
     use super::*;
     use serde_json::json;
 

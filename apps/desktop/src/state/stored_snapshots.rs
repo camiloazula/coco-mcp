@@ -13,10 +13,36 @@ const MAX_SNAPSHOTS: usize = 50;
 pub struct StoredSnapshots {
     /// The snapshots, newest first, once read.
     pub listed: Option<Vec<mcp_store::SnapshotSummary>>,
-    /// The two compared, by id: older, newer.
-    pub pick: (Option<String>, Option<String>),
+    /// The two compared.
+    pub picked: Picked,
     /// Their diff, or why it could not be made.
     pub diff: Option<Result<mcp_diff::SnapshotDiff, String>>,
+}
+
+/// The ids of the two stored snapshots picked for comparison.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Picked {
+    older: Option<String>,
+    newer: Option<String>,
+}
+
+/// One side of a comparison of two snapshots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    /// The one the changes start from.
+    Older,
+    /// The one the changes lead to.
+    Newer,
+}
+
+impl Picked {
+    /// Returns the id picked for `side`.
+    pub fn id(&self, side: Side) -> Option<&str> {
+        match side {
+            Side::Older => self.older.as_deref(),
+            Side::Newer => self.newer.as_deref(),
+        }
+    }
 }
 
 impl AppState {
@@ -57,10 +83,10 @@ impl AppState {
                 match listed.unwrap_or_else(|| Err("snapshot task failed".into())) {
                     Ok(listed) => {
                         let entry = &mut state.servers[pos];
-                        entry.stored_snapshots.pick = (
-                            listed.get(1).map(|s| s.id.clone()),
-                            listed.first().map(|s| s.id.clone()),
-                        );
+                        entry.stored_snapshots.picked = Picked {
+                            older: listed.get(1).map(|stored| stored.id.clone()),
+                            newer: listed.first().map(|stored| stored.id.clone()),
+                        };
                         entry.stored_snapshots.listed = Some(listed);
                         state.diff_snapshots(pos, cx);
                     }
@@ -78,19 +104,18 @@ impl AppState {
         );
     }
 
-    /// Pick stored snapshot `id` as the newer side of the Server view's
-    /// comparison, or the older one, and compare again.
-    pub fn pick_snapshot(&mut self, id: String, newer: bool, cx: &mut Context<Self>) {
+    /// Picks stored snapshot `id` for `side`, and compares again.
+    pub fn pick_snapshot(&mut self, side: Side, id: String, cx: &mut Context<Self>) {
         let Some(ix) = self.selected_server else {
             return;
         };
         let Some(entry) = self.servers.get_mut(ix) else {
             return;
         };
-        if newer {
-            entry.stored_snapshots.pick.1 = Some(id);
-        } else {
-            entry.stored_snapshots.pick.0 = Some(id);
+        let picked = &mut entry.stored_snapshots.picked;
+        match side {
+            Side::Older => picked.older = Some(id),
+            Side::Newer => picked.newer = Some(id),
         }
         self.diff_snapshots(ix, cx);
         self.changed(cx);
@@ -103,15 +128,13 @@ impl AppState {
             return;
         };
         entry.stored_snapshots.diff = None;
-        let (Some(older), Some(newer), Some(store)) = (
-            entry.stored_snapshots.pick.0.clone(),
-            entry.stored_snapshots.pick.1.clone(),
-            store,
-        ) else {
+        let picked = entry.stored_snapshots.picked.clone();
+        let (Some(older), Some(newer), Some(store)) =
+            (picked.older.clone(), picked.newer.clone(), store)
+        else {
             return;
         };
         let id = entry.record.id.clone();
-        let pick = entry.stored_snapshots.pick.clone();
         self.in_background(
             move || -> Result<mcp_diff::SnapshotDiff, String> {
                 let read = |id: &str| -> Result<mcp_store::SnapshotRecord, String> {
@@ -128,7 +151,7 @@ impl AppState {
                     return;
                 };
                 // Picked again meanwhile: that comparison is the one to show.
-                if entry.stored_snapshots.pick != pick {
+                if entry.stored_snapshots.picked != picked {
                     return;
                 }
                 entry.stored_snapshots.diff =

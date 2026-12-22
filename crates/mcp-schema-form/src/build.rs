@@ -29,8 +29,10 @@ impl Builder<'_> {
         }
     }
 
-    /// Returns the model of an object schema, by the first of these it has:
-    /// a `$ref`, alternatives, `allOf`, listed values, a type.
+    /// Returns the model of an object schema.
+    ///
+    /// The first of these it has decides: a `$ref`, alternatives, `allOf`,
+    /// listed values, a type.
     fn build_object(
         &self,
         obj: &Map<String, Value>,

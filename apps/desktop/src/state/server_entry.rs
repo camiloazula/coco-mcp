@@ -2,11 +2,12 @@
 
 use std::collections::HashSet;
 
-use mcp_core::{ListKind, Root, ServerSpec, Session, Snapshot};
+use mcp_core::{ConnectionState, ListKind, Root, ServerSpec, Session, Snapshot};
 use mcp_store::ServerRecord;
 use serde_json::Value;
 
 use super::mode::Mode;
+use super::open_session::Opened;
 use crate::explain::explain;
 use crate::features::Features;
 use crate::state::{CallHistory, ChangeBanner, ServerLog, StoredSnapshots, Subscriptions};
@@ -67,6 +68,51 @@ pub struct ServerEntry {
 }
 
 impl ServerEntry {
+    /// Ends the session, if any, and starts the next connection.
+    ///
+    /// The last connection's lists stay, shown as its, until this one
+    /// succeeds and replaces them; a connect that fails leaves them.
+    pub(super) fn start_connecting(&mut self) {
+        if let Some(old) = self.session.take() {
+            old.close();
+        }
+        self.generation += 1;
+        self.status = Status::Connecting;
+        // A new session has no subscriptions and nothing changed yet.
+        self.changed_items.clear();
+        self.subscriptions.clear();
+        // It may store a snapshot of its own, and the banner is measured
+        // against the stored one again.
+        self.stored_snapshots = StoredSnapshots::default();
+        self.banner = ChangeBanner::default();
+        self.last_call_ms = None;
+    }
+
+    /// Shows the session just opened. Returns why its roots were not read.
+    pub(super) fn opened(&mut self, opened: Opened) -> Option<String> {
+        self.set_snapshot(Some(opened.snapshot));
+        self.unauthorized = false;
+        // The session may have ended while its lists were read and stored:
+        // its end came as an event while this server was still connecting,
+        // which leaves it to this result.
+        if opened.session.state() != ConnectionState::Connected {
+            self.status = Status::Error("The server ended the session.".into());
+            return None;
+        }
+        self.session = Some(opened.session);
+        self.status = Status::Connected;
+        self.auth_challenge = None;
+        let stored = opened.stored?;
+        self.banner.diff = stored.diff;
+        match stored.roots {
+            Ok(roots) => {
+                self.roots = Some(roots.unwrap_or_default());
+                None
+            }
+            Err(error) => Some(error),
+        }
+    }
+
     /// The last connect failed with `e`. `unauthorized` says whether this
     /// one wants credentials (the server turned it away, or the sign-in did
     /// not complete), so a later failure of another kind is not taken for a

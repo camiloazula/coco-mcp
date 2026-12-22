@@ -68,6 +68,30 @@ pub(super) struct ImportedServer {
     pub(super) saved: Result<SavedServer, Unsaved>,
 }
 
+/// What a person sets for a server in its form.
+pub struct ServerSettings {
+    /// The name in the sidebar.
+    pub name: String,
+    /// How it is reached.
+    pub spec: ServerSpec,
+    /// The protocol revisions it is spoken to in.
+    pub protocol: ProtocolMode,
+    /// A bearer token typed into the form.
+    pub token: Option<String>,
+}
+
+impl std::fmt::Debug for ServerSettings {
+    /// Shows whether there is a token, never the token.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ServerSettings")
+            .field("name", &self.name)
+            .field("spec", &self.spec)
+            .field("protocol", &self.protocol)
+            .field("has_token", &self.token.is_some())
+            .finish()
+    }
+}
+
 /// What the detail pane shows, and the server its form is for.
 #[derive(Debug, Default)]
 pub struct ServerForm {
@@ -142,8 +166,7 @@ impl AppState {
         self.connect(ix, cx);
     }
 
-    /// Save server `ix` under a new name, spec and protocol, then reconnect
-    /// it. `token` is a bearer token typed into the form.
+    /// Saves server `ix` with the settings in `edited`, then reconnects it.
     ///
     /// The database and keyring writes run off the GPUI thread
     /// ([`persistence::replace_server`]); the sidebar changes only once the
@@ -151,10 +174,7 @@ impl AppState {
     pub fn update_server(
         &mut self,
         ix: usize,
-        name: &str,
-        spec: ServerSpec,
-        protocol: ProtocolMode,
-        token: Option<String>,
+        edited: ServerSettings,
         cx: &mut Context<Self>,
     ) -> Saving {
         let Some(entry) = self.servers.get(ix) else {
@@ -166,9 +186,10 @@ impl AppState {
         };
         let previous = entry.record.spec.clone();
         let mut record = entry.record.clone();
-        name.clone_into(&mut record.name);
-        record.spec = spec;
-        record.protocol = protocol;
+        record.name = edited.name;
+        record.spec = edited.spec;
+        record.protocol = edited.protocol;
+        let token = edited.token;
         let secrets = self.secrets.clone();
         let (done, saving) = oneshot::channel();
         self.in_background(
@@ -205,25 +226,22 @@ impl AppState {
         Some(ix)
     }
 
-    /// Save a new server, connected in `protocol`, then select and connect
-    /// it. `token` is a bearer token typed into the form.
+    /// Saves a new server, then selects and connects it.
     ///
     /// The database and keyring writes run off the GPUI thread
     /// ([`persistence::insert_server`]); the server appears only once its
     /// row is saved, and the returned [`Saving`] says whether it was.
-    pub fn add_server(
-        &mut self,
-        name: &str,
-        spec: ServerSpec,
-        protocol: ProtocolMode,
-        token: Option<String>,
-        cx: &mut Context<Self>,
-    ) -> Saving {
+    pub fn add_server(&mut self, added: ServerSettings, cx: &mut Context<Self>) -> Saving {
         let store = match self.writable_store() {
             Ok(store) => store,
             Err(e) => return refused(e),
         };
-        let name = name.to_owned();
+        let ServerSettings {
+            name,
+            spec,
+            protocol,
+            token,
+        } = added;
         let secrets = self.secrets.clone();
         let (done, saving) = oneshot::channel();
         self.in_background(

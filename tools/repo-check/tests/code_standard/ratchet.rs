@@ -15,9 +15,7 @@ pub(crate) const BLESS: &str = "UPDATE_CODE_STANDARD";
 ///
 /// The pull request that empties a rule's rows moves it to [`LIMITS`].
 pub(crate) const RATCHETS: &[&str] = &[
-    "bool-literals",
     "compressed-sentence",
-    "expect-too_many_arguments",
     "long-page-sentence",
     "long-sentence",
     "long-summary",
@@ -31,12 +29,14 @@ pub(crate) const RATCHETS: &[&str] = &[
 
 /// The rules held at zero, but for the rows [`KEPT`] names.
 pub(crate) const LIMITS: &[&str] = &[
+    "bool-literals",
     "duplicate-file-name",
     "duplicate-type-name",
     "expect-cognitive_complexity",
     "expect-fn_params_excessive_bools",
     "expect-many_single_char_names",
     "expect-min_ident_chars",
+    "expect-too_many_arguments",
     "expect-too_many_lines",
     "expect-wildcard_imports",
     "foreign-impl",

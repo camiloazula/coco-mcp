@@ -284,7 +284,7 @@ fn a_snapshot_missing_a_list_is_never_a_baseline() {
     assert_eq!(store.list_snapshots(&server.id, 10).unwrap().len(), 1);
 }
 
-/// A tool call to `server`, answered by nothing, as Coco makes one.
+/// Returns a tool call to `server`, answered by nothing, as Coco makes one.
 fn tool_call(server: &ServerRecord, name: &str) -> NewCall {
     NewCall {
         server_id: server.id.clone(),
@@ -299,7 +299,7 @@ fn tool_call(server: &ServerRecord, name: &str) -> NewCall {
     }
 }
 
-/// The same call, made by an agent through the gateway.
+/// Returns the same call, made by an agent through the gateway.
 fn agent_call(server: &ServerRecord, name: &str) -> NewCall {
     NewCall {
         agent: Some("some-agent".into()),

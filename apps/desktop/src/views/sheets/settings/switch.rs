@@ -12,15 +12,30 @@ use gpui_kit::{
 
 use crate::theme::tokens;
 
-/// A switch showing `on`, named `name` for a screen reader. `change` is
-/// given the value the person asked for; the model it writes is read
-/// back on the next frame, so nothing is kept here. A disabled switch
-/// does nothing. The word beside the track takes the click too.
+/// What a switch shows.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Toggle {
+    pub(super) on: bool,
+    /// Whether it can be changed; one that cannot is drawn dimmed.
+    pub(super) enabled: bool,
+}
+
+impl Toggle {
+    /// Returns a switch that can be changed, showing `on`.
+    pub(super) fn enabled(on: bool) -> Self {
+        Self { on, enabled: true }
+    }
+}
+
+/// Draws a switch, named `name` for a screen reader.
+///
+/// `change` is given the value the person asked for. The model it writes is
+/// read back on the next frame, so nothing is kept here. The word beside
+/// the track takes the click too.
 pub(super) fn switch(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
-    on: bool,
-    enabled: bool,
+    Toggle { on, enabled }: Toggle,
     cx: &App,
     change: impl Fn(bool, &mut Window, &mut App) + 'static,
 ) -> AnyElement {

@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use super::Parts;
+use super::split::InputBody;
 use super::title_block::{description, header, identifier};
 use super::toolbar::{Tabs, toolbar};
 use crate::theme::tokens;
@@ -139,7 +140,6 @@ pub(super) fn tool_detail(
     }
     Parts {
         pinned,
-        body,
-        fills,
+        input: InputBody { views: body, fills },
     }
 }

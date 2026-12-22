@@ -7,7 +7,7 @@ use std::rc::{Rc, Weak};
 use serde_json::Value;
 
 use super::Folds;
-use super::lines::{Plan, plan};
+use super::plan::{Plan, plan};
 
 /// Tree root keys, each with the value and the fold revision its plan was
 /// made under.

@@ -8,6 +8,7 @@ use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, px};
 
+use super::split::InputBody;
 use super::title_block::{description, header, identifier};
 use super::toolbar::{Tabs, toolbar};
 use super::{Parts, ResourceFacts};
@@ -68,8 +69,10 @@ pub(super) fn resource_detail(
         body.push(declaration(ws, facts.declared, what, &facts.uri, cx));
         return Parts {
             pinned,
-            body,
-            fills: true,
+            input: InputBody {
+                views: body,
+                fills: true,
+            },
         };
     }
     if !vars.is_empty() {
@@ -103,8 +106,10 @@ pub(super) fn resource_detail(
     }
     Parts {
         pinned,
-        body,
-        fills: false,
+        input: InputBody {
+            views: body,
+            fills: false,
+        },
     }
 }
 
@@ -127,8 +132,10 @@ pub(super) fn prompt_detail(
         body.push(declaration(ws, declared, "prompt", &prompt.name, cx));
         return Parts {
             pinned,
-            body,
-            fills: true,
+            input: InputBody {
+                views: body,
+                fills: true,
+            },
         };
     }
     let rows: Vec<AnyElement> = prompt
@@ -162,8 +169,10 @@ pub(super) fn prompt_detail(
     );
     Parts {
         pinned,
-        body,
-        fills: false,
+        input: InputBody {
+            views: body,
+            fills: false,
+        },
     }
 }
 

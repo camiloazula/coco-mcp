@@ -133,8 +133,7 @@ fn keeps((server, mode, name): &ResponseKey, gone: &Gone) -> bool {
 /// that gives it the height. A scrolling body reports the height it lays
 /// out at into `measured`, for the split to fit.
 fn input_view(
-    body: Vec<AnyElement>,
-    fills: bool,
+    InputBody { views, fills }: InputBody,
     measured: Option<Rc<Cell<Option<Pixels>>>>,
 ) -> AnyElement {
     // A body that fills reports no height: the last one measured would
@@ -154,14 +153,14 @@ fn input_view(
                 .absolute()
                 .size_full(),
             )
-            .children(body)
+            .children(views)
             .into_any_element(),
         // A body that fills is a column that hands the height down; a plain
         // block would stop it here and the body would shrink to its content.
         None => div()
             .w_full()
             .when(fills, |wrap| wrap.flex_1().min_h_0().flex().flex_col())
-            .children(body)
+            .children(views)
             .into_any_element(),
     };
     div()
@@ -217,14 +216,21 @@ pub(crate) struct Panel {
     pub open: bool,
 }
 
-/// `body` above `response`, split by the separator of `key`; `body` alone,
-/// filling the pane, while there is no response. `fills` says the body
-/// takes the height it is given rather than scrolling in it.
+/// The input above the split.
+pub(crate) struct InputBody {
+    /// What it draws, one under another.
+    pub views: Vec<AnyElement>,
+    /// Whether they take the height they are given, rather than scroll in it.
+    pub fills: bool,
+}
+
+/// Draws `input` above `response`, split by the separator of `key`.
+///
+/// While there is no response the input is alone and fills the pane.
 pub(crate) fn render(
     ws: &mut Workspace,
     key: Option<ResponseKey>,
-    body: Vec<AnyElement>,
-    fills: bool,
+    input: InputBody,
     response: Option<Panel>,
     window: &mut Window,
     cx: &mut Context<Workspace>,
@@ -242,19 +248,19 @@ pub(crate) fn render(
         Some(key),
     ) = (response, key)
     else {
-        return area.child(input_view(body, fills, None)).into_any_element();
+        return area.child(input_view(input, None)).into_any_element();
     };
     if !open {
         // Collapsed to its header: the input has the rest of the pane, and
         // the split keeps its sizes for when the response is shown again.
         return area
-            .child(input_view(body, fills, None))
+            .child(input_view(input, None))
             .child(response)
             .into_any_element();
     }
     let split = ws.splits.of(key, cx);
     fit(&split, window, cx);
-    let input = input_view(body, fills, Some(split.input.clone()));
+    let input = input_view(input, Some(split.input.clone()));
     // The input can be dragged down to where the response keeps its header
     // and a row, no further: past that the response would overflow the pane
     // and take its header, the way back, with it.

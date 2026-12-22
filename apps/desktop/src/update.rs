@@ -27,14 +27,37 @@ pub struct Update {
     /// Checks are off in the environment (`COCO_NO_UPDATE_CHECK`,
     /// `DO_NOT_TRACK`); only a check asked for by hand is made.
     env_off: bool,
-    checking: bool,
-    /// A check was asked for by hand while one was under way: say how the
-    /// one under way ends.
-    report: bool,
-    /// The popover is open.
-    pub open: bool,
-    /// Closed for this launch.
-    dismissed: bool,
+    checking: Checking,
+    notice: NoticeView,
+}
+
+/// Who asks for a check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    /// A person, who is told how it ends.
+    ByHand,
+    /// The app, because a check is due.
+    WhenDue,
+}
+
+/// Whether a check is under way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Checking {
+    /// None is.
+    Idle,
+    /// One is, and its end is told as whoever asked last expects.
+    For(Asked),
+}
+
+/// How much of the notice shows, when there is a release to announce.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NoticeView {
+    /// The note in the status bar.
+    Note,
+    /// The note, and the popover it opens.
+    Popover,
+    /// Nothing, until the next launch or a check by hand.
+    Dismissed,
 }
 
 impl Global for Update {}
@@ -48,10 +71,8 @@ impl Update {
             channel,
             state,
             env_off: true,
-            checking: false,
-            report: false,
-            open: false,
-            dismissed: false,
+            checking: Checking::Idle,
+            notice: NoticeView::Note,
         }
     }
 
@@ -65,10 +86,15 @@ impl Update {
 
     /// What to show in the status bar and the popover, if anything.
     pub fn notice(&self) -> Option<Notice> {
-        if self.dismissed {
+        if self.notice == NoticeView::Dismissed {
             return None;
         }
         self.state.notice(VERSION, self.channel, coco_update::now())
+    }
+
+    /// Whether the popover is open.
+    pub fn is_open(&self) -> bool {
+        self.notice == NoticeView::Popover
     }
 
     /// The About window's line, and the release page it opens: a newer
@@ -127,10 +153,8 @@ pub fn start(bridge: Bridge, cx: &mut App) {
         channel: Channel::detect(),
         state: State::default(),
         env_off,
-        checking: false,
-        report: false,
-        open: false,
-        dismissed: false,
+        checking: Checking::Idle,
+        notice: NoticeView::Note,
     });
     let Some(path) = path else {
         return;
@@ -144,23 +168,26 @@ pub fn start(bridge: Bridge, cx: &mut App) {
             let due = !env_off && !state.off && state.due(coco_update::now());
             set_state(state, cx);
             if due {
-                check(false, cx);
+                check(Asked::WhenDue, cx);
             }
         });
     })
     .detach();
 }
 
-/// Ask GitHub now. `by_hand` says the outcome in the status bar, brings
-/// back a note closed for this launch, and checks even where the environment
-/// turned checks off: it was asked for.
-pub fn check(by_hand: bool, cx: &mut App) {
+/// Asks GitHub now.
+///
+/// A check asked for by hand says the outcome in the status bar, and brings
+/// back a note closed for this launch. It runs even where the environment
+/// turned checks off: a person asked for it.
+pub fn check(asked: Asked, cx: &mut App) {
+    let by_hand = asked == Asked::ByHand;
     let Some(update) = cx.try_global::<Update>() else {
         return;
     };
-    if update.checking {
+    if update.checking != Checking::Idle {
         if by_hand {
-            with(cx, |update| update.report = true);
+            with(cx, |update| update.checking = Checking::For(asked));
             crate::clip::announce("checking for updates…", cx);
         }
         return;
@@ -177,26 +204,27 @@ pub fn check(by_hand: bool, cx: &mut App) {
             .await
             .map_err(|e| e.to_string())
     });
-    with(cx, |update| {
-        update.checking = true;
-        update.report = by_hand;
-    });
+    with(cx, |update| update.checking = Checking::For(asked));
     if by_hand {
         crate::clip::announce("checking for updates…", cx);
     }
     cx.spawn(async move |cx| {
         let outcome = run.await;
         cx.update(|cx| {
-            let mut report = false;
+            let mut checked = Checking::Idle;
             with(cx, |update| {
-                update.checking = false;
-                report = std::mem::take(&mut update.report);
+                checked = std::mem::replace(&mut update.checking, Checking::Idle);
             });
+            let report = checked == Checking::For(Asked::ByHand);
             match outcome {
                 Some(Ok(state)) => {
                     set_state(state, cx);
                     if report {
-                        with(cx, |update| update.dismissed = false);
+                        with(cx, |update| {
+                            if update.notice == NoticeView::Dismissed {
+                                update.notice = NoticeView::Note;
+                            }
+                        });
                         let note = cx.global::<Update>().report(coco_update::now());
                         crate::clip::announce(note, cx);
                     }
@@ -216,22 +244,25 @@ pub fn check(by_hand: bool, cx: &mut App) {
 
 /// Open or close the popover.
 pub fn toggle(cx: &mut App) {
-    with(cx, |update| update.open = !update.open);
+    with(cx, |update| {
+        update.notice = if update.is_open() {
+            NoticeView::Note
+        } else {
+            NoticeView::Popover
+        };
+    });
 }
 
 /// Close the popover, keeping the status bar's note.
 pub fn close(cx: &mut App) {
-    if cx.try_global::<Update>().is_some_and(|u| u.open) {
-        with(cx, |update| update.open = false);
+    if cx.try_global::<Update>().is_some_and(Update::is_open) {
+        with(cx, |update| update.notice = NoticeView::Note);
     }
 }
 
 /// Close the popover and the note until the next launch.
 pub fn dismiss(cx: &mut App) {
-    with(cx, |update| {
-        update.open = false;
-        update.dismissed = true;
-    });
+    with(cx, |update| update.notice = NoticeView::Dismissed);
 }
 
 /// Stop announcing the release on offer until a newer one.
@@ -282,7 +313,7 @@ pub fn toggle_checks(cx: &mut App) {
             .try_global::<Update>()
             .is_some_and(|u| u.state.due(coco_update::now()))
     {
-        check(false, cx);
+        check(Asked::WhenDue, cx);
     }
 }
 
@@ -325,13 +356,21 @@ mod tests {
     const PUBLISHED: i64 = 1_760_097_600;
     const HOUR: i64 = 60 * 60;
 
-    fn found(channel: Channel, skipped: bool, off: bool) -> Update {
+    /// What the person said about the release found.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Said {
+        Nothing,
+        Skip,
+        ChecksOff,
+    }
+
+    fn found(channel: Channel, said: Said) -> Update {
         let current = semver::Version::parse(VERSION).unwrap();
         let latest = format!("{}.{}.0", current.major, current.minor + 1);
         let state = State {
             checked_at: Some(PUBLISHED),
-            skipped: skipped.then(|| latest.clone()),
-            off,
+            skipped: (said == Said::Skip).then(|| latest.clone()),
+            off: said == Said::ChecksOff,
             latest: Some(Release {
                 version: latest,
                 published_at: PUBLISHED,
@@ -345,8 +384,8 @@ mod tests {
     #[test]
     fn a_check_by_hand_names_a_release_even_skipped_or_turned_off() {
         let later = PUBLISHED + 3 * HOUR;
-        for (skipped, off) in [(false, false), (true, false), (false, true)] {
-            let report = found(Channel::Homebrew, skipped, off).report(later);
+        for said in [Said::Nothing, Said::Skip, Said::ChecksOff] {
+            let report = found(Channel::Homebrew, said).report(later);
             assert!(report.ends_with(" is available"), "{report}");
         }
     }
@@ -354,9 +393,9 @@ mod tests {
     #[test]
     fn a_check_by_hand_says_when_the_package_has_not_caught_up() {
         let npm = Channel::Js(Manager::Npm, Scope::Global);
-        let report = found(npm, false, false).report(PUBLISHED + HOUR);
+        let report = found(npm, Said::Nothing).report(PUBLISHED + HOUR);
         assert!(report.contains("within two hours"), "{report}");
-        let report = found(Channel::Archive, false, false).report(PUBLISHED + HOUR);
+        let report = found(Channel::Archive, Said::Nothing).report(PUBLISHED + HOUR);
         assert!(report.ends_with(" is available"), "{report}");
     }
 
