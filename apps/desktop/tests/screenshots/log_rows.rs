@@ -72,7 +72,7 @@ pub(crate) fn chatty_server_flow() {
             s.servers[0].record.id.clone(),
             s.servers[1].record.id.clone(),
         );
-        (ids.0, ids.1, s.servers[0].log().len())
+        (ids.0, ids.1, s.servers[0].log.rows().len())
     });
 
     // Fifty notifications and the call around them, queued before the app
@@ -94,7 +94,7 @@ pub(crate) fn chatty_server_flow() {
         let (status, rows) = cx.update(|cx| {
             let s = state.read(cx);
             let status = s.responses.get(&key).map(|r| r.status.clone());
-            (status, s.servers[0].log().len())
+            (status, s.servers[0].log.rows().len())
         });
         if status == Some(ResponseStatus::Ok) && rows >= logged + 52 {
             answered = true;
@@ -115,7 +115,8 @@ pub(crate) fn chatty_server_flow() {
     // is one of those.
     let request = cx.update(|cx| {
         state.read(cx).servers[0]
-            .log()
+            .log
+            .rows()
             .iter()
             .rposition(|r| r.dir == Dir::Out && r.method == "tools/call")
             .unwrap()
@@ -128,8 +129,8 @@ pub(crate) fn chatty_server_flow() {
             window.render_frame(cx);
             window.click(("log-row", request), cx);
             window.render_frame(cx);
-            let row_id = state.read(cx).servers[0].log()[request].row_id;
-            assert!(state.read(cx).expanded_log.contains(&row_id));
+            let row_id = state.read(cx).servers[0].log.rows()[request].row_id;
+            assert!(state.read(cx).log_view.expanded.contains(&row_id));
             let root = format!("{}$", fold_prefix(&id, row_id));
             window.click(root.clone(), cx);
             window.render_frame(cx);
@@ -150,22 +151,22 @@ pub(crate) fn chatty_server_flow() {
             !workspace.read(cx).collapsed.contains(&root),
             "Clear let go of its rows' folds"
         );
-        assert!(state.read(cx).expanded_log.is_empty());
+        assert!(state.read(cx).log_view.expanded.is_empty());
     });
     // Row ids are per server, so another server's log opens with none.
     cx.update(|cx| {
         state.update(cx, |s, cx| {
-            s.toggle_log_row(s.servers[0].next_log_id(), cx);
+            s.toggle_log_row(s.servers[0].log.next_id(), cx);
             s.select_server(1, cx);
         });
-        assert!(state.read(cx).expanded_log.is_empty());
+        assert!(state.read(cx).log_view.expanded.is_empty());
         state.update(cx, |s, cx| s.select_server(0, cx));
     });
 
     // What the workspace kept for both servers, and a recorded call.
     cx.update(|cx| {
         state.update(cx, |s, _| {
-            s.servers[0].push_call(CallRecord {
+            s.servers[0].history.push(CallRecord {
                 id: "call-chatty".into(),
                 server_id: id.clone(),
                 kind: CallKind::Tool,
@@ -264,10 +265,10 @@ pub(crate) fn log_agent_rows() {
         let event = sink.emit(kind);
         let mut row = log_row(&event).unwrap();
         row.agent = Some("some-agent".into());
-        s.servers[0].push_log(row);
+        s.servers[0].log.push(row);
     }
-    s.drawer_open = true;
-    s.expanded_log.clear();
+    s.log_view.is_open = true;
+    s.log_view.expanded.clear();
     capture("76-log-agent", s, true);
 }
 
@@ -288,7 +289,7 @@ pub(crate) fn narrow_log_header_flow() {
     ] {
         let mut cx = context();
         let mut state = demo_state(true);
-        state.drawer_open = true;
+        state.log_view.is_open = true;
         if deprecated {
             modern(&mut state);
         }

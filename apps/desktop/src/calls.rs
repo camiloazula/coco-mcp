@@ -367,7 +367,11 @@ impl AppState {
     /// Key of the current selection.
     pub fn response_key(&self) -> Option<ResponseKey> {
         let server = self.server()?;
-        Some((server.record.id.clone(), self.mode, self.selected_name()?))
+        Some((
+            server.record.id.clone(),
+            self.listing.mode,
+            self.selected_name()?,
+        ))
     }
 
     /// Response for the current selection.
@@ -405,7 +409,7 @@ impl AppState {
     /// Key under which a request for `name` in the current mode is shown.
     fn key_for(&self, name: &str) -> Option<ResponseKey> {
         let server = self.server()?;
-        Some((server.record.id.clone(), self.mode, name.to_owned()))
+        Some((server.record.id.clone(), self.listing.mode, name.to_owned()))
     }
 
     /// `tools/call`.
@@ -479,12 +483,7 @@ impl AppState {
         if self.responses.get(&key).is_none() || self.responses.is_pending(&key) {
             return;
         }
-        let Some(session) = self
-            .servers
-            .iter()
-            .find(|s| s.record.id == server_id)
-            .and_then(|s| s.session.clone())
-        else {
+        let Some(session) = self.server_by_id(server_id).and_then(|s| s.session.clone()) else {
             return;
         };
         self.start_read(session, key, uri.to_owned(), uri.to_owned(), false, cx);
@@ -637,11 +636,7 @@ impl AppState {
         })
         .detach();
 
-        let spec = self
-            .servers
-            .iter()
-            .find(|s| s.record.id == server_id)
-            .map(|s| s.record.spec.clone());
+        let spec = self.server_by_id(&server_id).map(|s| s.record.spec.clone());
         let unanswered = spec.clone();
         let run = bridge.run(settled(method, record, output_schema, spec, send(control)));
         cx.spawn(async move |this, cx| {
@@ -659,7 +654,7 @@ impl AppState {
                     .store
                     .clone()
                     .filter(|_| record)
-                    .filter(|_| state.servers.iter().any(|s| s.record.id == server_id))
+                    .filter(|_| state.server_by_id(&server_id).is_some())
                     .map(|store| {
                         let call = NewCall {
                             server_id: server_id.clone(),
@@ -707,17 +702,17 @@ impl AppState {
                     return;
                 }
                 if let Some(challenge) = refused
-                    && let Some(entry) = state.servers.iter_mut().find(|s| s.record.id == server_id)
+                    && let Some(entry) = state.server_by_id_mut(&server_id)
                 {
                     entry.session_refused(challenge);
                 }
-                let known = state.servers.iter().any(|s| s.record.id == server_id);
+                let known = state.server_by_id(&server_id).is_some();
                 match recorded {
                     Some(Ok(record)) => state.push_history(record),
                     Some(Err(e)) if known => state.note_failure(&not_recorded, e),
                     _ => {}
                 }
-                if let Some(entry) = state.servers.iter_mut().find(|s| s.record.id == server_id)
+                if let Some(entry) = state.server_by_id_mut(&server_id)
                     && answered
                 {
                     entry.last_call_ms = Some(elapsed_ms);

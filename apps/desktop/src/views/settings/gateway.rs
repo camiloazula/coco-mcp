@@ -10,7 +10,7 @@ use gpui_kit::{
 
 use super::Settings;
 use crate::gateway;
-use crate::gateway::Status;
+use crate::gateway::GatewayStatus;
 use crate::state::AppState;
 use crate::theme::tokens;
 use crate::views::muted;
@@ -94,7 +94,7 @@ impl Settings {
     fn root_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let (url, any) = {
             let state = self.state.read(cx);
-            let records: Vec<_> = state.servers.iter().map(|s| s.record.clone()).collect();
+            let records = state.server_records();
             let any = state
                 .gateway
                 .settings
@@ -133,12 +133,12 @@ impl Settings {
     fn status_note(&self, cx: &App) -> (String, bool) {
         let state = self.state.read(cx);
         match &state.gateway.status {
-            Status::Off => (
+            GatewayStatus::Off => (
                 "Agents reach your servers through one local address while this is on.".into(),
                 false,
             ),
-            Status::Starting => ("Starting…".into(), false),
-            Status::Running(addr) => {
+            GatewayStatus::Starting => ("Starting…".into(), false),
+            GatewayStatus::Running(addr) => {
                 let agents = state.gateway.agent_count();
                 let who = match agents {
                     0 => "no agent connected".to_owned(),
@@ -147,7 +147,7 @@ impl Settings {
                 };
                 (format!("Listening on {addr} · {who}"), false)
             }
-            Status::Failed(e) => (e.clone(), true),
+            GatewayStatus::Failed(e) => (e.clone(), true),
         }
     }
 
@@ -182,7 +182,7 @@ impl Settings {
         let t = *tokens(cx);
         let (plan, port, names) = {
             let state = self.state.read(cx);
-            let records: Vec<_> = state.servers.iter().map(|s| s.record.clone()).collect();
+            let records = state.server_records();
             let plan = state.gateway.settings.plan(&records);
             let names: Vec<String> = records.iter().map(|r| r.name.clone()).collect();
             (plan, state.gateway.settings.port, names)

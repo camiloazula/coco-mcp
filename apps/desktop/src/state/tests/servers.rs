@@ -1,6 +1,11 @@
 //! Servers added, edited, imported and deleted, and what a failed write says.
 
 use super::*;
+use crate::persistence;
+use crate::state::Gone;
+use crate::state::confirm::Deletion;
+use crate::state::server_form::ImportedServer;
+use crate::state::{Confirm, Imported, Mode, Screen, keyring_id};
 
 // Model-only checks: `add_server`, `update_server` and `import_servers`
 // run the functions below in the background and apply the outcome with
@@ -41,7 +46,7 @@ fn a_deleted_server_takes_its_responses_and_names_its_calls() {
     for server in [&id, &kept] {
         state.responses.begin(key(server), "tools/call").unwrap();
     }
-    state.expanded_log = [3].into();
+    state.log_view.expanded = [3].into();
 
     let removed = state.finish_delete(&id, Some(Ok(true)), None);
     assert_eq!(
@@ -58,7 +63,7 @@ fn a_deleted_server_takes_its_responses_and_names_its_calls() {
         "another server keeps its own"
     );
     assert!(
-        state.expanded_log.is_empty(),
+        state.log_view.expanded.is_empty(),
         "the row was the deleted server's"
     );
 }
@@ -309,21 +314,25 @@ fn a_background_delete_keeps_indices_on_their_servers() {
     let mut state = demo();
     let files = state.add_demo_server("files", stdio("files"), Status::Off);
     state.selected_server = Some(files);
-    state.selected_item = Some(0);
-    state.editing = Some(files);
-    state.screen = Screen::AddServer;
+    state.listing.selected = Some(0);
+    state.form.editing = Some(files);
+    state.form.screen = Screen::AddServer;
     let id = state.servers[0].record.id.clone();
     assert!(matches!(
         state.finish_delete(&id, Some(Ok(true)), None),
         Deletion::Removed(_)
     ));
     assert_eq!(state.server().unwrap().record.name, "files");
-    assert_eq!(state.selected_item, Some(0), "another server was deleted");
     assert_eq!(
-        state.editing, None,
+        state.listing.selected,
+        Some(0),
+        "another server was deleted"
+    );
+    assert_eq!(
+        state.form.editing, None,
         "the form cannot save over a shifted row"
     );
-    assert_eq!(state.screen, Screen::Detail);
+    assert_eq!(state.form.screen, Screen::Detail);
     assert_eq!(state.persistence, Persistence::Memory);
     assert_eq!(
         state.finish_delete(&id, Some(Ok(false)), None),

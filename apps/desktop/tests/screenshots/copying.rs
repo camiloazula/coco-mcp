@@ -31,9 +31,9 @@ pub(crate) fn copy_and_export_flow() {
         method: "tools/call".into(),
         params: Some(json!({"name": "get_weather", "arguments": {"city": "Paris"}})),
     });
-    state.servers[0].push_log(log_row(&event).unwrap());
+    state.servers[0].log.push(log_row(&event).unwrap());
     let server_id = state.servers[0].record.id.clone();
-    state.servers[0].push_call(CallRecord {
+    state.servers[0].history.push(CallRecord {
         id: "call-1".into(),
         server_id,
         kind: CallKind::Tool,
@@ -108,7 +108,7 @@ pub(crate) fn copy_and_export_flow() {
     let log = cx.update(|cx| {
         state.update(cx, |s, _| {
             let at = time::OffsetDateTime::UNIX_EPOCH;
-            s.servers[0].push_log(LogRow::session_break(at));
+            s.servers[0].log.push(LogRow::session_break(at));
         });
         workspace.read_with(cx, |ws, cx| ws.export(Export::Log, cx))
     });
@@ -217,13 +217,13 @@ pub(crate) fn copy_and_export_flow() {
     // would send it again.
     cx.update(|cx| {
         state.update(cx, |s, cx| {
-            s.servers[remote].push_log(log_row(&event).unwrap());
-            s.drawer_open = true;
+            s.servers[remote].log.push(log_row(&event).unwrap());
+            s.log_view.is_open = true;
             cx.notify();
         });
     });
     // The drawer follows the newest row, so address the one just logged.
-    let newest = cx.update(|cx| state.read(cx).servers[remote].log().len() - 1);
+    let newest = cx.update(|cx| state.read(cx).servers[remote].log.rows().len() - 1);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.right_click(("log-row", newest), cx);
@@ -278,11 +278,11 @@ pub(crate) fn copy_and_export_flow() {
     let size = coco_mcp::state::size_label(original);
     cx.update(|cx| {
         state.update(cx, |s, cx| {
-            s.servers[remote].push_log(row);
+            s.servers[remote].log.push(row);
             cx.notify();
         });
     });
-    let newest = cx.update(|cx| state.read(cx).servers[remote].log().len() - 1);
+    let newest = cx.update(|cx| state.read(cx).servers[remote].log.rows().len() - 1);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.right_click(("log-row", newest), cx);

@@ -26,7 +26,7 @@ pub(super) fn render(
     let state = ws.state.read(cx);
     let selected_server = state.selected_server;
     let entity = ws.state.clone();
-    let is_form = state.screen == crate::state::Screen::AddServer;
+    let is_form = state.form.screen == crate::state::Screen::AddServer;
 
     let has_selection = selected_server.is_some() && !is_form;
     // A server the pane already shows as its settings has nothing to open.
@@ -209,7 +209,7 @@ pub(super) fn render(
         .iter()
         .enumerate()
         .map(|(mode_ix, &mode)| {
-            let active = state.mode == mode && !is_form;
+            let active = state.listing.mode == mode && !is_form;
             let count = state.count(mode).map(|n| n.to_string()).unwrap_or_default();
             // A count that is low because a list failed must not read as the truth.
             let count_color = if state.list_failures(mode).is_empty() {

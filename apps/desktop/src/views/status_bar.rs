@@ -21,7 +21,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement 
         let state = ws.state.read(cx);
         // The selected server's failure is on screen when the form drawn in
         // the pane writes it, and the zoomed log does not cover the pane.
-        let covered = state.drawer_open && state.drawer_zoomed;
+        let covered = state.log_view.is_open && state.log_view.is_zoomed;
         let failure_shown = !covered
             && state.selected_server.is_some()
             && ws

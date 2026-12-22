@@ -40,8 +40,12 @@ pub(crate) fn large_result_flow() {
     let large = json!({"ids": (0..2_100).collect::<Vec<_>>(), "rows": rows});
     // Three thousand numbers: small in bytes, long in lines.
     let small = json!({"values": (0..3_000).collect::<Vec<_>>()});
-    state.servers[0].push_call(call("call-large", "list_rows", large));
-    state.servers[0].push_call(call("call-small", "list_values", small));
+    state.servers[0]
+        .history
+        .push(call("call-large", "list_rows", large));
+    state.servers[0]
+        .history
+        .push(call("call-small", "list_values", small));
 
     let state = cx.update(|cx| cx.new(|_| state));
     let state_for_window = state.clone();

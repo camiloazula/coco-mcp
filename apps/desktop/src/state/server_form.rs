@@ -1,0 +1,403 @@
+//! The form that adds and edits servers, and what it saves.
+
+use futures::channel::oneshot;
+use gpui_kit::Context;
+use mcp_core::{ProtocolMode, ServerSpec};
+use mcp_store::ServerRecord;
+
+use super::AppState;
+use super::mode::Mode;
+use super::server_entry::{ServerEntry, Status, keyring_id};
+use crate::persistence;
+use crate::persistence::{SavedServer, Saving, Unsaved, refused};
+
+/// What the detail pane shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Screen {
+    /// Selected item (or an empty state).
+    #[default]
+    Detail,
+    /// The add-server form.
+    AddServer,
+}
+
+/// Outcome of reading a client configuration into the sidebar.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Imported {
+    /// Servers added.
+    pub added: usize,
+    /// Entries the file did not describe, names already in the sidebar, and
+    /// servers the database turned down (a secret in the spec).
+    pub skipped: usize,
+    /// Servers the database failed to write, or every server when there is
+    /// no database; [`AppState::persistence`] says why.
+    pub not_saved: usize,
+    /// Servers added without the bearer token they will need.
+    pub need_token: usize,
+    /// One line per problem, for the person who ran the import.
+    pub notes: Vec<String>,
+}
+
+impl Imported {
+    /// One line for the status bar.
+    pub fn summary(&self) -> String {
+        let mut parts = vec![format!(
+            "imported {} server{}",
+            self.added,
+            if self.added == 1 { "" } else { "s" }
+        )];
+        if self.skipped > 0 {
+            parts.push(format!("{} skipped", self.skipped));
+        }
+        if self.not_saved > 0 {
+            parts.push(format!("{} not saved", self.not_saved));
+        }
+        if self.need_token > 0 {
+            parts.push(format!("{} need a token", self.need_token));
+        }
+        parts.join(" · ")
+    }
+}
+
+/// One server of an import, after its row and token were written.
+#[derive(Debug)]
+pub(super) struct ImportedServer {
+    pub(super) name: String,
+    /// The file named a bearer or OAuth server without a token.
+    pub(super) needs_token: bool,
+    pub(super) saved: Result<SavedServer, Unsaved>,
+}
+
+/// What the detail pane shows, and the server its form is for.
+#[derive(Debug, Default)]
+pub struct ServerForm {
+    /// Detail pane content.
+    pub screen: Screen,
+    /// Server index the form is editing (`None` = adding).
+    pub editing: Option<usize>,
+    /// The server the form saved and is connecting.
+    ///
+    /// The form stays open on it, showing how the connect goes under the
+    /// fields, and closes once the connection is made. A failure leaves the
+    /// settings there to change and try again.
+    pub awaits: Option<usize>,
+}
+
+impl AppState {
+    /// The selected server when the detail pane is its settings form in
+    /// place of a row's detail: off, or its connect failed, outside History,
+    /// which stays readable without a session, and outside the add screen.
+    /// The one rule the pane, the list, the sidebar pencil and the status bar
+    /// all follow.
+    pub fn settings_pane(&self) -> Option<usize> {
+        if self.form.screen == Screen::AddServer || self.listing.mode == Mode::History {
+            return None;
+        }
+        let ix = self.selected_server?;
+        matches!(self.servers.get(ix)?.status, Status::Off | Status::Error(_)).then_some(ix)
+    }
+
+    /// Show the add-server form.
+    pub fn show_add_server(&mut self, cx: &mut Context<Self>) {
+        self.form.editing = None;
+        self.form.screen = Screen::AddServer;
+        self.changed(cx);
+    }
+
+    /// Show the form prefilled with the selected server's settings.
+    pub fn show_edit_selected(&mut self, cx: &mut Context<Self>) {
+        if let Some(ix) = self.selected_server
+            && ix < self.servers.len()
+        {
+            self.form.editing = Some(ix);
+            self.form.screen = Screen::AddServer;
+            self.changed(cx);
+        }
+    }
+
+    /// Leave the add-server form.
+    pub fn cancel_add_server(&mut self, cx: &mut Context<Self>) {
+        self.form.editing = None;
+        self.form.awaits = None;
+        self.form.screen = Screen::Detail;
+        self.changed(cx);
+    }
+
+    /// Connect server `ix`, just saved from the form (or saved already, as
+    /// the form holds it), with the form kept open on it until the
+    /// connection is made. Nobody is moved to a pane with nothing to show: a
+    /// failure is written under the fields, where the settings can be
+    /// changed and connected again.
+    pub fn await_connect(&mut self, ix: usize, cx: &mut Context<Self>) {
+        // Selecting shows the detail pane; the form is put back over it.
+        self.select_server(ix, cx);
+        // Nothing to wait for without a runtime to connect on.
+        if self.bridge.is_none() {
+            self.form.editing = None;
+            return;
+        }
+        self.form.editing = Some(ix);
+        self.form.screen = Screen::AddServer;
+        self.form.awaits = Some(ix);
+        self.connect(ix, cx);
+    }
+
+    /// Save server `ix` under a new name, spec and protocol, then reconnect
+    /// it. `token` is a bearer token typed into the form.
+    ///
+    /// The database and keyring writes run off the GPUI thread
+    /// ([`persistence::replace_server`]); the sidebar changes only once the
+    /// row is saved, and the returned [`Saving`] says whether it was.
+    pub fn update_server(
+        &mut self,
+        ix: usize,
+        name: &str,
+        spec: ServerSpec,
+        protocol: ProtocolMode,
+        token: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> Saving {
+        let Some(entry) = self.servers.get(ix) else {
+            return refused("no such server".into());
+        };
+        let store = match self.writable_store() {
+            Ok(store) => store,
+            Err(e) => return refused(e),
+        };
+        let previous = entry.record.spec.clone();
+        let mut record = entry.record.clone();
+        name.clone_into(&mut record.name);
+        record.spec = spec;
+        record.protocol = protocol;
+        let secrets = self.secrets.clone();
+        let (done, saving) = oneshot::channel();
+        self.in_background(
+            move || {
+                let token = token.as_deref();
+                persistence::replace_server(store.as_ref(), &*secrets, record, &previous, token)
+            },
+            move |state, saved, cx| {
+                let saved = saved.unwrap_or_else(|| Err("save task failed".into()));
+                let _ = done.send(saved.map(|saved| {
+                    if let Some(ix) = state.apply_edit(saved) {
+                        state.await_connect(ix, cx);
+                    }
+                }));
+            },
+            cx,
+        );
+        saving
+    }
+
+    /// Show an edit the database accepted. `None` when the server was
+    /// deleted while it was being saved.
+    pub(super) fn apply_edit(&mut self, saved: SavedServer) -> Option<usize> {
+        for (what, error) in saved.lost {
+            self.note_failure(&what, error);
+        }
+        let ix = self.server_index(&saved.record.id)?;
+        // New settings may name another server: the challenge the old one
+        // sent would steer the next sign-in to that server's metadata.
+        if self.servers[ix].record.spec != saved.record.spec {
+            self.servers[ix].auth_challenge = None;
+        }
+        self.servers[ix].record = saved.record;
+        Some(ix)
+    }
+
+    /// Save a new server, connected in `protocol`, then select and connect
+    /// it. `token` is a bearer token typed into the form.
+    ///
+    /// The database and keyring writes run off the GPUI thread
+    /// ([`persistence::insert_server`]); the server appears only once its
+    /// row is saved, and the returned [`Saving`] says whether it was.
+    pub fn add_server(
+        &mut self,
+        name: &str,
+        spec: ServerSpec,
+        protocol: ProtocolMode,
+        token: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> Saving {
+        let store = match self.writable_store() {
+            Ok(store) => store,
+            Err(e) => return refused(e),
+        };
+        let name = name.to_owned();
+        let secrets = self.secrets.clone();
+        let (done, saving) = oneshot::channel();
+        self.in_background(
+            move || {
+                let token = token.as_deref();
+                persistence::insert_server(store.as_ref(), &*secrets, &name, spec, protocol, token)
+                    .map_err(|e| e.to_string())
+            },
+            move |state, saved, cx| {
+                let saved = saved.unwrap_or_else(|| Err("save task failed".into()));
+                let _ = done.send(saved.map(|saved| {
+                    let ix = state.push_saved(saved);
+                    state.await_connect(ix, cx);
+                }));
+            },
+            cx,
+        );
+        saving
+    }
+
+    /// Put a server the database accepted in the sidebar, without
+    /// connecting. Returns its index.
+    pub(super) fn push_saved(&mut self, saved: SavedServer) -> usize {
+        for (what, error) in saved.lost {
+            self.note_failure(&what, error);
+        }
+        self.servers.push(ServerEntry::new(saved.record));
+        self.servers.len() - 1
+    }
+
+    /// Insert a server without persistence or connection (demo data, tests).
+    /// Returns its index.
+    pub fn add_demo_server(&mut self, name: &str, spec: ServerSpec, status: Status) -> usize {
+        let mut entry = ServerEntry::new(demo_record(name, spec));
+        entry.status = status;
+        self.servers.push(entry);
+        let ix = self.servers.len() - 1;
+        if self.selected_server.is_none() {
+            self.selected_server = Some(ix);
+        }
+        ix
+    }
+
+    /// Add every server a client configuration named. The receiver resolves
+    /// with the outcome once the rows and tokens are written, off the GPUI
+    /// thread.
+    ///
+    /// Nothing is connected: an imported file can name a dozen servers, and
+    /// spawning a dozen processes is not what "import" should mean. The
+    /// first new server is selected so the Connect button is one click away.
+    pub fn import_servers(
+        &mut self,
+        config: mcp_exchange::ImportedConfig,
+        cx: &mut Context<Self>,
+    ) -> oneshot::Receiver<Imported> {
+        let mut result = Imported {
+            skipped: config.skipped.len(),
+            notes: config
+                .skipped
+                .iter()
+                .map(|(name, why)| format!("`{name}` skipped: {why}"))
+                .chain(config.notes.iter().cloned())
+                .collect(),
+            ..Imported::default()
+        };
+        let mut wanted = Vec::new();
+        for server in config.servers {
+            if self.servers.iter().any(|e| e.record.name == server.name) {
+                result.skipped += 1;
+                result
+                    .notes
+                    .push(format!("`{}` is already in the sidebar", server.name));
+                continue;
+            }
+            // A fresh keyring entry per server, the same shape the add form
+            // mints, holding the token the file carried (if it carried one).
+            let mut spec = server.spec;
+            if let ServerSpec::Http { auth, .. } = &mut spec
+                && let mcp_core::AuthRef::Bearer { keyring_id }
+                | mcp_core::AuthRef::OAuth { keyring_id } = auth
+            {
+                *keyring_id = mcp_auth::new_keyring_id();
+            }
+            wanted.push((server.name, spec, server.token));
+        }
+        let store = self.writable_store();
+        let secrets = self.secrets.clone();
+        let (done, imported) = oneshot::channel();
+        self.in_background(
+            move || {
+                let saved = wanted.into_iter().map(|(name, spec, token)| {
+                    let needs_token = token.is_none() && keyring_id(&spec).is_some();
+                    let saved = match &store {
+                        // A client configuration has no protocol field.
+                        Ok(store) => persistence::insert_server(
+                            store.as_ref(),
+                            &*secrets,
+                            &name,
+                            spec,
+                            ProtocolMode::default(),
+                            token.as_deref(),
+                        ),
+                        Err(e) => Err(Unsaved::Failed(e.clone())),
+                    };
+                    ImportedServer {
+                        name,
+                        needs_token,
+                        saved,
+                    }
+                });
+                saved.collect::<Vec<_>>()
+            },
+            move |state, saved, cx| {
+                let first = if let Some(saved) = saved {
+                    state.apply_import(&mut result, saved)
+                } else {
+                    result.notes.push("import task failed".into());
+                    state.note_failure("servers were not imported", "import task failed");
+                    None
+                };
+                match first {
+                    Some(ix) => state.select_server(ix, cx),
+                    None => state.changed(cx),
+                }
+                let _ = done.send(result);
+            },
+            cx,
+        );
+        imported
+    }
+
+    /// Put the servers an import saved in the sidebar and count every one
+    /// into `result`. Returns the index of the first server added.
+    pub(super) fn apply_import(
+        &mut self,
+        result: &mut Imported,
+        saved: Vec<ImportedServer>,
+    ) -> Option<usize> {
+        let mut first = None;
+        for server in saved {
+            match server.saved {
+                Ok(saved) => {
+                    result.added += 1;
+                    // A token the keyring refused is one the server still needs.
+                    if server.needs_token || !saved.lost.is_empty() {
+                        result.need_token += 1;
+                    }
+                    let ix = self.push_saved(saved);
+                    first.get_or_insert(ix);
+                }
+                Err(Unsaved::Refused(e)) => {
+                    result.skipped += 1;
+                    result.notes.push(format!("`{}`: {e}", server.name));
+                }
+                // The name was not in the sidebar, so a failure here is a
+                // lost write, not an entry the import chose to leave out.
+                Err(Unsaved::Failed(e)) => {
+                    result.not_saved += 1;
+                    let what = format!("`{}` was not imported", server.name);
+                    result.notes.push(format!("{what}: {e}"));
+                    self.note_failure(&what, e);
+                }
+            }
+        }
+        first
+    }
+}
+
+pub(crate) fn demo_record(name: &str, spec: ServerSpec) -> ServerRecord {
+    ServerRecord {
+        id: uuid::Uuid::now_v7().to_string(),
+        name: name.to_owned(),
+        spec,
+        policy: mcp_core::ServerRequestPolicy::default(),
+        protocol: ProtocolMode::default(),
+    }
+}

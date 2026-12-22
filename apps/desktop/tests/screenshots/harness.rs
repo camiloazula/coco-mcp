@@ -173,7 +173,7 @@ pub(crate) fn wait_for_failed_start(
             let entry = &state.read(cx).servers[0];
             (
                 matches!(entry.status, Status::Error(_)),
-                entry.log().to_vec(),
+                entry.log.rows().to_vec(),
             )
         });
         let rows = log.get(from..).unwrap_or_default();

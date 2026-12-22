@@ -137,7 +137,7 @@ impl AddServerForm {
             let s = state.read(cx);
             editing
                 .as_ref()
-                .and_then(|id| s.servers.iter().find(|e| &e.record.id == id))
+                .and_then(|id| s.server_by_id(id))
                 .map(|e| e.record.clone())
         };
         let (secrets, bridge) = {

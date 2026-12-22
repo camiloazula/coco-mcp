@@ -209,10 +209,11 @@ pub(super) fn subscription(
         let state = ws.state.read(cx);
         let server = state.server()?;
         (
-            server.is_subscribed(uri),
-            server.resource_updated_at(uri).map(str::to_owned),
+            server.subscriptions.contains(uri),
+            server.subscriptions.updated_at(uri).map(str::to_owned),
             server
-                .subscription_error
+                .subscriptions
+                .error
                 .clone()
                 .filter(|(failed, _)| failed == uri)
                 .map(|(_, e)| e),

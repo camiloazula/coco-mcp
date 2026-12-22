@@ -107,9 +107,9 @@ pub(crate) fn demo_state(connected: bool) -> AppState {
     ];
     for kind in events {
         let event = sink.emit(kind);
-        weather.push_log(log_row(&event).unwrap());
+        weather.log.push(log_row(&event).unwrap());
     }
     state.selected_server = Some(0);
-    state.selected_item = Some(0);
+    state.listing.selected = Some(0);
     state
 }

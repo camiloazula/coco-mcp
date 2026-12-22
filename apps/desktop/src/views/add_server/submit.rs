@@ -103,11 +103,7 @@ impl AddServerForm {
     /// when the server was deleted while the form was open.
     pub(super) fn edited(&self, cx: &App) -> Option<usize> {
         let id = self.editing.as_ref()?;
-        self.state
-            .read(cx)
-            .servers
-            .iter()
-            .position(|s| &s.record.id == id)
+        self.state.read(cx).server_index(id)
     }
 
     /// Validate and save; the model connects once the server is saved. A
@@ -124,7 +120,7 @@ impl AddServerForm {
             && self.unchanged(cx)
         {
             self.error = None;
-            let opened = self.state.read(cx).screen == Screen::AddServer;
+            let opened = self.state.read(cx).form.screen == Screen::AddServer;
             self.state.update(cx, |state, cx| {
                 if opened {
                     state.await_connect(ix, cx);

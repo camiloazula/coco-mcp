@@ -36,7 +36,7 @@ impl Render for AddServerForm {
         let state = self.state.clone();
         // Opened on purpose, the form can be left; shown because the server
         // is off, it is the pane, and there is nothing to go back to.
-        let opened = self.state.read(cx).screen == Screen::AddServer;
+        let opened = self.state.read(cx).form.screen == Screen::AddServer;
         let (server, failed) = self.standing(cx);
         let connecting = server == Server::Connecting;
         let reauthorize = server == (Server::Refused { oauth: true });

@@ -103,7 +103,7 @@ impl Available {
             credentials: spec.is_some_and(|s| crate::state::keyring_id(s).is_some()),
             response: state.response().is_some(),
             snapshot: state.snapshot().is_some(),
-            display_names: state.display_names,
+            display_names: state.preferences.display_names,
         }
     }
 }
@@ -126,7 +126,7 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &ToggleTheme, cx| {
         cx.defer(|cx| {
             with_model(cx, |s, cx| {
-                let dark = !s.dark;
+                let dark = !s.preferences.dark;
                 s.set_dark(dark, cx);
             });
         });
@@ -134,7 +134,7 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &ToggleDisplayNames, cx| {
         cx.defer(|cx| {
             with_model(cx, |s, cx| {
-                let on = !s.display_names;
+                let on = !s.preferences.display_names;
                 s.set_display_names(on, cx);
             });
         });

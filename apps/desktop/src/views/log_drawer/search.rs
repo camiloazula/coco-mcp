@@ -50,7 +50,7 @@ impl Workspace {
     ) {
         self.close_palette(window, cx);
         self.state.update(cx, |s, cx| {
-            if !s.drawer_open {
+            if !s.log_view.is_open {
                 s.toggle_drawer(cx);
             }
         });

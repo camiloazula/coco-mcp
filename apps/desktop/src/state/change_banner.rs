@@ -1,0 +1,74 @@
+//! What changed since the snapshot before, as the banner shows it.
+
+use gpui_kit::Context;
+use mcp_core::Snapshot;
+
+use super::AppState;
+
+/// How the last snapshot compares with the one before, and what is shown of it.
+#[derive(Debug, Default)]
+pub struct ChangeBanner {
+    /// The comparison with the stored snapshot, made on connect.
+    pub diff: Option<mcp_diff::SnapshotDiff>,
+    /// Whether the banner was closed for this connection.
+    pub is_dismissed: bool,
+    /// Whether the banner lists every change.
+    pub is_expanded: bool,
+    /// The file the diff was measured against, when it was one.
+    pub baseline: Option<String>,
+}
+
+impl AppState {
+    /// Show how the selected server's snapshot differs from `baseline`, read
+    /// from the file `name`, in the change banner.
+    pub fn compare_with_snapshot(
+        &mut self,
+        baseline: &Snapshot,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(entry) = self.selected_server.and_then(|ix| self.servers.get_mut(ix)) else {
+            return;
+        };
+        let Some(diff) = entry
+            .snapshot()
+            .map(|current| mcp_diff::diff(Some(baseline), current))
+        else {
+            return;
+        };
+        entry.banner.diff = Some(diff);
+        entry.banner.baseline = Some(name);
+        entry.banner.is_dismissed = false;
+        entry.banner.is_expanded = true;
+        self.changed(cx);
+    }
+
+    /// Close the change banner of the selected server.
+    pub fn dismiss_diff(&mut self, cx: &mut Context<Self>) {
+        if let Some(ix) = self.selected_server {
+            self.servers[ix].banner.is_dismissed = true;
+            self.changed(cx);
+        }
+    }
+
+    /// Show or hide the change list of the selected server.
+    pub fn toggle_diff_details(&mut self, cx: &mut Context<Self>) {
+        if let Some(ix) = self.selected_server {
+            self.servers[ix].banner.is_expanded = !self.servers[ix].banner.is_expanded;
+            self.changed(cx);
+        }
+    }
+
+    /// The diff to show in the banner, if any.
+    pub fn visible_diff(&self) -> Option<&mcp_diff::SnapshotDiff> {
+        let server = self.server()?;
+        if server.banner.is_dismissed {
+            return None;
+        }
+        // A comparison with a file is shown whatever it found: it was asked for.
+        server.banner.diff.as_ref().filter(|d| {
+            server.banner.baseline.is_some()
+                || matches!(d.outcome, mcp_diff::Outcome::Changed { .. })
+        })
+    }
+}

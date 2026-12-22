@@ -90,12 +90,12 @@ pub(super) fn render(
                 .collect::<Vec<_>>(),
             s.selected_server,
             s.server().is_some_and(|e| e.status == Status::Connected),
-            s.mode,
-            s.drawer_open,
-            s.drawer_zoomed,
+            s.listing.mode,
+            s.log_view.is_open,
+            s.log_view.is_zoomed,
             s.response_open,
-            s.dark,
-            s.display_names,
+            s.preferences.dark,
+            s.preferences.display_names,
             s.server().map(|e| e.record.spec.clone()),
         )
     };

@@ -18,7 +18,7 @@ use gpui_kit::{
 use crate::features::{Availability, DEPRECATED, Feature};
 use crate::state::LogFilter;
 use crate::theme::tokens;
-use crate::views::log_list::LogView;
+use crate::views::log_list::LogRows;
 use crate::views::{Workspace, mono};
 
 mod row;
@@ -36,9 +36,9 @@ pub(crate) const LEVEL_CHOICES: [&str; 4] = ["debug", "info", "warning", "error"
 pub(super) fn header(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> AnyElement {
     let t = *tokens(cx);
     let state = ws.state.read(cx);
-    let open = state.drawer_open;
-    let zoomed = state.drawer_zoomed;
-    let active = state.log_filter;
+    let open = state.log_view.is_open;
+    let zoomed = state.log_view.is_zoomed;
+    let active = state.log_view.filter;
     let level = state.features().get(Feature::LogLevel);
     // With a filter on, how many of the messages pass it.
     let (shown, total) = state.log_counts();
@@ -214,10 +214,14 @@ pub(super) fn body(
     let t = *tokens(cx);
     let state = ws.state.read(cx);
     let server: Option<SharedString> = state.server().map(|s| s.record.id.clone().into());
-    ws.log_list.sync(LogView::of(state), ws.collapse_rev);
+    ws.log_list.sync(LogRows::of(state), ws.collapse_rev);
     if ws.log_list.is_empty() {
         let text = if server.is_some() {
-            search::empty_text(state.log_filter, state.log_min_level, state.log_query())
+            search::empty_text(
+                state.log_view.filter,
+                state.log_view.min_level,
+                state.log_query(),
+            )
         } else {
             "No server selected".to_owned()
         };
@@ -248,7 +252,7 @@ pub(super) fn body(
                     .as_ref()
                     .zip(this.log_list.row_at(ix))
                     .and_then(|(server, log_ix)| {
-                        Some((server, log_ix, state.server()?.log().get(log_ix)?))
+                        Some((server, log_ix, state.server()?.log.rows().get(log_ix)?))
                     });
             match drawn {
                 Some((server, log_ix, r)) => {
@@ -256,10 +260,8 @@ pub(super) fn body(
                     let drawn = Drawn {
                         ix: log_ix,
                         row: r,
-                        expanded: state.expanded_log.contains(&r.row_id),
-                        with_agent: state
-                            .server()
-                            .is_some_and(super::super::state::ServerEntry::log_has_agents),
+                        expanded: state.log_view.expanded.contains(&r.row_id),
+                        with_agent: state.server().is_some_and(|entry| entry.log.has_agents()),
                         needle,
                         body: this.log_hits.body(server, needle, r),
                     };

@@ -107,12 +107,15 @@ pub(crate) fn snapshot_history_flow() {
     live.store.add_snapshot(&id, &newer).unwrap();
     live.show(Mode::Server);
     live.wait("the two newest are compared", |s| {
-        matches!(&s.servers[0].snapshot_diff, Some(Ok(_)))
+        matches!(&s.servers[0].stored_snapshots.diff, Some(Ok(_)))
     });
     live.cx.update(|cx| {
         let entry = &live.state.read(cx).servers[0];
-        assert_eq!(entry.snapshots.as_ref().map(Vec::len), Some(2));
-        let diff = entry.snapshot_diff.clone().unwrap().unwrap();
+        assert_eq!(
+            entry.stored_snapshots.listed.as_ref().map(Vec::len),
+            Some(2)
+        );
+        let diff = entry.stored_snapshots.diff.clone().unwrap().unwrap();
         assert!(diff.breaking >= 1, "{}", diff.summary());
     });
     // The section alone, wherever the sections above it end.
@@ -126,7 +129,7 @@ pub(crate) fn snapshot_history_flow() {
     live.ui(|window, cx| window.click(("snap-from", 0usize), cx));
     live.wait(
         "a snapshot matches itself",
-        |s| matches!(&s.servers[0].snapshot_diff, Some(Ok(diff)) if diff.changes().is_empty()),
+        |s| matches!(&s.servers[0].stored_snapshots.diff, Some(Ok(diff)) if diff.changes().is_empty()),
     );
 }
 
@@ -151,7 +154,10 @@ pub(crate) fn compare_file_flow() {
     });
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        assert_eq!(s.servers[0].diff_baseline.as_deref(), Some("baseline.json"));
+        assert_eq!(
+            s.servers[0].banner.baseline.as_deref(),
+            Some("baseline.json")
+        );
         assert!(s.visible_diff().is_some_and(|diff| diff.compatible >= 1));
     });
     snap(&mut live.cx, live.handle, "45-compare-file");

@@ -23,8 +23,8 @@ const MAX_TEST_MODULE_LINES: usize = 80;
 /// The types a part is read through.
 ///
 /// A struct that holds an `Arc<Mutex<Log>>` holds a `Log`.
-const WRAPPERS: [&str; 8] = [
-    "Option", "Vec", "Box", "Arc", "Rc", "RefCell", "Mutex", "RwLock",
+const WRAPPERS: [&str; 10] = [
+    "Option", "Vec", "Box", "Arc", "Rc", "RefCell", "Mutex", "RwLock", "HashMap", "BTreeMap",
 ];
 
 /// The module names that say nothing of what the module holds.

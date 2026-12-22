@@ -69,7 +69,7 @@ impl Workspace {
     /// log zoomed over the columns), so its shortcuts still answer.
     pub(crate) fn home_focus(&self, cx: &App) -> FocusHandle {
         let s = self.state.read(cx);
-        if s.servers.is_empty() || (s.drawer_open && s.drawer_zoomed) {
+        if s.servers.is_empty() || (s.log_view.is_open && s.log_view.is_zoomed) {
             self.focus.clone()
         } else {
             self.list_focus.clone()

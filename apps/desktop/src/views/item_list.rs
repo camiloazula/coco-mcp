@@ -39,18 +39,21 @@ pub(super) fn render(
     let label = state.list_count();
     let reading = state.history_reading();
     // The History list clears from where it is read, not only from the menu.
-    let clearable = state.mode == Mode::History && !reading && state.items_total() > 0;
+    let clearable = state.listing.mode == Mode::History && !reading && state.items_total() > 0;
     // Lists of what the server declared can name their rows either way.
-    let names_switch = matches!(state.mode, Mode::Tools | Mode::Resources | Mode::Prompts);
-    let display_names = state.display_names;
+    let names_switch = matches!(
+        state.listing.mode,
+        Mode::Tools | Mode::Resources | Mode::Prompts
+    );
+    let display_names = state.preferences.display_names;
     // Above the rows rather than among them: every row is sized from the first.
-    let notice = list_notice(&state.list_failures(state.mode), cx);
+    let notice = list_notice(&state.list_failures(state.listing.mode), cx);
     // Without a session the rows are the last connection's: shown, not
     // opened. The note goes with the settings pane, whose Connect it names;
     // while connecting, the rows are only waited on.
     // The Server view's Settings row is the app's own, not something a
     // connection declared, and is left out of that.
-    let declared = if state.mode == Mode::Server {
+    let declared = if state.listing.mode == Mode::Server {
         state
             .items()
             .iter()
@@ -119,8 +122,8 @@ pub(super) fn render(
             let state = this.state.read(cx);
             let items = state.items();
             let opens = state.list_opens();
-            let selected = state.selected_item.filter(|_| opens);
-            let server_view = state.mode == Mode::Server;
+            let selected = state.listing.selected.filter(|_| opens);
+            let server_view = state.listing.mode == Mode::Server;
             // What a faint row says when hovered or pressed.
             let why = if state.server().map(|s| &s.status) == Some(&Status::Connecting) {
                 "The server is connecting"
@@ -153,12 +156,12 @@ pub(super) fn render(
     let body = if reading {
         reading_note(cx)
     } else if count == 0 {
-        let text = if !state.filter.is_empty() && state.items_total() > 0 {
+        let text = if !state.listing.filter.is_empty() && state.items_total() > 0 {
             "Nothing matches the filter".to_owned()
-        } else if state.mode == Mode::History {
+        } else if state.listing.mode == Mode::History {
             "No calls recorded yet".to_owned()
         } else {
-            format!("No {}", state.mode.label().to_lowercase())
+            format!("No {}", state.listing.mode.label().to_lowercase())
         };
         note_row(cx, "list-empty", text)
     } else {
@@ -183,7 +186,7 @@ pub(super) fn render(
         .on_action(cx.listener(|this, _: &Open, window, cx| {
             if !this.state.read(cx).list_opens() {
                 this.focus_settings_pane(window, cx);
-            } else if this.state.read(cx).selected_item.is_none() {
+            } else if this.state.read(cx).listing.selected.is_none() {
                 this.state.update(cx, |s, cx| s.move_item(1, cx));
                 reveal_selection(this, cx);
             } else {
@@ -249,7 +252,7 @@ fn note_row(cx: &App, id: &'static str, text: impl Into<gpui_kit::SharedString>)
 /// Scroll the selected row into view when a key or a selection by name moved
 /// it off screen; a row already in view stays where it is.
 pub(crate) fn reveal_selection(ws: &Workspace, cx: &App) {
-    if let Some(ix) = ws.state.read(cx).selected_item {
+    if let Some(ix) = ws.state.read(cx).listing.selected {
         ws.item_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
     }
 }

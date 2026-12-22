@@ -21,7 +21,6 @@ pub(crate) const RATCHETS: &[&str] = &[
     "duplicate-type-name",
     "expect-too_many_arguments",
     "foreign-impl",
-    "long-file",
     "long-page-sentence",
     "long-sentence",
     "long-summary",
@@ -49,6 +48,7 @@ pub(crate) const LIMITS: &[&str] = &[
     "inline-tests",
     "inner-allow",
     "long-cell",
+    "long-file",
     "root-type",
     "ticket-number",
 ];

@@ -108,7 +108,7 @@ fn an_impl_lives_with_its_type_or_with_one_of_its_parts() {
     );
     let part = (
         "crates/x/src/part.rs",
-        "struct Part { inner: Vec<Inner> } impl Whole {}",
+        "struct Part { inner: HashMap<String, Inner> } impl Whole {}",
     );
     let inner = ("crates/x/src/inner.rs", "enum Inner { A } impl Whole {}");
     let of_a_trait = ("crates/x/src/shown.rs", "impl Display for Whole {}");

@@ -82,7 +82,7 @@ impl Settings {
     pub(super) fn general(&self, cx: &mut Context<Self>) -> AnyElement {
         let (dark, names) = {
             let s = self.state.read(cx);
-            (s.dark, s.display_names)
+            (s.preferences.dark, s.preferences.display_names)
         };
         let (checks, env_off) = update::checks(cx);
         let theme = vec![

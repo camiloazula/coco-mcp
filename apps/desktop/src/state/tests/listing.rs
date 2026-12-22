@@ -1,6 +1,8 @@
 //! The middle list: its rows, their names and its filter.
 
 use super::*;
+use crate::state::Mode;
+use crate::state::preferences::DISPLAY_NAMES_SETTING;
 
 #[test]
 fn a_list_that_failed_is_named_where_it_is_missing() {
@@ -28,15 +30,15 @@ fn a_list_that_failed_is_named_where_it_is_missing() {
 fn filter_and_selection() {
     let mut state = demo();
     assert_eq!(state.list_count(), "3/3");
-    state.filter = "get".into();
+    state.listing.filter = "get".into();
     assert_eq!(state.list_count(), "2/3");
-    state.selected_item = Some(1);
+    state.listing.selected = Some(1);
     assert_eq!(state.selected_name().as_deref(), Some("get_forecast"));
     assert!(state.selected_tool().is_some());
-    state.mode = Mode::Resources;
+    state.listing.mode = Mode::Resources;
     assert_eq!(state.count(Mode::Resources), Some(2));
-    state.filter.clear();
-    state.selected_item = Some(1);
+    state.listing.filter.clear();
+    state.listing.selected = Some(1);
     assert!(state.selected_template().is_some());
 }
 
@@ -52,20 +54,20 @@ fn lists_show_identifiers_or_display_names() {
         state.items().iter().map(|i| i.label.clone()).collect()
     };
 
-    assert!(!state.display_names, "identifiers by default");
+    assert!(!state.preferences.display_names, "identifiers by default");
     assert_eq!(
         labels(&state),
         ["get_weather", "get_forecast", "search_city"]
     );
-    state.mode = Mode::Resources;
+    state.listing.mode = Mode::Resources;
     assert_eq!(
         labels(&state),
         ["weather://stations", "weather://city/{name}"]
     );
 
-    state.mode = Mode::Tools;
-    state.selected_item = Some(1);
-    state.display_names = true;
+    state.listing.mode = Mode::Tools;
+    state.listing.selected = Some(1);
+    state.preferences.display_names = true;
     assert_eq!(
         labels(&state),
         ["Current weather", "Forecast", "search_city"]
@@ -75,7 +77,7 @@ fn lists_show_identifiers_or_display_names() {
         Some("get_forecast"),
         "the selection stays on the same item"
     );
-    state.mode = Mode::Resources;
+    state.listing.mode = Mode::Resources;
     assert_eq!(
         labels(&state),
         ["Weather stations", "city"],
@@ -84,26 +86,30 @@ fn lists_show_identifiers_or_display_names() {
 
     // The filter finds the same rows by any of their names, either way.
     for display_names in [false, true] {
-        state.display_names = display_names;
+        state.preferences.display_names = display_names;
         for (needle, count) in [("stations", "1/2"), ("weather st", "1/2"), ("city", "1/2")] {
-            state.filter = needle.into();
+            state.listing.filter = needle.into();
             assert_eq!(state.list_count(), count, "{needle} ({display_names})");
         }
-        state.mode = Mode::Tools;
-        state.filter = "forecast".into();
+        state.listing.mode = Mode::Tools;
+        state.listing.filter = "forecast".into();
         assert_eq!(state.list_count(), "1/3");
-        state.filter = "current".into();
+        state.listing.filter = "current".into();
         assert_eq!(state.list_count(), "1/3");
-        state.mode = Mode::Resources;
+        state.listing.mode = Mode::Resources;
     }
 }
 
 #[test]
 fn the_display_names_choice_is_read_back() {
     let store = Store::open_in_memory().unwrap();
-    assert!(!AppState::new(None, Some(store.clone())).display_names);
+    assert!(
+        !AppState::new(None, Some(store.clone()))
+            .preferences
+            .display_names
+    );
     store.set_setting(DISPLAY_NAMES_SETTING, &true).unwrap();
-    assert!(AppState::new(None, Some(store)).display_names);
+    assert!(AppState::new(None, Some(store)).preferences.display_names);
 }
 
 #[test]
@@ -128,9 +134,9 @@ fn a_filter_reads_a_capital_sigma_the_same_anywhere_in_a_word() {
         agent: None,
     });
     // A sigma that ends the needle is inside the word it looks for.
-    state.filter = "ΟΣ".into();
+    state.listing.filter = "ΟΣ".into();
     assert_eq!(state.list_count(), "2/3", "by the name and by the title");
-    state.mode = Mode::History;
+    state.listing.mode = Mode::History;
     assert_eq!(state.list_count(), "1/1", "by the text of a call");
 }
 
@@ -145,7 +151,7 @@ fn the_item_list_is_built_once_until_its_inputs_change() {
     assert_eq!(state.list_count(), "3/3");
     assert!(Rc::ptr_eq(&first, &state.items()), "so does the count");
 
-    state.filter = "get".into();
+    state.listing.filter = "get".into();
     let filtered = state.items();
     assert!(!Rc::ptr_eq(&first, &filtered), "the filter rebuilds");
     assert_eq!(filtered.len(), 2);
@@ -171,11 +177,11 @@ fn the_item_list_is_built_once_until_its_inputs_change() {
         at: time::OffsetDateTime::UNIX_EPOCH,
         agent: None,
     };
-    state.filter.clear();
-    state.mode = Mode::History;
+    state.listing.filter.clear();
+    state.listing.mode = Mode::History;
     state.push_history(call("c0"));
     state.push_history(call("c1"));
-    state.selected_item = Some(1);
+    state.listing.selected = Some(1);
     let history = state.items();
     assert_eq!(history.len(), 2);
     state.push_history(call("c2"));

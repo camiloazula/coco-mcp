@@ -20,9 +20,9 @@ pub(super) fn snapshots(ws: &mut Workspace, cx: &mut Context<Workspace>) -> AnyE
             return div().into_any_element();
         };
         (
-            server.snapshots.clone().unwrap_or_default(),
-            server.snapshot_pick.clone(),
-            server.snapshot_diff.clone(),
+            server.stored_snapshots.listed.clone().unwrap_or_default(),
+            server.stored_snapshots.pick.clone(),
+            server.stored_snapshots.diff.clone(),
         )
     };
     let rows: Vec<AnyElement> = listed

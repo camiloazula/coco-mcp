@@ -46,7 +46,7 @@ pub fn render(
             ServerRequestKind::ListRoots => Some(Feature::Roots),
             ServerRequestKind::Elicitation { .. } => None,
         };
-        let deprecated = feature.zip(state.servers.iter().find(|s| s.record.id == head.server_id));
+        let deprecated = feature.zip(state.server_by_id(&head.server_id));
         (
             head.server_name.clone(),
             head.request.kind.clone(),

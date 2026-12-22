@@ -40,7 +40,7 @@ pub(super) fn render(
             state
                 .server()
                 .map(|s| (s.record.name.clone(), s.transport(), s.status.clone())),
-            state.mode,
+            state.listing.mode,
         )
     };
     if no_servers {

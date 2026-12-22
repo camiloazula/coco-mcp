@@ -30,7 +30,7 @@ impl Workspace {
         let t = *tokens(cx);
         let (has_servers, is_form) = {
             let s = self.state.read(cx);
-            (!s.servers.is_empty(), s.screen == Screen::AddServer)
+            (!s.servers.is_empty(), s.form.screen == Screen::AddServer)
         };
         let detail: AnyElement = match (&self.add_form, is_form) {
             (Some(form), true) => form.clone().into_any_element(),
@@ -108,7 +108,7 @@ impl Render for Workspace {
         }
         let (drawer_open, drawer_zoomed) = {
             let s = self.state.read(cx);
-            (s.drawer_open, s.drawer_zoomed)
+            (s.log_view.is_open, s.log_view.is_zoomed)
         };
         let dialogs = Root::render_dialog_layer(window, cx);
         let sheets = Root::render_sheet_layer(window, cx);
@@ -211,11 +211,11 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(Self::on_filter_log))
             .on_action(cx.listener(|this, _: &ToggleTheme, _, cx| {
-                let dark = !this.state.read(cx).dark;
+                let dark = !this.state.read(cx).preferences.dark;
                 this.state.update(cx, |s, cx| s.set_dark(dark, cx));
             }))
             .on_action(cx.listener(|this, _: &ToggleDisplayNames, _, cx| {
-                let on = !this.state.read(cx).display_names;
+                let on = !this.state.read(cx).preferences.display_names;
                 this.state.update(cx, |s, cx| s.set_display_names(on, cx));
             }))
             .on_action(cx.listener(|this, _: &ShowTools, _, cx| {

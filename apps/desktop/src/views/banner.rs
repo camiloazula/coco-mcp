@@ -25,7 +25,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyE
     let t = *tokens(cx);
     let state = ws.state.read(cx);
     let diff = state.visible_diff()?.clone();
-    let expanded = state.server().is_some_and(|s| s.diff_expanded);
+    let expanded = state.server().is_some_and(|s| s.banner.is_expanded);
     let server_name = state
         .server()
         .map(|s| s.record.name.clone())
@@ -33,7 +33,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyE
     let summary_color = if diff.has_breaking() { t.err } else { t.accent };
     let title = state
         .server()
-        .and_then(|s| s.diff_baseline.clone())
+        .and_then(|s| s.banner.baseline.clone())
         .map_or_else(
             || "Changed since last snapshot".to_owned(),
             |baseline| format!("Compared with {baseline}"),

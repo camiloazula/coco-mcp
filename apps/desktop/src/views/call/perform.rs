@@ -13,7 +13,7 @@ impl Workspace {
     /// Run the request for the current selection. Does nothing while the
     /// previous request for it is still waiting for its answer.
     pub fn perform_call(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.read(cx).screen != Screen::Detail {
+        if self.state.read(cx).form.screen != Screen::Detail {
             return;
         }
         self.sync_selection(window, cx);
@@ -22,7 +22,7 @@ impl Workspace {
         }
         let (mode, name) = {
             let s = self.state.read(cx);
-            (s.mode, s.selected_name())
+            (s.listing.mode, s.selected_name())
         };
         let Some(name) = name else {
             return;
@@ -82,7 +82,7 @@ impl Workspace {
         }
         let first = {
             let state = self.state.read(cx);
-            match state.mode {
+            match state.listing.mode {
                 Mode::Prompts => state
                     .selected_prompt()
                     .and_then(|p| p.arguments.first())

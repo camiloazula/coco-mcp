@@ -205,7 +205,7 @@ pub(crate) fn refused_edit_keeps_its_token_flow() {
     assert!(refused, "the form says why");
     cx.update(|cx| {
         let s = state.read(cx);
-        assert_eq!(s.screen, Screen::AddServer, "the form stays open");
+        assert_eq!(s.form.screen, Screen::AddServer, "the form stays open");
         assert_eq!(s.servers[remote_ix].record.name, "remote");
         assert_eq!(s.persistence, Persistence::Saved);
     });
@@ -242,11 +242,11 @@ pub(crate) fn refused_edit_keeps_its_token_flow() {
         let s = state.read(cx);
         assert!(matches!(s.servers[remote_ix].status, Status::Error(_)));
         assert_eq!(
-            s.screen,
+            s.form.screen,
             Screen::AddServer,
             "the form stays until connected"
         );
-        assert_eq!(s.editing, Some(remote_ix));
+        assert_eq!(s.form.editing, Some(remote_ix));
         assert_eq!(s.servers[remote_ix].record.name, "remote-api");
         assert_eq!(s.persistence, Persistence::Saved);
         assert!(
@@ -329,7 +329,7 @@ pub(crate) fn pane_form_follows_its_server_flow() {
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("name").focused(), Some(true), "the settings");
-        assert_eq!(state.read(cx).screen, Screen::Detail);
+        assert_eq!(state.read(cx).form.screen, Screen::Detail);
         state.update(cx, |s, cx| s.set_mode(Mode::Tools, cx));
     })
     .unwrap();
@@ -450,7 +450,10 @@ pub(crate) fn edit_form_round_trip_flow() {
     })
     .unwrap();
     cx.run_until_parked();
-    assert!(cx.update(|cx| state.read(cx).editing.is_none()), "saved");
+    assert!(
+        cx.update(|cx| state.read(cx).form.editing.is_none()),
+        "saved"
+    );
     assert_eq!(
         store.get_server(&record.id).unwrap().unwrap().spec,
         spec,
@@ -502,7 +505,7 @@ pub(crate) fn edit_form_round_trip_flow() {
     cx.update(|cx| {
         let s = state.read(cx);
         assert_eq!(s.servers.len(), 1, "nothing was added");
-        assert_eq!(s.screen, Screen::AddServer, "the form stays open");
+        assert_eq!(s.form.screen, Screen::AddServer, "the form stays open");
     });
     assert_eq!(store.list_servers().unwrap().len(), 1);
 }
@@ -548,7 +551,7 @@ pub(crate) fn form_follows_its_target_flow() {
     cx.run_until_parked();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert_eq!(state.read(cx).editing, None);
+        assert_eq!(state.read(cx).form.editing, None);
         assert!(
             window.find("cwd").value().unwrap_or_default().is_empty(),
             "the form no longer shows the edited server"
@@ -615,7 +618,7 @@ pub(crate) fn form_follows_its_target_flow() {
     .unwrap();
     // The form closes once the saved server connects, not on the save.
     for _ in 0..400 {
-        if cx.update(|cx| state.read(cx).editing.is_none()) {
+        if cx.update(|cx| state.read(cx).form.editing.is_none()) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
@@ -623,8 +626,8 @@ pub(crate) fn form_follows_its_target_flow() {
     }
     cx.update(|cx| {
         let s = state.read(cx);
-        assert_eq!(s.editing, None, "saved in place");
-        assert_eq!(s.screen, Screen::Detail);
+        assert_eq!(s.form.editing, None, "saved in place");
+        assert_eq!(s.form.screen, Screen::Detail);
         assert_eq!(s.servers.len(), 2);
     });
     assert_eq!(store.list_servers().unwrap().len(), 2);

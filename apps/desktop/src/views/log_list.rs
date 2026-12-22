@@ -71,7 +71,7 @@ impl Default for LogList {
 
 /// The selected server's log as the drawer draws it.
 #[derive(Debug)]
-pub(crate) struct LogView {
+pub(crate) struct LogRows {
     server: Option<String>,
     /// Id of the first log row, so the row at index `ix` has id `first + ix`.
     first: u64,
@@ -88,19 +88,19 @@ pub(crate) struct LogView {
     expanded: BTreeSet<u64>,
 }
 
-impl LogView {
+impl LogRows {
     /// What `state` shows of the selected server's log.
     pub(crate) fn of(state: &AppState) -> Self {
         let server = state.server();
         Self {
             server: server.map(|s| s.record.id.clone()),
-            first: server.map_or(0, super::super::state::ServerEntry::first_log_id),
-            next: server.map_or(0, super::super::state::ServerEntry::next_log_id),
+            first: server.map_or(0, |entry| entry.log.first_id()),
+            next: server.map_or(0, |entry| entry.log.next_id()),
             visible: state.visible_log(),
-            filter: state.log_filter,
-            min_level: state.log_min_level,
+            filter: state.log_view.filter,
+            min_level: state.log_view.min_level,
             needle: state.log_needle().to_owned(),
-            expanded: state.expanded_log.clone(),
+            expanded: state.log_view.expanded.clone(),
         }
     }
 }
@@ -122,7 +122,7 @@ impl LogList {
     }
 
     /// Bring the list state in step with the rows about to be rendered.
-    pub(crate) fn sync(&mut self, log: LogView, collapse_rev: u64) {
+    pub(crate) fn sync(&mut self, log: LogRows, collapse_rev: u64) {
         let count = log.visible.len();
         let id = |ix: usize| log.first + ix as u64;
         // Rows with ids before the old end were already in the state; the

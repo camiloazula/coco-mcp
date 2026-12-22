@@ -61,9 +61,7 @@ impl Workspace {
         let roots = self
             .state
             .read(cx)
-            .servers
-            .iter()
-            .find(|s| s.record.id == server_id)
+            .server_by_id(&server_id)
             .and_then(|s| s.roots.as_ref())
             .map(|roots| {
                 roots

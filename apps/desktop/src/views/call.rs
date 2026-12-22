@@ -124,7 +124,7 @@ impl Workspace {
                 .features()
                 .get(crate::features::Feature::Completions)
                 .is_available();
-            let target = match (state.mode, state.selected_name()) {
+            let target = match (state.listing.mode, state.selected_name()) {
                 (Mode::Prompts, Some(name)) => Some(CompletionTarget::Prompt(name)),
                 (Mode::Resources, Some(name)) if state.selected_template().is_some() => {
                     Some(CompletionTarget::ResourceTemplate(name))

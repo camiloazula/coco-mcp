@@ -58,7 +58,7 @@ pub(crate) fn live_in(
         )
         .unwrap();
     let mut model = AppState::new(Some(bridge), Some(store.clone()));
-    model.keepalive = keepalive;
+    model.connecting.keepalive = keepalive;
     let mut live = open(model, store);
     live.cx
         .update(|cx| live.state.update(cx, |s, cx| s.connect(0, cx)));
@@ -170,7 +170,8 @@ impl Live {
     pub(crate) fn logged(&mut self, method: &str) -> bool {
         self.cx.update(|cx| {
             self.state.read(cx).servers[0]
-                .log()
+                .log
+                .rows()
                 .iter()
                 .any(|row| row.method == method)
         })
@@ -194,7 +195,8 @@ pub(crate) fn cancel_and_progress_flow() {
     assert_eq!(live.answered().0, ResponseStatus::Cancelled);
     live.wait("the cancellation is logged", |s| {
         s.servers[0]
-            .log()
+            .log
+            .rows()
             .iter()
             .any(|row| row.method == "notifications/cancelled")
     });
@@ -259,7 +261,7 @@ pub(crate) fn subscription_flow() {
     live.select(Mode::Resources, "mock://counter");
     live.ui(|window, cx| window.click("subscribe", cx));
     live.wait("the subscription is taken", |s| {
-        s.servers[0].is_subscribed("mock://counter")
+        s.servers[0].subscriptions.contains("mock://counter")
     });
     live.ui(|window, cx| window.click("call", cx));
     assert_eq!(live.text(), "0");
@@ -276,7 +278,7 @@ pub(crate) fn subscription_flow() {
     snap(&mut live.cx, live.handle, "38-subscribed");
     live.ui(|window, cx| window.click("subscribe", cx));
     live.wait("the subscription ends", |s| {
-        !s.servers[0].is_subscribed("mock://counter")
+        !s.servers[0].subscriptions.contains("mock://counter")
     });
 }
 
@@ -300,7 +302,8 @@ pub(crate) fn log_level_flow() {
     assert_eq!(live.text(), "logged=true");
     live.wait("the error is logged", |s| {
         s.servers[0]
-            .log()
+            .log
+            .rows()
             .iter()
             .any(|r| r.level.as_deref() == Some("error") && r.is_error)
     });
@@ -310,7 +313,7 @@ pub(crate) fn log_level_flow() {
     });
     live.cx.update(|cx| {
         let s = live.state.read(cx);
-        let log = s.servers[0].log();
+        let log = s.servers[0].log.rows();
         assert!(
             s.visible_log()
                 .iter()
@@ -426,7 +429,8 @@ pub(crate) fn server_view_flow() {
         .update(|cx| live.state.read(cx).servers[0].record.id.clone());
     live.wait("the server is told", |s| {
         s.servers[0]
-            .log()
+            .log
+            .rows()
             .iter()
             .any(|row| row.method == "notifications/roots/list_changed")
     });
@@ -486,7 +490,7 @@ pub(crate) fn authorize_flow() {
     let mut model = AppState::new(Some(bridge), None);
     // Stands in for the browser: follows the authorization URL, which the
     // mock authorization server answers by redirecting to the app's listener.
-    model.oauth_open = Some(Arc::new(move |url: String| {
+    model.connecting.oauth_open = Some(Arc::new(move |url: String| {
         counter.fetch_add(1, Ordering::Relaxed);
         tokio::spawn(async move {
             let _ = reqwest::Client::new().get(url).send().await;
@@ -606,8 +610,8 @@ pub(crate) fn authorize_flow() {
     // and Authorize stays.
     live.cx.update(|cx| {
         live.state.update(cx, |s, cx| {
-            s.oauth_open = Some(Arc::new(|_: String| {}));
-            s.oauth_timeout = Some(Duration::from_millis(300));
+            s.connecting.oauth_open = Some(Arc::new(|_: String| {}));
+            s.connecting.oauth_timeout = Some(Duration::from_millis(300));
             s.authorize(1, cx);
         });
     });

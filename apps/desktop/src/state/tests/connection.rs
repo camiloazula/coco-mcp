@@ -1,6 +1,7 @@
 //! What a connection's status, refusals and settings pane say.
 
 use super::*;
+use crate::state::{Mode, SETTINGS_SECTION, incoming};
 
 #[test]
 fn status_text_matches_the_design_format() {
@@ -36,7 +37,7 @@ fn a_connect_failure_is_explained_by_its_result_not_its_state_change() {
     state.servers[0].status = Status::Connecting;
     state.apply_events(&id, 0, failed(&sink));
     assert_eq!(state.servers[0].status, Status::Connecting);
-    assert_eq!(state.servers[0].log.last().unwrap().method, "failed");
+    assert_eq!(state.servers[0].log.rows().last().unwrap().method, "failed");
     // A session that was up fails here, in the pane's words.
     state.servers[0].status = Status::Connected;
     state.apply_events(&id, 0, failed(&sink));
@@ -107,7 +108,7 @@ fn the_settings_pane_is_the_selected_server_off_or_failed_outside_history() {
         assert_eq!(state.settings_pane(), Some(0));
         assert!(!state.list_opens());
     }
-    state.mode = Mode::History;
+    state.listing.mode = Mode::History;
     assert_eq!(state.settings_pane(), None, "History stays readable");
     assert!(state.list_opens());
 }
@@ -115,7 +116,7 @@ fn the_settings_pane_is_the_selected_server_off_or_failed_outside_history() {
 #[test]
 fn the_server_view_always_offers_its_settings() {
     let mut state = AppState::new(None, None);
-    state.mode = Mode::Server;
+    state.listing.mode = Mode::Server;
     assert!(state.items().is_empty(), "no server, no sections");
     state.add_demo_server("weather", stdio("weather"), Status::Off);
     let names = |state: &AppState| {

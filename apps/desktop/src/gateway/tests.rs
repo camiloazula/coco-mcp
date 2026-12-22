@@ -1,5 +1,15 @@
 //! The gateway's paths and settings, and its traffic as recorded calls.
 
+use std::collections::BTreeMap;
+
+use mcp_core::{Direction, EventKind};
+use mcp_gateway::valid_namespace;
+use mcp_store::{CallKind, CallStatus, ServerRecord, Store};
+use serde_json::Value;
+
+use super::agent_calls::{UnansweredCall, answer_of, call_of, pending_key};
+use super::credentials::new_token;
+use super::gateway_settings::PORT_SETTING;
 use super::*;
 
 fn record(id: &str, name: &str) -> ServerRecord {
@@ -28,7 +38,7 @@ fn servers_are_planned_into_free_paths() {
         record("2", "search"),
         record("3", "Files"),
     ];
-    let mut settings = Settings::default();
+    let mut settings = GatewaySettings::default();
     let plan = settings.plan(&servers);
     let paths: Vec<&str> = plan.iter().map(|(_, p)| p.namespace.as_str()).collect();
     assert_eq!(paths, ["search", "search-2", "files"]);
@@ -61,8 +71,11 @@ fn servers_are_planned_into_free_paths() {
 #[test]
 fn settings_are_read_back() {
     let store = Store::open_in_memory().unwrap();
-    assert_eq!(Settings::load(&store).unwrap(), Settings::default());
-    let mut settings = Settings {
+    assert_eq!(
+        GatewaySettings::load(&store).unwrap(),
+        GatewaySettings::default()
+    );
+    let mut settings = GatewaySettings {
         on: true,
         port: 7400,
         servers: BTreeMap::new(),
@@ -75,18 +88,16 @@ fn settings_are_read_back() {
         },
     );
     settings.save(&store).unwrap();
-    assert_eq!(Settings::load(&store).unwrap(), settings);
+    assert_eq!(GatewaySettings::load(&store).unwrap(), settings);
     // A port that cannot be chosen is not read back either.
     store.set_setting(PORT_SETTING, &80u16).unwrap();
-    assert_eq!(Settings::load(&store).unwrap().port, DEFAULT_PORT);
+    assert_eq!(GatewaySettings::load(&store).unwrap().port, DEFAULT_PORT);
 }
 
 #[test]
 fn the_token_is_never_printed() {
-    let state = GatewayState {
-        token: Some("coco_secretsecretsecret1234".into()),
-        ..GatewayState::default()
-    };
+    let mut state = GatewayState::default();
+    state.running.token = Some("coco_secretsecretsecret1234".into());
     assert_eq!(state.token_hint().as_deref(), Some("coco_••••1234"));
     assert!(!format!("{state:?}").contains("secret"));
     assert_eq!(new_token().len(), "coco_".len() + 64);
@@ -101,7 +112,7 @@ fn what_an_agent_asks_becomes_a_call_as_coco_records_its_own() {
     );
     assert_eq!(
         tool,
-        Some(Pending {
+        Some(UnansweredCall {
             kind: CallKind::Tool,
             name: "echo".into(),
             args: json!({"a": 1}),

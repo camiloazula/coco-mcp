@@ -47,12 +47,12 @@ impl Workspace {
     /// The JSON-RPC message the current screen would send, built from the
     /// form as it stands rather than from a validated call.
     pub fn request_message(&mut self, cx: &mut Context<Self>) -> Option<Value> {
-        if self.state.read(cx).screen != Screen::Detail {
+        if self.state.read(cx).form.screen != Screen::Detail {
             return None;
         }
         let (mode, name) = {
             let s = self.state.read(cx);
-            (s.mode, s.selected_name()?)
+            (s.listing.mode, s.selected_name()?)
         };
         let (method, params) = match mode {
             Mode::Tools => {
@@ -115,7 +115,7 @@ impl Workspace {
     /// The whole result under the current selection, pretty-printed.
     pub fn response_json(&self, cx: &App) -> Option<String> {
         let state = self.state.read(cx);
-        let raw = match (state.mode, state.response()) {
+        let raw = match (state.listing.mode, state.response()) {
             (_, Some(response)) => &response.raw,
             // A history row without a replay shows its stored result.
             (Mode::History, None) => state.selected_call()?.result.as_ref()?,
@@ -167,7 +167,7 @@ impl Workspace {
                 let state = self.state.read(cx);
                 let ix = state.selected_server?;
                 let server = state.servers.get(ix)?;
-                (server.history_load() != HistoryLoad::Read).then(|| (ix, server.record.id.clone()))
+                (server.history.load() != HistoryLoad::Read).then(|| (ix, server.record.id.clone()))
             })
             .flatten();
         let Some((ix, id)) = unread else {
@@ -182,7 +182,7 @@ impl Workspace {
             let _ = this.update(cx, |ws, cx| {
                 let state = ws.state.read(cx);
                 // Looked up again by id: the list may have changed meanwhile.
-                if let Some(server) = state.servers.iter().find(|s| s.record.id == id) {
+                if let Some(server) = state.server_by_id(&id) {
                     let _ = done.send(export_of(state, kind, Some(server)));
                 }
             });
@@ -196,7 +196,7 @@ impl Workspace {
 fn config_of(state: &AppState, server: Option<&ServerEntry>) -> ClientConfig {
     let records: Vec<_> = match server {
         Some(server) => vec![server.record.clone()],
-        None => state.servers.iter().map(|s| s.record.clone()).collect(),
+        None => state.server_records(),
     };
     mcp_exchange::client_config(&records)
 }
@@ -212,7 +212,7 @@ fn export_of(
     let (contents, extension) = match kind {
         Export::Snapshot => (mcp_exchange::snapshot_json(server?.snapshot()?), "json"),
         Export::Log => {
-            let log = server?.log();
+            let log = server?.log.rows();
             if log.is_empty() {
                 return None;
             }
@@ -232,7 +232,7 @@ fn export_of(
             (mcp_exchange::log_jsonl(&lines), "jsonl")
         }
         Export::History => {
-            let history = server?.history();
+            let history = server?.history.calls();
             if history.is_empty() {
                 return None;
             }

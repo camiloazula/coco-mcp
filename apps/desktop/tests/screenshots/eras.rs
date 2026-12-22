@@ -70,7 +70,7 @@ pub(crate) fn modern_session_flow() {
     live.select(Mode::Resources, "mock://counter");
     live.ui(|window, cx| window.click("subscribe", cx));
     live.wait("the subscription is taken", |s| {
-        s.servers[0].is_subscribed("mock://counter")
+        s.servers[0].subscriptions.contains("mock://counter")
     });
     live.ui(|window, cx| window.click("call", cx));
     assert_eq!(live.text(), "0");
@@ -184,7 +184,7 @@ pub(crate) fn protocol_select_flow() {
     // The Server view's Settings row opens the same form, prefilled.
     live.select(Mode::Server, "Settings");
     live.cx.update(|cx| {
-        assert_eq!(live.state.read(cx).screen, Screen::AddServer);
+        assert_eq!(live.state.read(cx).form.screen, Screen::AddServer);
     });
     live.ui(|window, cx| {
         window.click("protocol", cx);

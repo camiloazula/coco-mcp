@@ -197,9 +197,9 @@ impl Workspace {
         let (dark, wanted, selection) = {
             let s = self.state.read(cx);
             (
-                s.dark,
+                s.preferences.dark,
                 self.wanted_form(s),
-                (s.selected_server, s.selected_item),
+                (s.selected_server, s.listing.selected),
             )
         };
         // A selection that moved is scrolled into view, whatever moved it.
@@ -260,8 +260,8 @@ impl Workspace {
     /// typed and the stored token it read.
     fn wanted_form(&self, state: &AppState) -> Option<(Option<String>, bool)> {
         let id = |ix: usize| state.servers.get(ix).map(|s| s.record.id.clone());
-        if state.screen == Screen::AddServer {
-            return Some((state.editing.and_then(id), true));
+        if state.form.screen == Screen::AddServer {
+            return Some((state.form.editing.and_then(id), true));
         }
         if let Some(ix) = state.settings_pane() {
             return Some((id(ix), false));
@@ -269,7 +269,7 @@ impl Workspace {
         let entry = state.server()?;
         let pane = (Some(entry.record.id.clone()), false);
         (entry.status == Status::Connecting
-            && state.mode != Mode::History
+            && state.listing.mode != Mode::History
             && self.add_form_target.as_ref() == Some(&pane))
         .then_some(pane)
     }
@@ -279,7 +279,7 @@ impl Workspace {
     /// Setting the dropdown's value emits nothing, so this cannot loop.
     fn sync_level_select(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let wanted =
-            crate::views::capitalized(self.state.read(cx).log_min_level.unwrap_or(ALL_LEVELS));
+            crate::views::capitalized(self.state.read(cx).log_view.min_level.unwrap_or(ALL_LEVELS));
         let shown = self
             .log_level
             .read(cx)
@@ -294,7 +294,7 @@ impl Workspace {
     }
 
     fn sync_filter_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let mode = self.state.read(cx).mode;
+        let mode = self.state.read(cx).listing.mode;
         if mode != self.filter_mode {
             self.filter_mode = mode;
             self.filter.update(cx, |input, cx| {
@@ -363,7 +363,7 @@ impl Workspace {
         }
         // The drawer is not on this list: it opens and closes only by its
         // own buttons, ⌘J and ⌘⇧J, so reading a log never ends by accident.
-        if self.state.read(cx).screen == Screen::AddServer {
+        if self.state.read(cx).form.screen == Screen::AddServer {
             self.state.update(cx, AppState::cancel_add_server);
             window.focus(&self.list_focus, cx);
         }
