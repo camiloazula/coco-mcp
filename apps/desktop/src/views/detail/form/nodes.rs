@@ -111,7 +111,7 @@ fn typed_node(
         (
             FormModel::Text { .. } | FormModel::Number { .. } | FormModel::Integer { .. },
             FormState::Text(text) | FormState::Number(text) | FormState::Integer(text),
-        ) => text_node(form, node, text, window, cx),
+        ) => text_node(form, node.path.text(), text, window, cx),
         (FormModel::Bool { meta }, FormState::Bool(is_on)) => {
             bool_node(node.path, meta.default.as_ref(), *is_on, cx)
         }

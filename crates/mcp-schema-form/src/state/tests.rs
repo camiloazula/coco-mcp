@@ -93,6 +93,37 @@ fn a_null_default_starts_null_and_blank_is_the_zero_value() {
 }
 
 #[test]
+fn an_unfilled_number_is_empty_unless_the_schema_gives_one() {
+    let model = FormModel::from_schema(&json!({
+        "type": "object",
+        "required": ["count", "ratio", "days", "span"],
+        "properties": {
+            "count": {"type": "integer"},
+            "ratio": {"type": "number", "minimum": 1.5},
+            "days": {"type": "integer", "default": 3},
+            "span": {
+                "type": "object",
+                "properties": {"hours": {"type": "integer"}},
+                "default": {"hours": 5}
+            }
+        }
+    }));
+    let FormState::Object(values) = FormState::unfilled(&model) else {
+        panic!("an object");
+    };
+    let hours = FormState::Object(vec![Some(FormState::Integer("5".into()))]);
+    assert_eq!(
+        values,
+        [
+            Some(FormState::Integer(String::new())),
+            Some(FormState::Number(String::new())),
+            Some(FormState::Integer("3".into())),
+            Some(hours),
+        ]
+    );
+}
+
+#[test]
 fn null_only_where_nullable() {
     let model = model();
     let mut state = FormState::initial(&model);

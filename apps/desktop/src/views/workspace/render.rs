@@ -19,7 +19,8 @@ impl Render for Workspace {
         let theme = *tokens(cx);
         let state = self.state.read(cx);
         let (mode, min_level) = (state.listing.mode, state.log_view.min_level);
-        self.filter.show_mode(mode, window, cx);
+        let filter_text = state.listing.filter.clone();
+        self.filter.show(mode, &filter_text, window, cx);
         self.log_drawer.level.show(min_level, window, cx);
         self.build_wanted_form(window, cx);
         let dialogs = Root::render_dialog_layer(window, cx);

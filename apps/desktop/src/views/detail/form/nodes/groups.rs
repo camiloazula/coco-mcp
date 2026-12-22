@@ -88,7 +88,7 @@ fn set_link(model: &FormModel, path: FieldPath, cx: &Context<ToolForm>) -> AnyEl
         form.restructure(cx, |state, root| {
             if let Some(field) = path.model_in(root) {
                 // A default of null is no value to set; the blank one is.
-                let first = match FormState::initial(field) {
+                let first = match FormState::unfilled(field) {
                     FormState::Null => FormState::blank(field),
                     first => first,
                 };
@@ -205,7 +205,7 @@ fn add_link(array: &FieldPath, cx: &Context<ToolForm>) -> AnyElement {
             if let Some(FormModel::Array { items, .. }) = array.model_in(model)
                 && let Some(FormState::Array(values)) = array.state_in(state)
             {
-                values.push(FormState::initial(items));
+                values.push(FormState::unfilled(items));
             }
         });
     })

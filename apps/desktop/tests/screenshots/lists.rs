@@ -148,6 +148,8 @@ pub(crate) fn history_flow(
     let value = cx
         .update(|cx| state.read(cx).response().unwrap().raw["structuredContent"]["value"].clone());
     assert_eq!(value, json!(5.5), "the loaded arguments were resent");
+    let count_resent = cx.update(|cx| state.read(cx).count(Mode::History).unwrap());
+    assert_eq!(count_resent, count_after + 1, "the form's call went out");
 }
 
 /// Connects to schema v1 of the mock with a stored v2 snapshot.

@@ -57,7 +57,7 @@ impl ToolForm {
     /// Builds the form for `schema`.
     pub fn new(schema: &Value, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = FormModel::from_schema(schema);
-        let state = FormState::initial(&model);
+        let state = FormState::unfilled(&model);
         let seed = serde_json::to_string_pretty(&model.default_json()).unwrap_or_default();
         let raw = cx.new(|cx| {
             let mut editor = EditorState::new(window, cx)

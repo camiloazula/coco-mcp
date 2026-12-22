@@ -53,6 +53,31 @@ impl<'a> Driver<'a> {
             .unwrap();
     }
 
+    fn type_in(&mut self, id: &'static str, text: &str) {
+        self.click(id);
+        self.cx
+            .update_window(self.window.into(), |_, window, cx| {
+                window.input(text, cx);
+                window.render_frame(cx);
+            })
+            .unwrap();
+    }
+
+    fn draw(&mut self) {
+        self.cx
+            .update_window(self.window.into(), |_, window, cx| window.render_frame(cx))
+            .unwrap();
+    }
+
+    fn show_raw(&mut self, is_raw: bool) {
+        let form = self.form.clone();
+        self.cx
+            .update_window(self.window.into(), |_, window, cx| {
+                form.update(cx, |form, cx| form.set_raw_mode(is_raw, window, cx));
+            })
+            .unwrap();
+    }
+
     fn choose(&mut self, path: &str, option: usize) {
         let form = self.form.clone();
         self.cx
@@ -97,6 +122,40 @@ fn an_optional_field_of_an_item_is_set_and_cleared(cx: &mut TestAppContext) {
     assert_eq!(form.arguments(), json!({"rows": [{"note": ""}]}));
     form.click("clear$.rows[0].note");
     assert_eq!(form.arguments(), json!({"rows": [{}]}));
+}
+
+#[gpui_kit::test]
+fn a_number_stays_when_the_form_is_drawn_again(cx: &mut TestAppContext) {
+    let schema = json!({"type": "object", "required": ["count", "is_on"], "properties": {
+        "count": {"type": "integer"}, "is_on": {"type": "boolean"}
+    }});
+    let mut form = Driver::new(&schema, cx);
+    form.type_in("$.count", "42");
+    form.click("$.is_on");
+    assert_eq!(form.arguments(), json!({"count": 42, "is_on": true}));
+
+    let replayed = json!({"count": 0, "is_on": false});
+    form.load(&replayed);
+    form.draw();
+    assert_eq!(form.arguments(), replayed, "a replayed zero is a value");
+
+    form.show_raw(true);
+    form.show_raw(false);
+    form.draw();
+    assert_eq!(form.arguments(), replayed, "the Raw tab hands it back");
+}
+
+#[gpui_kit::test]
+fn a_number_nobody_chose_is_asked_for(cx: &mut TestAppContext) {
+    let schema = json!({"type": "object", "required": ["count"], "properties": {
+        "count": {"type": "integer", "minimum": 1}
+    }});
+    let mut form = Driver::new(&schema, cx);
+    form.draw();
+    let sent = form
+        .form
+        .update(form.cx, |form, cx| form.validated_json(cx).is_some());
+    assert!(!sent, "nothing was typed");
 }
 
 #[gpui_kit::test]
