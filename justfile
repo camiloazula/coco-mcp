@@ -3,19 +3,20 @@
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-core := "-p mcp-core -p mcp-schema-form -p mcp-store -p mcp-auth -p mcp-diff -p mcp-exchange -p mcp-docs -p mcp-gateway -p mcp-mockserver -p coco-update -p coco-cli"
+core := "-p mcp-core -p mcp-schema-form -p mcp-store -p mcp-auth -p mcp-diff -p mcp-exchange -p mcp-docs -p mcp-gateway -p mcp-mockserver -p coco-update -p coco-cli -p coco-repo-check"
 app  := "-p coco-mcp"
 
-# List every recipe (what `just` alone does).
+# List every recipe, as `just` alone does.
 default:
     @just --list --unsorted
 
-# Format, lint, test, document and audit everything, the app and its headless
-# flows included. Run before every commit.
+# The app and its headless flows are included, so it is slow. Run it before
+# every commit.
+# Format, lint, test, document and audit everything.
 check: fmt-check clippy test clippy-app test-app doc deny notices-check
 
-# Fail if a commit since main carries attribution to anyone but its writers
-# (what the attribution workflow runs on a pull request).
+# The attribution workflow runs it on a pull request.
+# Fail if a commit since main carries attribution to anyone but its writers.
 check-attribution range="origin/main..HEAD":
     .github/scripts/check-attribution.sh {{range}}
 
@@ -27,26 +28,26 @@ fmt:
 fmt-check:
     cargo fmt --all -- --check
 
-# Clippy for the UI-free crates and the CLI, warnings denied.
+# Lint the UI-free crates, the CLI and the repository checks, warnings denied.
 clippy:
     cargo clippy {{core}} --all-targets -- -D warnings
 
-# Clippy for the GPUI app. Slow; run separately.
+# Lint the GPUI app, warnings denied.
 clippy-app:
     cargo clippy {{app}} --all-targets -- -D warnings
 
-# Unit and integration tests for the UI-free crates and the CLI library.
+# Run the tests of the UI-free crates, the CLI library and the repository.
 test:
     cargo test {{core}}
 
-# Unit tests, the command-line mode's end-to-end tests and the headless
-# flows of the one binary, with the mock server they spawn built first. Slow.
+# It builds the mock server they spawn first, so it is slow.
+# Run the binary's unit tests, command-line tests and headless flows.
 test-app:
     cargo build -p mcp-mockserver
     cargo test {{app}}
 
-# Fail on any rustdoc warning, such as a broken or ambiguous link. Covers
-# private items too, in every package.
+# Private items are read too, in every package.
+# Fail on any rustdoc warning, such as a broken or ambiguous link.
 doc:
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items {{core}} {{app}}
 
@@ -74,28 +75,30 @@ mock *ARGS:
 screenshots:
     cargo test {{app}} --test screenshots -- --nocapture
 
-# Take the renders of the last `just screenshots` as the references in docs/,
-# once a change to a screen is meant: every screen docs/screenshots/ holds,
-# and the tour.
+# For a change to a screen that is meant. It copies every screen
+# docs/screenshots/ holds, and the tour.
+# Take the renders of the last `just screenshots` as the references in docs/.
 accept-renders:
     for f in docs/screenshots/*.png; do cp "target/screenshots/$(basename "$f")" "$f"; done
     cp target/screenshots/tour.gif docs/tour.gif
 
-# Licence and source audit for the whole dependency graph (metadata only, no build).
+# Audit the licences and sources of every dependency, without a build.
 deny:
     cargo deny check licenses bans sources
 
-# Vulnerability audit; needs network access to the RustSec database.
+# Audit for vulnerabilities, with the RustSec database from the network.
 audit:
     cargo deny check advisories
 
-# Needs cargo-about 0.9.2 (`cargo install cargo-about --version 0.9.2 --locked --features cli`).
-# Write THIRD-PARTY-NOTICES.md from Cargo.lock: every crate the released binary is built from, with its licence and notice.
+# It lists every crate the released binary is built from, with its licence and
+# notice. It needs cargo-about 0.9.2:
+# `cargo install cargo-about --version 0.9.2 --locked --features cli`.
+# Write THIRD-PARTY-NOTICES.md from Cargo.lock.
 notices:
     .github/scripts/notices.sh
 
-# So a dependency change cannot ship without its notice. Compares digests
-# only: no build, no cargo-about.
+# So a dependency change cannot ship without its notice. It compares digests
+# only, with no build and no cargo-about.
 # Fail when THIRD-PARTY-NOTICES.md was not generated from the current Cargo.lock and template.
 notices-check:
     .github/scripts/notices.sh --check

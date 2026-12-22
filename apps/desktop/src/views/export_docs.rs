@@ -6,7 +6,7 @@
 //! the page will hold and what a reader would miss.
 //!
 //! The window cannot show the page itself: Coco draws no web content
-//! (CONTRIBUTING, rule 2), so the preview is the real page in the browser.
+//! (GUIDELINES.md, "No web engine"), so the preview is the real page in the browser.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

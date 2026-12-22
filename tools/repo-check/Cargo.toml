@@ -1,0 +1,18 @@
+[package]
+name = "coco-repo-check"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Tests that hold the repository to GUIDELINES.md. Never shipped"
+
+[dev-dependencies]
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+syn = { workspace = true, features = ["full", "visit"] }
+toml.workspace = true
+
+[lints]
+workspace = true

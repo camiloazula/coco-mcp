@@ -21,6 +21,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Outranks rust-toolchain.toml, which the install action's `rustup default`
+  # would otherwise silently lose. Keep this, each `toolchain:` input and
+  # rust-toolchain.toml on the same version.
+  RUSTUP_TOOLCHAIN: "1.99.1"
 
 jobs:
   verify:
@@ -28,8 +32,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # master
         with:
+          toolchain: "1.99.1"
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - uses: extractions/setup-just@v2
@@ -57,8 +62,9 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # master
         with:
+          toolchain: "1.99.1"
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - uses: extractions/setup-just@v2

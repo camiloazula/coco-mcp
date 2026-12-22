@@ -20,6 +20,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # The Rust the gate ran: the version of rust-toolchain.toml and ci.yml.
+  RUSTUP_TOOLCHAIN: "1.99.1"
 
 jobs:
   # The tag names the version; the workspace manifest is the version. A
@@ -72,8 +74,9 @@ jobs:
       ARCHIVE: coco-mcp-v${{ needs.version.outputs.version }}-${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # master
         with:
+          toolchain: "1.99.1"
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:

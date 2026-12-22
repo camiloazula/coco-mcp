@@ -1,0 +1,15 @@
+# The one Rust this repository builds with: every `cargo` and `just` here, the
+# gate, CI and the release. Each workflow in .github/workflows that installs
+# Rust names the same version, in `RUSTUP_TOOLCHAIN` and in the install step,
+# because the install action's `rustup default` would otherwise outrank this
+# file. Bump all of them together.
+#
+# Clippy gains lints with each release, so the pin is what makes "no warnings"
+# mean the same thing tomorrow. The oldest Rust the crates support is
+# `rust-version` in Cargo.toml, which moves on its own.
+#
+# Note: a Homebrew-installed rustc or cargo earlier on PATH ignores this file;
+# rustup's ~/.cargo/bin must come first for the pin to take effect.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
