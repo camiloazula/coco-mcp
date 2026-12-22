@@ -527,10 +527,13 @@ just screenshots  # headless UI flows against the mock server (macOS); also writ
 ```
 
 The workspace is split into UI-free crates (`mcp-core`, `mcp-schema-form`,
-`mcp-store`, `mcp-auth`, `mcp-diff`, `mcp-exchange`, `mcp-mockserver`), the
+`mcp-store`, `mcp-auth`, `mcp-diff`, `mcp-exchange`, `mcp-docs`,
+`mcp-gateway`, `coco-update`, `mcp-mockserver`), the
 command-line library (`apps/cli`, package `coco-cli`) and the one binary with
-the desktop views (`apps/desktop`, package `coco-mcp`). `CONTRIBUTING.md` lists the constraints,
-the pinned stack and the engineering notes. The headless screenshot test
+the desktop views (`apps/desktop`, package `coco-mcp`).
+[GUIDELINES.md](GUIDELINES.md) holds the rules,
+[docs/design/](docs/design/) how each part works, and
+[CONTRIBUTING.md](CONTRIBUTING.md) how to build, test and submit a change. The headless screenshot test
 drives the real UI against the bundled mock server, writes
 `target/screenshots/`, assembles the README's `tour.gif` from a fixed list of
 those renders, and fails if the mock server has not been built.
