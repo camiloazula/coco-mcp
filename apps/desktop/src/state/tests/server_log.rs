@@ -30,6 +30,37 @@ fn log_rows_from_events() {
 }
 
 #[test]
+fn repeated_lists_share_storage_but_keep_ids_and_key_order() {
+    use std::sync::Arc;
+
+    let mut state = demo();
+    let log = &mut state.servers[0].log;
+    let at = time::OffsetDateTime::UNIX_EPOCH;
+    for (id, payload) in [
+        (1, json!({"tools": [], "nextCursor": "a"})),
+        (2, json!({"tools": [], "nextCursor": "a"})),
+        (3, json!({"nextCursor": "a", "tools": []})),
+        (4, json!({"tools": [], "nextCursor": "b"})),
+    ] {
+        log.start_session(at);
+        let mut row = LogRow::new(at, Dir::In, "tools/list".into(), payload, false);
+        row.frame = Some(mcp_exchange::Frame::Response);
+        row.id = Some(json!(id));
+        log.push(row);
+    }
+    let rows = log.rows();
+    assert_eq!(rows.len(), 7);
+    assert!(Arc::ptr_eq(&rows[0].payload, &rows[2].payload));
+    assert!(Arc::ptr_eq(&rows[0].search, &rows[2].search));
+    assert_eq!(rows[2].message().unwrap()["id"], 2);
+    assert!(!Arc::ptr_eq(&rows[0].payload, &rows[4].payload));
+    assert!(!Arc::ptr_eq(&rows[0].payload, &rows[6].payload));
+    let reply = Arc::downgrade(&rows[0].payload);
+    log.clear();
+    assert!(reply.upgrade().is_none());
+}
+
+#[test]
 fn a_session_break_is_a_note_every_filter_shows() {
     let row = LogRow::session_break(time::OffsetDateTime::UNIX_EPOCH);
     assert_eq!(row.dir, Dir::Note);
@@ -140,7 +171,10 @@ fn a_payload_over_the_limit_keeps_its_head_and_its_size() {
     assert_eq!(message["result"]["originalBytes"], total);
 
     let small = stderr_row("ok");
-    assert_eq!((small.truncated, &small.payload), (None, &json!("ok")));
+    assert_eq!(
+        (small.truncated, small.payload.as_ref()),
+        (None, &json!("ok"))
+    );
     assert_eq!(small.bytes, "\"ok\"".len() + "ok".len() + "stderr".len());
 }
 

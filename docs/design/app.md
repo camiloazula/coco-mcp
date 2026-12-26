@@ -144,6 +144,10 @@ A long session must not cost more per frame than a short one.
 - **A server's log is drained from the front** past `LOG_BYTE_BUDGET`, which
   counts rows as compact JSON. The parsed values they hold take a few times
   that, still bounded.
+- **Reconnecting keeps every log row within that budget.** When the server
+  repeats a discovery reply, its row can share the parsed JSON and search
+  text with a recent row. Only identical compact JSON qualifies, including
+  object key order. Each row retains its own timestamp and request id.
 - **The drawer** takes the filtered row indices once per frame, borrows each
   row it draws, and builds a row's copy menu only when it opens.
 - **The middle list** is built once per change of what it lists, and shared
