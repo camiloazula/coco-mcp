@@ -45,11 +45,9 @@ pub(crate) fn out_dir() -> PathBuf {
     dir
 }
 
-pub(crate) fn capture(name: &str, state: AppState, dark: bool) {
+pub(crate) fn capture(name: &str, mut state: AppState, dark: bool) {
     let mut cx = context();
-    if !dark {
-        cx.update(|cx| coco_mcp::theme::set_dark(false, None, cx));
-    }
+    state.preferences.dark = dark;
     let handle = cx
         .open_window(size(px(1200.), px(760.)), |window, cx| {
             let state = cx.new(|_| state);

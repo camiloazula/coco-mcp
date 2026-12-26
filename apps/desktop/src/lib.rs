@@ -155,4 +155,30 @@ mod tests {
         let state = model(None, Ok(mcp_store::Store::open_in_memory().unwrap()));
         assert_eq!(state.persistence, Persistence::Saved);
     }
+
+    #[gpui_kit::test]
+    fn the_first_frame_uses_the_saved_theme(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::component::ActiveTheme as _;
+        use gpui_kit::test::TestWindowExt as _;
+
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            theme::install(cx).unwrap();
+        });
+        for dark in [false, true] {
+            let store = mcp_store::Store::open_in_memory().unwrap();
+            store.set_setting("theme.dark", &dark).unwrap();
+            let state = cx.new(|_| model(None, Ok(store)));
+            let handle = cx.add_window(|window, cx| {
+                let workspace = cx.new(|cx| Workspace::new(state, window, cx));
+                Root::new(workspace, window, cx)
+            });
+            cx.update_window(handle.into(), |_, window, cx| {
+                window.render_frame(cx);
+                assert_eq!(theme::tokens(cx).dark, dark);
+                assert_eq!(cx.theme().is_dark(), dark);
+            })
+            .unwrap();
+        }
+    }
 }
