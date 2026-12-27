@@ -28,6 +28,19 @@ fn the_binary_names_an_unknown_mode() {
 }
 
 #[test]
+fn the_stdio_example_puts_the_tool_before_the_server_command() {
+    for args in [vec!["--help"], vec!["call", "--help"]] {
+        let out = cli().args(args).output().unwrap();
+        assert!(out.status.success(), "{}", stderr(&out));
+        let help = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            help.contains(r#"call stdio add --args '{"a":2,"b":3}' -- mcp-mockserver"#),
+            "{help}"
+        );
+    }
+}
+
+#[test]
 fn bare_invocation_prints_help_and_exits_0() {
     let out = cli().output().unwrap();
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));

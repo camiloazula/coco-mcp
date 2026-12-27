@@ -15,6 +15,9 @@ use crate::style;
     about = "Coco MCP: debug MCP servers in depth from the command line",
     long_about = "Coco MCP: debug MCP servers in depth from the command line. Every command here follows `coco-mcp --cli`; `coco-mcp --desktop` opens the window instead.",
     propagate_version = true,
+    after_help = "Examples with mcp-mockserver on PATH:\n  \
+                  coco-mcp --cli snapshot stdio -- mcp-mockserver\n  \
+                  coco-mcp --cli call stdio add --args '{\"a\":2,\"b\":3}' -- mcp-mockserver",
     styles = style::CLAP
 )]
 pub(crate) struct Cli {
@@ -46,7 +49,7 @@ pub(crate) struct Cli {
 pub(crate) struct SourceArgs {
     /// The server to connect to, or what stands for one.
     #[arg(
-        help = "`stdio:<command>`, `stdio -- <command> [args]` or an http(s) URL; \
+        help = "`stdio:<command>`, `stdio` (put `-- <command> [args]` last) or an http(s) URL; \
                 `snapshot` also takes a snapshot file or `saved:<name>[~N]` (needs --db)"
     )]
     pub(crate) source: String,
@@ -145,6 +148,10 @@ pub(crate) enum Command {
         trailing: Vec<String>,
     },
     /// Call a tool and print the result as JSON.
+    #[command(
+        after_help = "Put the tool and its options before -- and the server command after it.\n  \
+                            coco-mcp --cli call stdio add --args '{\"a\":2,\"b\":3}' -- mcp-mockserver"
+    )]
     Call {
         #[command(flatten)]
         source: SourceArgs,
