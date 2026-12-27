@@ -84,6 +84,7 @@ impl std::fmt::Debug for Workspace {
 impl Workspace {
     /// Builds the root view over `state`.
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        sync_theme(state.read(cx).preferences.dark, cx);
         let (filter, filter_typed) = ListFilter::new(window, cx);
         let (log_drawer, [level_chosen, log_typed]) = LogDrawer::new(window, cx);
         let subscriptions = vec![
@@ -130,9 +131,7 @@ impl Workspace {
         crate::menus::refresh(available, cx);
         // Servers added, edited or removed reach a running gateway.
         self.state.update(cx, AppState::gateway_sync);
-        if dark != tokens(cx).dark {
-            theme::set_dark(dark, None, cx);
-        }
+        sync_theme(dark, cx);
         cx.notify();
     }
 
@@ -209,6 +208,13 @@ impl Workspace {
             self.state.update(cx, AppState::cancel_add_server);
             window.focus(&self.keyboard.list, cx);
         }
+    }
+}
+
+/// Applies the saved theme before building controls and whenever the preference changes.
+fn sync_theme(dark: bool, cx: &mut App) {
+    if dark != tokens(cx).dark {
+        theme::set_dark(dark, None, cx);
     }
 }
 
