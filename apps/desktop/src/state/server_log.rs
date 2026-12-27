@@ -60,6 +60,7 @@ impl ServerLog {
         row.row_id = self.next_id;
         self.next_id += 1;
         self.bytes += row.bytes;
+        row.share_listing(&self.rows);
         self.rows.push(row);
         let mut excess = 0;
         for row in &self.rows {

@@ -1,5 +1,7 @@
 //! One row of a server's log.
 
+use std::sync::Arc;
+
 use serde_json::Value;
 
 use super::size_and_time::{size_label, time_label};
@@ -48,7 +50,7 @@ pub struct LogRow {
     ///
     /// One over [`LOG_PAYLOAD_LIMIT`] is replaced by the marker that stands in
     /// for it.
-    pub payload: Value,
+    pub payload: Arc<Value>,
     /// Which JSON-RPC frame the row is, for rebuilding the wire message.
     ///
     /// `None` for a row that was never one (stderr, a state change).
@@ -86,7 +88,9 @@ pub struct LogRow {
     ///
     /// It is built once with the row ([`crate::find::lower`]), so a keystroke
     /// costs one pass over strings already made. Not counted in `bytes`.
-    pub(crate) search: String,
+    pub(crate) search: Arc<str>,
+    /// Exact compact JSON of a discovery reply, including object key order.
+    listing: Option<Arc<str>>,
     /// The row's id in its server's log (not the JSON-RPC `id`).
     ///
     /// It is handed out in order by
@@ -134,6 +138,18 @@ impl LogRow {
         } else {
             (payload, body, total, None)
         };
+        let listing = (dir == Dir::In
+            && payload.is_object()
+            && truncated.is_none()
+            && matches!(
+                method.as_str(),
+                "initialize"
+                    | "tools/list"
+                    | "prompts/list"
+                    | "resources/list"
+                    | "resources/templates/list"
+            ))
+        .then(|| Arc::from(head));
         let bytes = kept + body.len() + method.len();
         Self {
             at,
@@ -142,7 +158,7 @@ impl LogRow {
             method,
             body,
             size: size_label(total),
-            payload,
+            payload: Arc::new(payload),
             frame: None,
             id: None,
             is_error,
@@ -151,8 +167,28 @@ impl LogRow {
             truncated,
             bytes,
             agent: None,
-            search,
+            search: Arc::from(search),
+            listing,
             row_id: 0,
+        }
+    }
+
+    /// Shares identical discovery replies while keeping each row's own frame and id.
+    pub(super) fn share_listing(&mut self, rows: &[Self]) {
+        let Some(listing) = self.listing.as_ref() else {
+            return;
+        };
+        // Look back only through a short handshake, even in a full log.
+        // Value equality alone would silently reorder a server's object keys.
+        if let Some(previous) = rows
+            .iter()
+            .rev()
+            .take(32)
+            .find(|row| row.method == self.method && row.listing.as_ref() == Some(listing))
+        {
+            self.payload.clone_from(&previous.payload);
+            self.search.clone_from(&previous.search);
+            self.listing.clone_from(&previous.listing);
         }
     }
 
@@ -163,7 +199,10 @@ impl LogRow {
     /// - Anything else is the compact JSON the row's preview starts.
     pub(crate) fn text(&self) -> std::borrow::Cow<'_, str> {
         use std::borrow::Cow;
-        match &self.payload {
+        if let Some(listing) = &self.listing {
+            return Cow::Borrowed(listing);
+        }
+        match self.payload.as_ref() {
             marker if self.truncated.is_some() => {
                 Cow::Borrowed(marker["head"].as_str().unwrap_or_default())
             }

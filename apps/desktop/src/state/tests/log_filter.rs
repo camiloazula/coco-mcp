@@ -168,9 +168,9 @@ fn the_text_filter_reads_a_string_as_text_and_a_cut_payload_by_its_head() {
 
     let small = result_row(json!({ "Name": "Add" }));
     assert_eq!(small.text(), "{\"Name\":\"Add\"}");
-    assert_eq!(small.search, "{\"name\":\"add\"}");
+    assert_eq!(small.search.as_ref(), "{\"name\":\"add\"}");
     let empty = LogRow::new(small.at, Dir::Note, "ping".into(), Value::Null, false);
-    assert_eq!((empty.text().as_ref(), empty.search.as_str()), ("", ""));
+    assert_eq!((empty.text().as_ref(), empty.search.as_ref()), ("", ""));
     assert!(empty.matches("pin") && !empty.matches("null"));
 }
 
